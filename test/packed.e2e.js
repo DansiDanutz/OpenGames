@@ -7,6 +7,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
+const ROOT = path.join(import.meta.dirname, '..'), readJson = (...at) => JSON.parse(fs.readFileSync(path.join(ROOT, ...at), 'utf8'));
+const approved = Object.keys(readJson('library.lock.json')).map((id) => readJson('games', id, 'game.json').name).sort();
 const program = process.argv[2], data = fs.mkdtempSync(path.join(os.tmpdir(), 'opengames-packed-'));
 const asNode = spawnSync(program, ['-e', 'console.log("NODE")'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', OPENGAMES_QUIET: '1', OPENGAMES_DATA: path.join(data, 'n') }, timeout: 6000, encoding: 'utf8' });
 assert.ok(!/NODE/.test(asNode.stdout), 'it cannot run as plain Node');
@@ -20,7 +22,7 @@ try {
   assert.ok(!/Debugger listening/.test(log), 'the main program cannot be debugged');
   const browser = await chromium.connectOverCDP(port), page = browser.contexts()[0].pages()[0];
   await page.waitForSelector('#games li');
-  assert.deepEqual(await page.locator('#games h3').allTextContents(), ['Avioane & Bărcuțe', 'Gemhold', 'Shikaku']);
+  assert.deepEqual((await page.locator('#games h3').allTextContents()).sort(), approved);
   const { server, stun } = await page.evaluate(() => desk.games());
   assert.match(server, /^wss:\/\//);
   console.log('PACKED OK', JSON.stringify({ server, stun }));

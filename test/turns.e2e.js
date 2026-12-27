@@ -43,7 +43,8 @@ async function makeMove(page, frame, id, n) {
   if (isMeteor) await frame.tap('#tools button');
   if (id === 'checkers' && cells.length === 2 && n % 3 === 1) await drag(page, frame, ...cells);
   else for (const cell of cells) await tap(page, frame, cell, n % 2 ? 0.25 : -0.25);
-  await frame.waitForFunction((old) => JSON.stringify(document.getElementById('board').inspect().view) !== old, before, { timeout: 8000 });
+  await frame.waitForFunction((old) => JSON.stringify(document.getElementById('board').inspect().view) !== old, before, { timeout: 8000 })
+    .catch(async (error) => { throw new Error(`move ${n} did not arrive: ${JSON.stringify({ cells, isMeteor, ...await state(frame) })}`, { cause: error }); });
 }
 /* The line is lost for a moment, as when somebody goes to another app; the table stays where it was. */
 async function loseLine(page, frame) {
@@ -58,6 +59,12 @@ async function fits(page, frame, id, name) {
   const boxes = await frame.evaluate(() => ['sides', 'board', 'whose', 'say'].map((x) => { const { left, top, right, bottom } = document.getElementById(x).getBoundingClientRect(); return [left >= -1, top >= -1, right <= innerWidth + 1, bottom <= innerHeight + 1].every(Boolean); }));
   await shot(page, `${id}-${name}`);
   assert.deepEqual(boxes, [true, true, true, true], `${id} is cut off, ${name}`);
+}
+/* In Chrome this comes last: once its pretended phone has been turned, taps low in a frame go to the page around it.
+   A real window that changes its size does not do that. */
+async function turnPhone(page, frame, id) {
+  await page.setViewportSize({ width: 740, height: 360 }); await fits(page, frame, id, 'sideways');
+  await page.setViewportSize({ width: 360, height: 660 }); await fits(page, frame, id, 'upright-again');
 }
 async function play(id) {
   const errors = [], page = await (await browser.newContext(PHONE)).newPage();
@@ -95,10 +102,7 @@ async function play(id) {
     seats.add(now.me);
     await makeMove(page, frame, id, n);
     if (n === 1) await loseLine(page, frame);           // while the other player thinks
-    if (n === 2) {
-      await page.setViewportSize({ width: 740, height: 360 }); await fits(page, frame, id, 'sideways');
-      await page.setViewportSize({ width: 360, height: 660 }); await page.waitForTimeout(400);
-    }
+    if (n === 2 && isWebkit) await turnPhone(page, frame, id);
   }
   assert.match(await frame.textContent('.heard'), /moved\. Row \d, column \d: /, 'later moves are shown and told as usual');
   assert.match((await state(frame)).whose, /^You (win!|lose)$/);
@@ -107,6 +111,10 @@ async function play(id) {
   await frame.waitForFunction((seat) => { const { me, isMine } = document.getElementById('board').inspect(); return isMine && me !== seat; }, [...seats][0], { timeout: 30_000 });
   for (let k = 0; k < 2; k++) { await ready(frame); await makeMove(page, frame, id, k); }
   await shot(page, `${id}-other-seat`);
+  if (!isWebkit) {
+    await turnPhone(page, frame, id);
+    if (id !== 'starfall') { await ready(frame); await makeMove(page, frame, id, 0); }   // its meteor button lies low
+  }
   assert.deepEqual(errors, []);
   await page.context().close();
   console.log(`ok  ${id}: ${n} moves by touch, then the other seat`);
@@ -114,7 +122,7 @@ async function play(id) {
 let failed = 0;
 for (let i = 0; i < ids.length; i += AT_ONCE) {
   const part = ids.slice(i, i + AT_ONCE);
-  (await Promise.allSettled(part.map(play))).forEach((r, k) => { if (r.status === 'rejected') { failed += 1; console.error(`${part[k]}: ${r.reason.stack.slice(0, 500)}`); } });
+  (await Promise.allSettled(part.map(play))).forEach((r, k) => { if (r.status === 'rejected') { failed += 1; console.error(`${part[k]}: ${r.reason.stack.slice(0, 900)}`); } });
 }
 await browser.close();
 console.log(failed ? `${failed} games failed.` : 'All games for taking turns work.');
