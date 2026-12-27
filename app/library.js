@@ -75,7 +75,7 @@ export function readLibrary(root, kit, approved = null) {
       // What a creator says about support changes nothing in a match: it is approved, but the game never sees it.
       const played = new Map([...files].filter(([f]) => f !== CREATOR_FILE));
       return [{ id, name, version, author, license, summary, minutes, howto, options, page, icon, rules, ...readCreator(files.get(CREATOR_FILE)),
-        hash: sha256(`${hashFiles(played)}|${shared.hash}`), dir, files: played }];
+        hash: sha256(`${hashFiles(played)}|${shared.hash}${usesTurns(played) ? `|${shared.turns}` : ''}`), dir, files: played }];
     } catch (error) {
       console.error(`The game in ${e.name} was left out: ${error.message}`);
       return [];
@@ -84,9 +84,12 @@ export function readLibrary(root, kit, approved = null) {
 }
 /* The part of the kit that game pages run. */
 const PAGE_KIT = ['board3d.js', 'computer.js', 'engine.js', 'sound.js', 'table.css', 'three.js', 'ui.js'];
+/* Only some games use these. They count for those games alone, so the others still meet older apps. */
+const TURNS_KIT = ['turns.css', 'turns.js'];
+const usesTurns = (files) => [...files].some(([f, data]) => /\.(js|css)$/.test(f) && data.includes('/kit/turns.'));
 export function readKit(kit) {
-  const files = new Map(PAGE_KIT.map((f) => [f, fs.readFileSync(path.join(kit, f))]));
-  return { files, hash: hashFiles(files) };
+  const read = (names) => new Map(names.map((f) => [f, fs.readFileSync(path.join(kit, f))])), shared = read(PAGE_KIT), turns = read(TURNS_KIT);
+  return { files: new Map([...shared, ...turns]), hash: hashFiles(shared), turns: hashFiles(turns) };
 }
 /* The file behind a URL path, or null. It can never be outside `root`. */
 export function resolveFile(root, urlPath) {

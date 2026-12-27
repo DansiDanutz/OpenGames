@@ -9,7 +9,7 @@ import { createTickets, answerHttp } from './http.js';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LIMITS = { maxBytes: 26 * 1024, perSecond: 80, bytesPerSecond: 64 * 1024, buffered: 256 * 1024, perAddress: 20, opensPerMinute: 60,
   waitMs: 60 * 60 * 1000, findMs: 10 * 60 * 1000, awayMs: 10 * 60 * 1000, seatMs: 60 * 1000, againMs: 5000, roomMs: 12 * 60 * 60 * 1000, pairMs: 4 * 60 * 60 * 1000, joinTries: 10, invitesPerAddress: 20, pingMs: 30 * 1000, minuteMs: 60 * 1000,
-  quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 600, accountsPerMinute: 20, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
+  quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 1500, accountsPerMinute: 20, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
 const CODE_LENGTH = 8;
 const BACK = /^[A-Z2-9]{8}\.[0-9a-f-]{36}$/;          // the code of a room and the secret of a seat
 const PUB = /^[0-9a-f]{64}$/;
@@ -28,14 +28,14 @@ export function addressKey(ip) {
 }
 
 /* proxies: how many trusted proxies stand in front of this server. */
-export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null } = {}) {
+export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null, live = null } = {}) {
   const L = { ...LIMITS, ...limits };
   const rooms = new Map();                             // code -> room
   const queues = new Map();                            // game@hash -> waiting player
   const addresses = new Map();
   const tickets = createTickets(L.pairMs * 2);
   const http = createServer({ headersTimeout: 10_000, requestTimeout: 30_000 });
-  const wss = new WebSocketServer({ server: http, maxPayload: L.maxBytes, perMessageDeflate: false });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: L.maxBytes, perMessageDeflate: false });
   // A player who does not read is cut off before the waiting messages fill the memory.
   const tell = (ws, msg) => {
     if (ws.readyState !== ws.OPEN) return;
@@ -267,6 +267,12 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
       from.count--;
     });
   });
+  http.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    if (live && req.url === '/live/ws') live.hub.upgrade(req, socket, head, addressOf(req));
+    else wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  live?.hub.start();
   http.on('request', (req, res) => answerHttp({ req, res, from: seen(addressOf(req)), limits: L, tickets, leaderboard, site, accounts }));
   const ping = setInterval(() => {
     tickets.sweep();
@@ -285,7 +291,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     http.listen(port, host, () => resolve({
       port: http.address().port,
       counts: () => ({ open: rooms.size, queues: queues.size, clients: wss.clients.size, addresses: [...addresses.values()].filter((a) => a.count).length }),
-      close: () => new Promise((done) => { clearInterval(ping); wss.clients.forEach((c) => c.terminate()); wss.close(); http.close(done); http.closeAllConnections(); for (const x of rooms.values()) timersOf(x).forEach(clearTimeout); }),
+      close: () => new Promise((done) => { clearInterval(ping); live?.hub.stop(); wss.clients.forEach((c) => c.terminate()); wss.close(); http.close(done); http.closeAllConnections(); for (const x of rooms.values()) timersOf(x).forEach(clearTimeout); }),
     }));
   });
 }

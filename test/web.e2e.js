@@ -29,10 +29,12 @@ const accounts = createAccounts({ file: ':memory:', host: () => new URL(at).host
   google: { begin: () => { const state = crypto.randomUUID(); return { state, verifier: 'v', nonce: 'n', url: `https://accounts.google.com/o/oauth2/v2/auth?state=${state}` }; }, finish: async () => 'bea@gmail.com' } });
 const server = await startMatchServer({ leaderboard, accounts, site: createPlay({ games }), limits: { rankSameAddress: true } });
 at = `http://127.0.0.1:${server.port}`;
+// Chrome divides the size of a sandboxed frame by the pixel density of a phone it only plays, so that is 1 here.
+const PHONE = isWebkit ? devices['iPhone 13'] : { ...devices['Pixel 7'], deviceScaleFactor: 1 };
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] }));
 const errors = [];
 async function open(hash = '') {
-  const context = await browser.newContext(devices[isWebkit ? 'iPhone 13' : 'Pixel 7']);
+  const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   // So that the test can cut every line of this phone, as another app does.
   await page.addInitScript(() => {
@@ -65,6 +67,7 @@ async function fleetOnPhone(page, frame) {
       const { x, y } = el.pointOf(0, 0), next = el.pointOf(0, 1);
       return { n, x, y, width: next.x - x, box: [box.width, innerWidth], fits: document.documentElement.scrollWidth <= innerWidth };
     });
+    assert.equal(cell.box[1], await page.evaluate(() => innerWidth));
     assert.ok(cell.fits && cell.box[0] === cell.box[1], JSON.stringify(cell));
     assert.ok(cell.width > (cell.box[1] * 0.84) / cell.n, JSON.stringify(cell));
     if (i === 0) await shot(page, 'avioane-attack');

@@ -1,0 +1,55 @@
+{
+  "id": "flipside",
+  "name": "Flipside",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "The old game of reversi. Close a line, turn it over, and hold most discs at the end.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 8,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "size",
+      "label": "Board",
+      "default": "8",
+      "choices": [
+        {
+          "id": "6",
+          "label": "6 × 6"
+        },
+        {
+          "id": "8",
+          "label": "8 × 8"
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "Put a disc so that a straight line of the other player’s discs is between it and one of yours.",
+    "All discs in between turn over to your side.",
+    "Who cannot do that is passed over. When nobody can, most discs win. With as many each, the player who went second wins."
+  ]
+}

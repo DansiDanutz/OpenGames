@@ -2,12 +2,23 @@
 
 **No more middleman.** Open-source games for two players, who connect straight to each other. Or play alone against the computer, also without internet.
 
-Three games in 3D, with sound: Shikaku, Gemhold, and Avioane & Bărcuțe. An account is optional and there are no payments. Nothing of value can be won; a place on a leaderboard is all there is.
+Nine games in 3D, with sound: Shikaku, Gemhold, Avioane & Bărcuțe, Thin Ice, Supernova, Flipside, Starfall, Țintar and Checkers. An account is optional and there are no payments. Nothing of value can be won; a place on a leaderboard is all there is.
 
 ## Play in a browser or on a phone
 The match server also serves the app at `/play`: the same games, against the same players. It can be installed on a phone or computer (**Install the app**; on an iPhone, Share and *Add to Home Screen*). Nobody has to sign in: the player's name and key stay in that browser, so they are the same player next time. Another browser or a cleared one is a new player, unless they sign in. An invite holds a link that opens the match, and it waits ten minutes even when the phone shows WhatsApp.
 
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
+
+## Live rooms
+`/live` on the server's address: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds.
+
+| Game | In a live room |
+| --- | --- |
+| POC! Hot Chestnuts | up to six in one arena, 30 steps a second, only here |
+| Shikaku | up to six solve the same board |
+| All other games | two play, the winner stays, the others take turns |
+
+Here the server runs the game and everybody trusts it: it knows both hidden fleets, moves are not signed, and nothing counts for the leaderboards. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
 
 ## Try it
 ```sh
@@ -46,7 +57,7 @@ A game is a folder with `game.json`, `rules.js`, an icon and a page. Games are f
 
 - `rules.js` exports `setup`, `move`, `result`, `bot` and optionally `view` and `pace`. `bot` is also the opponent of a person who plays alone; it gets only what a player in its seat may see. Rules must give the same answer on every computer: no time, no random numbers of their own, no imports. See `kit/engine.js`.
 - `game.json` lists `options` (what a host may choose) and `howto` (the rules the other player reads).
-- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. Keep the keyboard and the text for screen readers working.
+- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. `kit/turns.js` with `kit/turns.css` is a whole page for games where two players take turns, made for a thumb on a phone. Keep the keyboard and the text for screen readers working.
 - Treat the other player's name as untrusted text: use `textContent`, never `innerHTML`.
 - A game page has no network, files, camera or other permissions. Its only way out is the message port in `kit/ui.js`.
 
@@ -84,11 +95,12 @@ The server is built in. The packed app checks its own files, cannot be run as pl
 - **Leaving:** a lost connection costs nobody points. It is counted for both players of a ranked match, because the server cannot know who left.
 - **Several computers:** somebody with two internet connections can play against themselves. The daily limit and the rating keep that slow, not impossible.
 - **Gemhold 5 × 5 and 6 × 6, hard:** the player who goes second wins about 60% of bot matches. Seats change in a best of three or five.
+- **Flipside 8 × 8:** the player who goes second wins about 59% of bot matches. Seats change here too.
 - **Names** are not unique. Do not use one to decide who somebody is.
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, and a phone's screen in Chrome; `node test/web.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, and a phone's screen in Chrome; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.

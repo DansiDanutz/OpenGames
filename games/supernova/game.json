@@ -1,0 +1,77 @@
+{
+  "id": "supernova",
+  "name": "Supernova",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Add a star, fill a cell, and watch it explode through the sky of the other player.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 6,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "size",
+      "label": "Board",
+      "default": "6",
+      "choices": [
+        {
+          "id": "5",
+          "label": "5 × 5"
+        },
+        {
+          "id": "6",
+          "label": "6 × 6"
+        },
+        {
+          "id": "7",
+          "label": "7 × 7"
+        }
+      ]
+    },
+    {
+      "id": "holes",
+      "label": "Sky",
+      "default": "none",
+      "choices": [
+        {
+          "id": "none",
+          "label": "Clear",
+          "note": "Stars can go everywhere."
+        },
+        {
+          "id": "some",
+          "label": "Black holes",
+          "note": "Four cells where nothing can be."
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "Take turns adding a star to an empty cell or to one of your own.",
+    "A cell with as many stars as it has neighbours explodes: two in a corner, three at the edge, four elsewhere.",
+    "Each neighbour gets one star, and all stars there become yours. That can set off the next explosion.",
+    "Who has no stars left loses."
+  ]
+}

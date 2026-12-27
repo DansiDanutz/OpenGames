@@ -1,0 +1,42 @@
+{
+  "id": "checkers",
+  "name": "Checkers",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Jump, take, and reach the far side for a crown. The classic, with every jump in 3D.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 10,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "Men move one dark cell forward, slanting. Jump over a piece of the other player to take it.",
+    "If you can jump you must, and the same piece goes on while it can.",
+    "A man on the far side gets a crown and moves both ways.",
+    "Who has no move left loses.",
+    "After 60 moves of crowned pieces only, the stronger side wins: a man counts 5, a crown 8. When equal, whoever went second wins."
+  ]
+}

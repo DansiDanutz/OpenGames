@@ -1,0 +1,59 @@
+{
+  "id": "tintar",
+  "name": "Țintar",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Nine men’s morris, as grandparents play it. Three in a row is a mill, and a mill takes a stone.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 10,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "fly",
+      "label": "Last three stones",
+      "default": "yes",
+      "choices": [
+        {
+          "id": "yes",
+          "label": "Can fly",
+          "note": "With three stones left you may go to any free crossing."
+        },
+        {
+          "id": "no",
+          "label": "Cannot fly",
+          "note": "Stones always follow the lines."
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "First put your nine stones on free crossings, one at a time.",
+    "Then move a stone along a line to the next free crossing.",
+    "Three of yours on one line are a mill. Take a stone of the other player that is not in a mill itself.",
+    "Who has two stones left, or cannot move, loses.",
+    "After 60 moves without a mill, more stones win. With as many each, the player who went second wins."
+  ]
+}

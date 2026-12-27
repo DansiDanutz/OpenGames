@@ -1,0 +1,72 @@
+{
+  "id": "thin-ice",
+  "name": "Thin Ice",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Step with your penguin, then break a tile. The last one with somewhere to go wins.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 5,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "size",
+      "label": "Board",
+      "default": "7",
+      "choices": [
+        {
+          "id": "6",
+          "label": "6 × 6"
+        },
+        {
+          "id": "7",
+          "label": "7 × 7"
+        }
+      ]
+    },
+    {
+      "id": "holes",
+      "label": "Ice",
+      "default": "few",
+      "choices": [
+        {
+          "id": "few",
+          "label": "Fresh",
+          "note": "Two holes when the game begins."
+        },
+        {
+          "id": "some",
+          "label": "Cracked",
+          "note": "Four holes when the game begins."
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "Your penguin takes one step to a tile beside it, slanting too.",
+    "Then break any free tile. It is gone for good.",
+    "Who has no tile to step to loses."
+  ]
+}
