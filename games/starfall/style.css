@@ -1,0 +1,4 @@
+@import "/kit/turns.css";
+/* The board stays where it is when the button comes and goes. */
+.tools:empty{display:flex}
+#sides i{font-size:14px}

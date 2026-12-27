@@ -109,6 +109,17 @@ test('the list on the first page starts with the game that lives in live rooms, 
   assert.deepEqual([...list.matchAll(/<li><a href="([^"]+)">/g)].map((m) => m[1]), ['/live', ...games.map((g) => `/games/${g.id}`)]);
   assert.match(list, /<b>POC! Hot Chestnuts<\/b>/);
 });
+test('every game has a picture on the first page, and a game without one shows its icon', () => {
+  const site = createSite({ games }), body = bodyOf(site, '/'), shown = [...body.matchAll(/src="(\/covers\/[^"]+)"/g)].map((m) => m[1]);
+  for (const id of ['chestnuts', ...games.map((g) => g.id)]) assert.ok(shown.includes(`/covers/${id}`), id);
+  for (const url of shown) { const a = site(url); assert.deepEqual([a.status, a.headers['content-type'], a.body[0]], [200, 'image/jpeg', 0xff], url); }
+  assert.equal(site('/covers/nothing').status, 404);
+  assert.match(bodyOf(createSite({ games: [{ ...games[0], id: 'brand-new' }] }), '/'), /src="\/games\/brand-new\/icon"/);
+});
+test('the page of a game leads into a live room with that game', () => {
+  for (const g of games) assert.match(bodyOf(createSite({ games }), `/games/${g.id}`), new RegExp(`href="/live\\?game=${g.id}"`));
+  assert.doesNotMatch(bodyOf(createSite({ games: [{ ...games[0], id: 'brand-new' }] }), '/games/brand-new'), /live\?game/, 'a game without live rooms');
+});
 test('names from a game cannot become markup', () => {
   const site = createSite({ games: [evil], stats: stats(), ranked: () => 0 });
   for (const p of ['/', '/creators', `/games/${evil.id}`, `/creators/${encodeURIComponent(evil.author)}`]) {

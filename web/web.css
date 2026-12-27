@@ -1,2 +1,4 @@
 iframe.game{position:fixed;border:0;background:var(--ground)}
 #installHelp{margin:0;padding:12px 24px;background:var(--felt);border-bottom:1px solid var(--line);color:var(--soft);text-align:center}
+/* On a phone the header has two rows: the name of the site, then what can be pressed. */
+@media (max-width:640px){.top{flex-wrap:wrap}.right{width:100%}.right .go{white-space:nowrap}.name{flex:1;min-width:0}.name input{width:100%}}

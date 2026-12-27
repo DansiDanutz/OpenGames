@@ -91,7 +91,7 @@ function startTable(message) {
   const here = `${net.room}:${message.round}`;
   if ((message.scores || !lastMove) && tableRound === here && table.id === message.game) {
     if (message.scores) ui.setScores(message.scores);
-    onMessage.view({ view: message.view, by: 1 - message.me, players: message.players });
+    onMessage.view({ view: message.view, by: 1 - message.me, players: message.players, isAgain: true });
     if (lastMove) send({ t: 'm', r: round, move: lastMove });
     return;
   }
@@ -137,7 +137,7 @@ const onMessage = {
   },
   go: () => arena?.go(),
   s: (message) => arena?.state(message),
-  view: ({ view, by, players }) => table.tell({ t: 'view', view, by, ...(players ? { players: players.map((name) => ({ name })) } : {}) }),
+  view: ({ view, by, players, isAgain }) => table.tell({ t: 'view', view, by, ...(isAgain ? { isAgain } : {}), ...(players ? { players: players.map((name) => ({ name })) } : {}) }),
   refused: ({ error, view }) => table.tell({ t: 'refused', error, view }),
   scores: ({ scores }) => ui.setScores(scores),
   end(message) {
@@ -178,4 +178,5 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pointerdown', () => audio.wake());
 document.addEventListener('gesturestart', (event) => event.preventDefault());
+ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());

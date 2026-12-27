@@ -53,7 +53,7 @@ function collect(games, kit, stunPort) {
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));
   for (const g of games) {
-    all.set(`/icons/${g.id}`, asset(g.icon, g.files.get(g.icon), FILE_POLICY));
+    all.set(`/icons/${g.id}`, asset(g.icon, g.files.get(g.icon), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
     for (const [f, data] of g.files) {
       if (!TYPES[path.extname(f)]) continue;
       const isPage = path.extname(f) === '.html';         // every page a game could go to is locked the same way

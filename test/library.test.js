@@ -26,6 +26,17 @@ test('changing any file changes the version of a game', (t) => {
   fs.appendFileSync(path.join(dir, 'style.css'), ' ');
   assert.notEqual(hashGame(dir), before);
 });
+test('the kit for taking turns counts only for the games that use it', (t) => {
+  const kit = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'og-kit-')), 'kit'), hashes = () => Object.fromEntries(readLibrary(path.join(ROOT, 'games'), kit).map((g) => [g.id, g.hash]));
+  fs.mkdirSync(kit);
+  t.after(() => fs.rmSync(path.dirname(kit), { recursive: true }));
+  for (const f of ['board3d.js', 'computer.js', 'engine.js', 'sound.js', 'table.css', 'three.js', 'ui.js', 'turns.js', 'turns.css']) fs.copyFileSync(path.join(KIT, f), path.join(kit, f));
+  const before = hashes();
+  fs.appendFileSync(path.join(kit, 'turns.js'), ' ');
+  const after = hashes();
+  for (const id of ['avioane', 'gemhold', 'shikaku']) assert.equal(after[id], before[id], id);
+  for (const id of ['checkers', 'flipside', 'starfall', 'supernova', 'thin-ice', 'tintar']) assert.notEqual(after[id], before[id], id);
+});
 test('links, hidden files and programs are refused', (t) => {
   for (const add of [(d) => fs.symlinkSync('/etc/hosts', path.join(d, 'x.json')), (d) => fs.writeFileSync(path.join(d, '.env'), ''), (d) => fs.writeFileSync(path.join(d, 'run.sh'), '')]) {
     const dir = copyGame(t);

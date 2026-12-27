@@ -10,7 +10,7 @@ export async function connect(rules, page) {
   const show = (message) => { now = { ...now, ...message }; return now; };
   const handlers = {
     start: (message) => page.start({ round: 0, rounds: 1, score: [0, 0], ...show(message) }),
-    view: (message) => { if (now) page.update(show(message)); },
+    view: ({ isAgain = false, ...message }) => { if (now) page.update({ ...show(message), isAgain }); },
     refused: (message) => { if (now) page.refused?.(show(message)); },
     end({ view, winner, reason }) {
       if (!now) return;
