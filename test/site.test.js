@@ -104,6 +104,11 @@ test('every page is there, and nothing else is', () => {
   for (const p of ['/games/nothing', '/games/nothing/icon', '/creators/nobody', '/creators/%', '/creators/__proto__']) assert.equal(site(p).status, 404, p);
   for (const p of ['/leaderboard', '/result', '/health', '/games', '/games/shikaku/rules.js', '/games/../package.json']) assert.equal(site(p), null, p);
 });
+test('the list on the first page starts with the game that lives in live rooms, then has every approved game', () => {
+  const list = /<ul class="games">(.*?)<\/ul>/s.exec(bodyOf(createSite({ games }), '/'))[1];
+  assert.deepEqual([...list.matchAll(/<li><a href="([^"]+)">/g)].map((m) => m[1]), ['/live', ...games.map((g) => `/games/${g.id}`)]);
+  assert.match(list, /<b>POC! Hot Chestnuts<\/b>/);
+});
 test('names from a game cannot become markup', () => {
   const site = createSite({ games: [evil], stats: stats(), ranked: () => 0 });
   for (const p of ['/', '/creators', `/games/${evil.id}`, `/creators/${encodeURIComponent(evil.author)}`]) {

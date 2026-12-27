@@ -60,10 +60,12 @@ const STAR = `<section><h2>Star OpenGames on GitHub</h2><p>Stars help new player
 
 const ROOM = `<h2>The Creators room</h2><p>Every creator whose game is accepted is invited to a private room on GitHub. There we plan together how to bring players first, and then how creators and OpenGames can earn together. It is a place to plan, not a promise of money.</p>`;
 
+/* The one game that is only in live rooms, so it has no files in games/. */
+const CHESTNUTS = '<li><a href="/live"><img src="/live/icon.svg" alt="" width="96" height="96"><span><b>POC! Hot Chestnuts</b><span>A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</span><small>up to six people, about 3 minutes, in a live room</small></span></a></li>';
+
 const home = (games) => page('OpenGames', 'Open-source games for two players, who connect straight to each other.', `<h1>Two players. No middleman.</h1><p class="lead">Open-source games. Play a friend, find a player, or play alone against the computer.</p><p><a class="go" href="/play">Play now</a></p>
-<section><h2>Live rooms</h2><p>Up to six people, bots for the empty places, and one link to send on WhatsApp: a tap and your friends are in. Here our server runs the game.</p>
-<p><img src="/live/icon.svg" alt="" width="56" height="56"> <b>POC! Hot Chestnuts</b> A winter fair, a lantern each, and chestnuts that pop. Only in live rooms, where every game below can be played too.</p><p><a class="go" href="/live">Open a room</a></p></section>
-<ul class="games">${games.map((g) => `<li><a href="${gameUrl(g)}">${icon(g, 96)}<span><b>${escape(g.name)}</b><span>${escape(g.summary)}</span><small>about ${g.minutes} minutes</small></span></a></li>`).join('')}</ul>`);
+<section><h2>Live rooms</h2><p>Up to six people, bots for the empty places, and one link to send on WhatsApp: a tap and your friends are in. Here our server runs the game. Every game below can be played there.</p><p><a class="go" href="/live">Open a room</a></p></section>
+<ul class="games">${CHESTNUTS}${games.map((g) => `<li><a href="${gameUrl(g)}">${icon(g, 96)}<span><b>${escape(g.name)}</b><span>${escape(g.summary)}</span><small>about ${g.minutes} minutes</small></span></a></li>`).join('')}</ul>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="title">${icon(g, 120)}<div><h1>${escape(g.name)}</h1><p>by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
 <h2>How to play</h2><ul>${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ul><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
