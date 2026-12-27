@@ -4,8 +4,8 @@ import { Hub } from './hub.js';
 import { createLivePages } from './pages.js';
 
 /* games: from readLibrary. */
-export function createLive({ games, log = console, roomOptions = {} }) {
-  const catalogue = createCatalogue(games);
+export async function createLive({ games, log = console, roomOptions = {} }) {
+  const catalogue = await createCatalogue(games);
   const hub = new Hub({ catalogue, log, roomOptions });
   return { catalogue, pages: createLivePages({ games, catalogue, gameOf: (code) => hub.rooms.get(code)?.kind.id ?? null }), hub };
 }

@@ -11,7 +11,7 @@ import * as shikaku from '../games/shikaku/rules.js';
 
 const ROOT = path.join(import.meta.dirname, '..'), isWebkit = process.argv[2] === 'webkit';
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
-const live = createLive({ games });
+const live = await createLive({ games });
 const server = await startMatchServer({ live, site: joinPages(live.pages, createSite({ games }), createPlay({ games })) });
 const at = `http://127.0.0.1:${server.port}`;
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--use-angle=metal', '--ignore-gpu-blocklist'] }));
@@ -19,11 +19,14 @@ const PHONE = { ...devices[isWebkit ? 'iPhone 13' : 'Pixel 7'], deviceScaleFacto
 const errors = [];
 async function open(device, url) {
   const page = await (await browser.newContext(device)).newPage();
+  await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...x) { super(...x); globalThis.lines.push(this); } }; });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(at + url);
   return page;
 }
+/* Cuts the line of a page, as a phone does. */
+const cut = async (page) => { await page.evaluate(() => globalThis.lines.at(-1).close()); await page.waitForSelector('#offline:not([hidden])'); await page.waitForSelector('#offline', { state: 'hidden' }); };
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ caret: 'initial', path: path.join(process.env.SHOTS, `live-${isWebkit ? 'ios' : 'chrome'}-${name}.png`) });
 const enter = async (page, name) => { await page.fill('#name', name); await page.click('#enter .main'); await page.waitForSelector('body[data-screen=game]'); };
 const frameOf = async (page, id) => { await page.waitForSelector(`#table iframe[src="/live/table/${id}/"]`); return (await page.$('#table iframe')).contentFrame(); };
@@ -66,6 +69,7 @@ try {
     const a = await point(r0, c0), b = await point(r1, c1);
     await bob.mouse.move(left + a.x, top + a.y); await bob.mouse.down(); await bob.mouse.move(left + b.x, top + b.y, { steps: 3 }); await bob.mouse.up();
     if (i < rects.length - 1) assert.equal(await bobSolves.evaluate(() => document.getElementById('board').inspect().rects.length), i + 1, `block ${i + 1} was not placed`);
+    if (i === 1) await cut(bob);
     if (i === 2) { await ann.waitForFunction(() => /[1-9]\d?%/.test(document.querySelectorAll('.chip .score')[1]?.textContent)); await shot(bob, 'phone-shikaku'); }
   }
   await bob.waitForSelector('#result.is-on', { timeout: 8000 });

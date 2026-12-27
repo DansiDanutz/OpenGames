@@ -11,7 +11,7 @@ import { cleanName, isRoomCode, makeRoomCode, parseMessage } from '../live/serve
 import { Room } from '../live/server/room.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const catalogue = createCatalogue(readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit')));
+const catalogue = await createCatalogue(readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit')));
 const member = (n) => {
   const inbox = [];
   return { inbox, token: `member-token-number-${n}`, name: `P${n}`, send: (m) => inbox.push(m), last: (t) => inbox.findLast((m) => m.t === t), all: (t) => inbox.filter((m) => m.t === t) };
@@ -29,7 +29,7 @@ const play = (room, slot, move) => room.handle(slot, { t: 'm', r: room.round, mo
 const commit = (fleet, salt = 'ab'.repeat(16)) => ({ type: 'commit', hash: avioane.seal(fleet, salt), fleet, salt });
 
 test('messages are validated', () => {
-  for (const bad of ['nope', '{"t":"constructor"}', '{"t":"i","q":1,"d":9}', '{"t":"bots","n":77}', '{"t":"m","r":1,"move":{"$":"resign","type":"x"}}', '{"t":"m","r":1,"move":[]}', '{"t":"game","id":"../x"}', '{"t":"quit"}']) assert.equal(parseMessage(bad), null, bad);
+  for (const bad of ['nope', '{"t":{"toString":null}}', '{"t":[]}', 'null', '{"t":"constructor"}', '{"t":"i","q":1,"d":9}', '{"t":"bots","n":77}', '{"t":"m","r":1,"move":{"$":"resign","type":"x"}}', '{"t":"m","r":1,"move":[]}', '{"t":"game","id":"../x"}', '{"t":"quit"}']) assert.equal(parseMessage(bad), null, bad);
   assert.deepEqual(parseMessage('{"t":"i","q":1,"d":2,"b":1}'), { t: 'i', q: 1, d: 2, b: true });
   assert.equal(parseMessage('{"t":"join","room":"../x","name":"<b>Ană</b>"}').room, null);
   assert.equal(cleanName('<b>Ană</b>'), 'bAnăb');
@@ -155,6 +155,33 @@ test('in a game for two the winner stays, the others take turns, and bots step a
   assert.equal(members[2].last('refused'), undefined);
   const next = choosePair({ active: [true, true, true, false, false, false], isHuman: () => true, lastPlayed: [1, 1, 0, 0, 0, 0], winner: 1, round: 2 });
   assert.deepEqual(next.toSorted(), [1, 2]);
+});
+test('the first of two solutions in the same moment wins', () => {
+  const { room, members: [ann], run } = open('shikaku', 2);
+  room.handle(0, { t: 'start' });
+  const rects = shikaku.solve(ann.last('round').view.puzzle);
+  play(room, 1, { type: 'solve', rects }); play(room, 0, { type: 'solve', rects });
+  run(0.1);
+  assert.equal(ann.last('end').w, 1);
+});
+test('a page that reloads after the end still sees the board and the result', () => {
+  const { room, members: [ann], run } = open('shikaku', 2);
+  room.handle(0, { t: 'start' });
+  play(room, 1, { type: 'solve', rects: shikaku.solve(ann.last('round').view.puzzle) });
+  run(0.1);
+  ann.inbox.length = 0;
+  room.join(ann);
+  assert.deepEqual([ann.last('round').phase, ann.last('end').w], ['end', 1]);
+});
+test('a page can ask for the whole round again', () => {
+  const { room, members: [ann], run } = open('chestnuts');
+  room.handle(0, { t: 'sync' });
+  assert.equal(ann.last('round'), undefined);
+  room.handle(0, { t: 'start' });
+  run(10);
+  ann.inbox.length = 0;
+  room.handle(0, { t: 'sync' });
+  assert.deepEqual(ann.last('round').grid, [...room.game.state.grid]);
 });
 test('a move of an earlier round is ignored', () => {
   const { room, members: [ann] } = open('shikaku');

@@ -85,6 +85,8 @@ class Lantern {
     this.nameText = text;
     this.isMe = isMe;
     if (this.name) disposeLabel(this.name);
+    this.name = null;
+    if (!text) return;
     this.name = label(isMe ? `▼ ${text}` : text, { color: isMe ? '#ffe9b0' : '#ffffff', height: isMe ? 0.44 : 0.36 });
     this.name.position.y = 1.32;
     this.root.add(this.name);

@@ -52,11 +52,12 @@ export class ChestnutView {
     this.isActive = isActive;
     this.input.release();
     if (!isActive) {
+      cancelAnimationFrame(this.request);
       this.clear();
       return;
     }
     this.last = performance.now();
-    requestAnimationFrame(this.draw);
+    this.request = requestAnimationFrame(this.draw);
   }
 
   setSlot(slot) { this.world.slot = slot; }
@@ -64,7 +65,7 @@ export class ChestnutView {
   lobby({ phase, seats }) {
     this.phase = phase;
     if (phase === 'lobby' && this.hasRound) this.clear();
-    seats.forEach((seat, slot) => { if (seat) this.actors.lanterns[slot].setName(seat.name, slot === this.world.slot); });
+    seats.forEach((seat, slot) => { this.actors.lanterns[slot].setName(seat?.name ?? '', slot === this.world.slot); });
   }
 
   /** Back to the quiet arena once a round is stopped. */
@@ -187,8 +188,7 @@ export class ChestnutView {
   }
 
   frame(now) {
-    if (!this.isActive) return;
-    requestAnimationFrame(this.draw);
+    this.request = requestAnimationFrame(this.draw);
     const elapsed = (now - this.last) / 1000;
     const dt = Math.max(0, Math.min(0.1, elapsed));
     this.last = now;
@@ -218,7 +218,9 @@ export class ChestnutView {
       this.trail(dt, view);
       for (const nut of view.nuts) this.effects.fuse(nut.x, nut.y);
     }
-    this.stage.update(dt, view.players[this.world.slot]);
+    // Somebody who is out watches one of those who still play.
+    const me = view.players[this.world.slot];
+    this.stage.update(dt, me?.alive ? me : view.players.find((p) => p?.alive) ?? me);
     this.updateHud();
   }
 

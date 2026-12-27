@@ -16,7 +16,8 @@ let round = 0;
 let lobby = null;
 let arena = null;
 let arenaAsked = null;
-let early = [];
+let tableRound = null;
+let lastMove = null;
 let resultTimer = 0;
 
 const send = (message) => net.send(message);
@@ -50,9 +51,9 @@ const ui = new Interface({
   emote,
 });
 ui.setMuted(audio.isMuted);
-const table = new TableFrame({ place: document.getElementById('table'), onMove: (move) => send({ t: 'm', r: round, move }) });
+const table = new TableFrame({ place: document.getElementById('table'), onMove(move) { lastMove = move; send({ t: 'm', r: round, move }); } });
 
-/** The arena is large, so it is fetched the first time somebody wants it. What arrives meanwhile waits. */
+/** The arena is large, so it is fetched the first time somebody wants it. Then it asks for the round as it is by now. */
 async function loadArena() {
   try {
     const { ChestnutView } = await import('./chestnuts.js');
@@ -60,17 +61,12 @@ async function loadArena() {
     arena.setSlot(slot);
     arena.setActive(document.body.dataset.game === ARENA);
     if (lobby?.game === ARENA) arena.lobby(lobby);
-    early.forEach((use) => use(arena));
+    send({ t: 'sync' });
   } catch (error) {
     console.error('The arena did not load:', error);
     arenaAsked = null;
     ui.toast('The game did not load. Please reload the page.');
   }
-  early = [];
-}
-function withArena(use) {
-  if (arena) use(arena);
-  else early = [...early, use];
 }
 
 /** Which game is on the table; the others stand still. */
@@ -89,6 +85,16 @@ function startTable(message) {
     ui.setWaiting(message.players);
     return;
   }
+  // After a lost line a race goes on with the blocks that are already on the board, and the last move is told again.
+  const here = `${net.room}:${message.round}`;
+  if (message.scores && tableRound === here && table.id === message.game) {
+    ui.setScores(message.scores);
+    onMessage.view({ view: message.view, by: 1, players: message.players });
+    if (lastMove) send({ t: 'm', r: round, move: lastMove });
+    return;
+  }
+  tableRound = here;
+  lastMove = null;
   table.open(message.game, ui.gameName(message.game));
   table.tell({ t: 'sound', on: !audio.isMuted });
   table.tell({ t: 'start', me: message.me, view: message.view, options: message.options, players: message.players.map((name) => ({ name })) });
@@ -99,6 +105,7 @@ function clearTable() {
   clearTimeout(resultTimer);
   ui.hideResult();
   table.close();
+  tableRound = null;
   document.getElementById('wait').hidden = true;
 }
 
@@ -123,10 +130,10 @@ const onMessage = {
     clearTimeout(resultTimer);
     ui.hideResult();
     ui.togglePanel(false);
-    if (message.game === ARENA) withArena((a) => a.round(message));
+    if (message.game === ARENA) arena?.round(message);
     else startTable(message);
   },
-  go: () => withArena((a) => a.go()),
+  go: () => arena?.go(),
   s: (message) => arena?.state(message),
   view: ({ view, by, players }) => table.tell({ t: 'view', view, by, ...(players ? { players: players.map((name) => ({ name })) } : {}) }),
   refused: ({ error, view }) => table.tell({ t: 'refused', error, view }),

@@ -21,7 +21,7 @@ const PATCHES = {
     FROM_KIT,
     ['hash: rules.seal(fleet, salt) }', 'hash: rules.seal(fleet, salt), fleet, salt }'],
     ['fleet = rules.randomFleet(n, chance); salt = newSalt();', 'fleet = v.mine ?? rules.randomFleet(n, chance); salt = newSalt(); placing = !v.mine;'],
-    ["    $('mine').focus();\n  },", "    $('mine').focus();\n    if (v.mine) { $('say').textContent = 'Welcome back. Your fleet is where you left it.'; see('theirs'); seeNext(0); }\n  },"],
+    ["    $('mine').focus();\n  },", "    $('mine').focus();\n    if (v.mine) { $('say').textContent = 'This is your fleet, already in place.'; see('theirs'); seeNext(0); }\n  },"],
   ],
 };
 export const livePage = (id, text) => PATCHES[id].reduce((page, [from, to]) => swap(page, from, to), text);

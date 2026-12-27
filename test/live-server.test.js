@@ -14,7 +14,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
 const quiet = { warn() {}, error() {} };
 async function start(t) {
-  const live = createLive({ games, log: quiet });
+  const live = await createLive({ games, log: quiet });
   const server = await startMatchServer({ live, site: joinPages(live.pages, createPlay({ games })) });
   t.after(() => server.close());
   return { live, port: server.port, at: `http://127.0.0.1:${server.port}` };
@@ -69,6 +69,26 @@ test('somebody who sends too much is cut off, and the others play on', async (t)
   bob.send({ t: 'ping', c: 5 });
   assert.equal((await bob.until('pong')).c, 5);
   bob.ws.close();
+});
+test('a message made to break the server changes nothing', async (t) => {
+  const { port } = await start(t);
+  const ann = await connect(port);
+  ann.ws.send('{"t":{"toString":null}}'); ann.ws.send('{"t":"m","r":1,"move":{"type":{"toString":null}}}');
+  ann.send({ t: 'ping', c: 9 });
+  assert.equal((await ann.until('pong')).c, 9);
+  ann.ws.close();
+});
+test('an old tab has no say once the room is open in a new one', async (t) => {
+  const { port, live } = await start(t);
+  const old = await connect(port), now = await connect(port);
+  old.send(join(1));
+  const { room } = await old.until('hi');
+  now.send(join(1, room));
+  await old.until('moved');
+  old.send({ t: 'bots', n: 0 }); old.send({ t: 'ping', c: 1 });
+  await old.until('pong');
+  assert.equal(live.hub.rooms.get(room).bots, 2);
+  old.ws.close(); now.ws.close();
 });
 test('a room that breaks is closed without touching the others', async (t) => {
   const { port, live } = await start(t);

@@ -41,7 +41,7 @@ export class RaceGame {
   scores() { return this.covered.map((n, slot) => (this.active[slot] ? `${Math.round((n / this.total) * 100)}%` : null)); }
 
   message(slot, message, room) {
-    if (message.t !== 'm' || !this.active[slot]) return;
+    if (message.t !== 'm' || !this.active[slot] || this.winner >= 0) return;
     try {
       this.play(slot, message.move, room);
     } catch (error) {

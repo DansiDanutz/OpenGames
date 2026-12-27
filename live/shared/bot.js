@@ -14,11 +14,14 @@ export function dangerMap(state, extraNut) {
     .map((n) => ({
       cell: idx(Math.round(n.x), Math.round(n.y)), fuse: n.fuse,
       cells: blastCells(state.grid, Math.round(n.x), Math.round(n.y), n.range),
-    }))
-    .sort((a, b) => a.fuse - b.fuse);
-  for (const nut of nuts) {
-    const time = Math.min(nut.fuse, danger[nut.cell]);
-    for (const cell of nut.cells) danger[cell] = Math.min(danger[cell], time);
+    }));
+  // The next to pop is always the one with the least time left, chains included.
+  const timeOf = (nut) => Math.min(nut.fuse, danger[nut.cell]);
+  for (let left = nuts; left.length;) {
+    const next = left.reduce((a, b) => (timeOf(b) < timeOf(a) ? b : a));
+    const time = timeOf(next);
+    for (const cell of next.cells) danger[cell] = Math.min(danger[cell], time);
+    left = left.filter((nut) => nut !== next);
   }
   return danger;
 }

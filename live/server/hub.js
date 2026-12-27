@@ -118,7 +118,20 @@ export class Hub {
     let budget = MESSAGES_PER_SECOND;
     const refill = setInterval(() => { budget = MESSAGES_PER_SECOND; }, 1000);
     const send = (message, text = JSON.stringify(message)) => {
-      if (socket.readyState === socket.OPEN && socket.bufferedAmount < MAX_BUFFERED) socket.send(text);
+      if (socket.readyState !== socket.OPEN) return;
+      // Leaving one message out would leave the board wrong for good. A new line starts with a whole one.
+      if (socket.bufferedAmount > MAX_BUFFERED) socket.terminate();
+      else socket.send(text);
+    };
+    const take = (message) => {
+      // Somebody who opened the room in another tab plays there, not here.
+      if (seat && !seat.room.isHeldBy(seat.slot, send)) seat = null;
+      if (message.t === 'ping') send({ t: 'pong', c: message.c });
+      else if (message.t === 'join') seat = seat ?? this.seatPlayer(message, send);
+      else if (message.t === 'leave' && seat) {
+        seat.room.quitSeat(seat.slot, send);
+        seat = null;
+      } else if (seat) seat.room.handle(seat.slot, message);
     };
     socket.on('pong', () => { socket.isStale = false; });
     socket.on('error', (error) => this.log.warn('Live connection failed:', error.message));
@@ -133,14 +146,14 @@ export class Hub {
         socket.close(1008, 'too many messages');
         return;
       }
-      const message = parseMessage(raw);
-      if (!message) return;
-      if (message.t === 'ping') send({ t: 'pong', c: message.c });
-      else if (message.t === 'join') seat = seat ?? this.seatPlayer(message, send);
-      else if (message.t === 'leave' && seat) {
-        seat.room.quitSeat(seat.slot, send);
-        seat = null;
-      } else if (seat) seat.room.handle(seat.slot, message);
+      // One player's message must never stop the server for the others.
+      try {
+        const message = parseMessage(raw);
+        if (message) take(message);
+      } catch (error) {
+        this.log.error('A live message failed:', error);
+        socket.close(1011);
+      }
     });
   }
 

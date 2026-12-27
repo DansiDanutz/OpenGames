@@ -34,6 +34,7 @@ export class Room {
 
   get humans() { return this.seats.filter(Boolean); }
   get connected() { return this.humans.filter((seat) => seat.send); }
+  isHeldBy(slot, send) { return this.seats[slot]?.send === send; }
   isHuman(slot) { return Boolean(this.seats[slot]); }
   isConnected(slot) { return Boolean(this.seats[slot]?.send); }
   nameOf(slot) { return this.seats[slot]?.name ?? BOT_NAMES[slot]; }
@@ -61,8 +62,15 @@ export class Room {
     this.game?.arrive(slot, { isNew: known < 0 });
     send({ t: 'hi', slot, room: this.code });
     this.sendLobby();
-    if (this.game && this.phase !== 'end') this.send(slot, this.roundFor(slot));
+    this.sendRound(slot);
     return slot;
+  }
+
+  /** The whole round as it is now, with its result when it has just ended. */
+  sendRound(slot) {
+    if (!this.game) return;
+    this.send(slot, this.roundFor(slot));
+    if (this.phase === 'end') this.send(slot, this.endFor(slot));
   }
 
   /** Late arrivals take over a playing bot so they can play immediately. */
@@ -108,7 +116,8 @@ export class Room {
       if (this.phase === 'play' && (message.t === 'i' || message.r === this.round)) this.game.message(slot, message, this);
     } else if (message.t === 'start') {
       if (this.phase === 'lobby' || slot === this.leader) this.beginRound();
-    } else if (message.t === 'emote') this.broadcast({ t: 'emote', p: slot, e: message.e });
+    } else if (message.t === 'sync') this.sendRound(slot);
+    else if (message.t === 'emote') this.broadcast({ t: 'emote', p: slot, e: message.e });
     else if (slot === this.leader) this.lead(message);
   }
 
@@ -184,12 +193,12 @@ export class Room {
   }
 
   endRound() {
-    const { w, columns } = this.game.result();
+    const { w } = this.game.result();
     this.winner = w;
     if (w >= 0) this.wins[w] += 1;
     this.phase = 'end';
     this.left = RESULT_TIME;
-    this.seats.forEach((seat, slot) => { if (seat) this.send(slot, { t: 'end', w, columns, wins: this.wins, own: this.game.finish(slot) }); });
+    this.seats.forEach((seat, slot) => { if (seat) this.send(slot, this.endFor(slot)); });
     this.sendLobby();
   }
 
@@ -203,6 +212,7 @@ export class Room {
     });
   }
 
+  endFor(slot) { return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot) }; }
   roundFor(slot) { return { t: 'round', game: this.kind.id, phase: this.phase, left: this.left, round: this.round, ...this.game.start(slot) }; }
 
   send(slot, message) { this.seats[slot]?.send?.(message); }

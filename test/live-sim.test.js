@@ -160,3 +160,10 @@ test('bots finish whole rounds, open crates and rarely pop themselves', (t) => {
   t.diagnostic(`outs ${outs}, self ${selfOuts}, lengths ${lengths}`);
   assert.ok(selfOuts / outs < 0.45, `self knock-outs ${selfOuts}/${outs}`);
 });
+
+test('danger follows a chain that comes back to an earlier chestnut', () => {
+  const game = createGame({ arena: 0, seed: 1, active: TWO });
+  const nut = (x, fuse) => ({ id: x, x, y: 5, fuse, owner: 0, range: 2 });
+  const state = { ...game, grid: new Uint8Array(CELLS).fill(FLOOR), blasts: [], nuts: [nut(5, 0.2), nut(7, 2), nut(9, 1)] };
+  assert.ok(Math.abs(dangerMap(state)[idx(11, 5)] - 0.2) < 1e-6);
+});

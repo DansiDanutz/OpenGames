@@ -66,13 +66,14 @@ export class Net {
       this.send({ t: 'join', name: this.name, room: this.room, game: this.game, token: playerToken() });
     };
     socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
       this.heardAt = performance.now();
       const message = JSON.parse(event.data);
       if (message.t === 'pong') this.ping = performance.now() - message.c;
       else this.onMessage(message);
     };
     socket.onclose = () => {
-      if (this.isStopped) return;
+      if (this.isStopped || this.socket !== socket) return;
       this.onStatus(false);
       this.retry = setTimeout(() => this.connect(), RETRY_STEPS[Math.min(this.attempt, RETRY_STEPS.length - 1)]);
       this.attempt += 1;
@@ -81,7 +82,9 @@ export class Net {
 
   stop() {
     this.isStopped = true;
+    clearTimeout(this.retry);
     this.socket?.close();
+    this.socket = null;
   }
 
   send(message) {

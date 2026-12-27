@@ -89,12 +89,17 @@ export class Input {
   release() {
     this.held = [];
     this.wantsDrop = false;
+    this.padDir = 0;
     this.dropStick();
   }
 
   readPad() {
     const gamepad = navigator.getGamepads?.().find(Boolean);
-    if (!gamepad) return;
+    if (!gamepad) {
+      this.padDir = 0;
+      this.wasPadPressed = false;
+      return;
+    }
     const button = PAD_DIRECTIONS.find(([index]) => gamepad.buttons[index]?.pressed);
     this.padDir = button ? button[1] : snap(gamepad.axes[0] ?? 0, gamepad.axes[1] ?? 0, 0.4, this.padDir);
     const isPressed = Boolean(gamepad.buttons[0]?.pressed);

@@ -40,6 +40,7 @@ const PARSERS = {
   bots: (m) => (isInt(m.n, 0, SLOTS - 1) ? { t: 'bots', n: m.n } : null),
   stop: () => ({ t: 'stop' }),
   leave: () => ({ t: 'leave' }),
+  sync: () => ({ t: 'sync' }),
   game: (m) => (isId(m.id) ? { t: 'game', id: m.id } : null),
   option: (m) => (isId(m.id) && isId(m.value) ? { t: 'option', id: m.id, value: m.value } : null),
   m: (m) => (isInt(m.r, 0, 1e9) && isMove(m.move) ? { t: 'm', r: m.r, move: m.move } : null),
@@ -55,7 +56,7 @@ export function parseMessage(raw) {
   } catch {
     return null;
   }
-  if (!data || typeof data !== 'object' || !Object.hasOwn(PARSERS, data.t)) return null;
+  if (!data || typeof data !== 'object' || typeof data.t !== 'string' || !Object.hasOwn(PARSERS, data.t)) return null;
   return PARSERS[data.t](data);
 }
 
