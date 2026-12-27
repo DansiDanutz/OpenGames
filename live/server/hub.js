@@ -103,12 +103,19 @@ export class Hub {
     const wanted = code ?? this.freeCode();
     const existing = this.rooms.get(wanted);
     if (existing) return existing;
-    const own = [...this.rooms.values()].filter((room) => room.openedBy === address).length;
-    if (this.rooms.size >= MAX_ROOMS || own >= ROOMS_PER_ADDRESS) return null;
+    if (!this.makePlace(address)) return null;
     const room = new Room(wanted, { ...this.roomOptions, ...(game ? { game } : {}) });
     room.openedBy = address;
     this.rooms.set(wanted, room);
     return room;
+  }
+
+  /** Whoever tries one game after another gives up the own room that has been empty longest. Rooms with people stay. */
+  makePlace(address) {
+    const own = [...this.rooms].filter(([, room]) => room.openedBy === address);
+    if (this.rooms.size < MAX_ROOMS && own.length < ROOMS_PER_ADDRESS) return true;
+    const empty = own.filter(([, room]) => !room.connected.length).sort(([, a], [, b]) => a.emptySince - b.emptySince);
+    return empty.length > 0 && this.rooms.delete(empty[0][0]);
   }
 
   freeCode() {
