@@ -28,7 +28,7 @@ async function open(device, url) {
 /* Cuts the line of a page, as a phone does. */
 const cut = async (page) => { await page.evaluate(() => globalThis.lines.at(-1).close()); await page.waitForSelector('#offline:not([hidden])'); await page.waitForSelector('#offline', { state: 'hidden' }); };
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ caret: 'initial', path: path.join(process.env.SHOTS, `live-${isWebkit ? 'ios' : 'chrome'}-${name}.png`) });
-const enter = async (page, name) => { await page.fill('#name', name); await page.click('#enter .main'); await page.waitForSelector('body[data-screen=game]'); };
+const enter = async (page, name) => { await page.fill('#name', name); await page.click('#enter .main'); await page.waitForSelector('body[data-screen=game]'); await page.waitForFunction((n) => [...document.querySelectorAll('#seats b')].some((b) => b.textContent.includes(n)), name); };
 const frameOf = async (page, id) => { await page.waitForSelector(`#table iframe[src="/live/table/${id}/"]`); return (await page.$('#table iframe')).contentFrame(); };
 const menu = async (page) => { if (!(await page.locator('body.panel-open').count())) await page.click('#menu'); await page.waitForFunction(() => getComputedStyle(document.getElementById('panel')).opacity === '1'); };
 const choose = async (page, id) => { await menu(page); await page.selectOption('#game', id); await page.waitForFunction((x) => document.body.dataset.game === x, id); };
@@ -83,6 +83,11 @@ try {
   const annSea = await frameOf(ann, 'avioane'), bobSea = await frameOf(bob, 'avioane');
   await annSea.waitForFunction(() => document.getElementById('mine').inspect().placing);
   await isInside(bob, bobSea, '#go');
+  const placed = () => bobSea.evaluate(() => JSON.stringify(document.getElementById('mine').inspect().fleet));
+  const chosen = await placed();
+  await cut(bob);
+  await bob.waitForTimeout(300);
+  assert.equal(await placed(), chosen, 'a lost line keeps the ships that are being placed');
   await annSea.click('#go');
   const hidden = await annSea.evaluate(() => JSON.stringify(document.getElementById('mine').inspect().fleet));
   await ann.reload();

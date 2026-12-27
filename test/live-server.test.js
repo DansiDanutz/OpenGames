@@ -13,8 +13,8 @@ import { createPlay, joinPages } from '../server/play.js';
 const ROOT = path.join(import.meta.dirname, '..');
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
 const quiet = { warn() {}, error() {} };
-async function start(t) {
-  const live = await createLive({ games, log: quiet });
+async function start(t, options = {}) {
+  const live = await createLive({ games, log: quiet, ...options });
   const server = await startMatchServer({ live, site: joinPages(live.pages, createPlay({ games })) });
   t.after(() => server.close());
   return { live, port: server.port, at: `http://127.0.0.1:${server.port}` };
@@ -89,6 +89,24 @@ test('an old tab has no say once the room is open in a new one', async (t) => {
   await old.until('pong');
   assert.equal(live.hub.rooms.get(room).bots, 2);
   old.ws.close(); now.ws.close();
+});
+test('one address cannot open every room, and can still join one', async (t) => {
+  const { port, live } = await start(t);
+  const lines = await Promise.all(Array.from({ length: 8 }, () => connect(port)));
+  for (const [i, line] of lines.slice(0, 7).entries()) { line.send(join(i)); await line.until(i < 6 ? 'hi' : 'error'); }
+  assert.equal(live.hub.rooms.size, 6);
+  lines[7].send(join(9, (await lines[0].until('hi')).room));
+  assert.equal((await lines[7].until('hi')).slot, 1);
+  lines.forEach((l) => l.ws.close());
+});
+test('a line that sits in no room is closed, one that plays is not', async (t) => {
+  const { port } = await start(t, { joinMs: 200 });
+  const idle = await connect(port), ann = await connect(port);
+  ann.send(join(1));
+  await once(idle.ws, 'close');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(ann.ws.readyState, WebSocket.OPEN);
+  ann.ws.close();
 });
 test('a room that breaks is closed without touching the others', async (t) => {
   const { port, live } = await start(t);

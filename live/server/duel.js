@@ -12,12 +12,14 @@ export class DuelGame {
     Object.assign(this, { rules, referee, pair, options, random, now, nameOf });
     this.match = new Match(rules, { seed: randomBytes(32).toString('hex'), players: 2, options });
     this.notes = [{}, {}];
+    this.isHidden = [false, false];                    // whether a person hid something from everybody else
     this.nextAt = now() + BOT_FIRST_MS;
     this.over = null;
   }
 
   isPlaying(slot) { return this.pair.includes(slot); }
-  canTakeOver(slot) { return this.isPlaying(slot); }
+  /** What a person hid stays hidden: a bot plays it to the end. */
+  canTakeOver(slot) { return this.isPlaying(slot) && !this.isHidden[this.pair.indexOf(slot)]; }
   arrive() {}
   view(seat) { return (this.referee.view ?? FAIR)(this.match.view(seat), this.notes[seat]); }
   scores() { return null; }
@@ -33,6 +35,7 @@ export class DuelGame {
     if (message.t !== 'm' || seat < 0 || this.over) return;
     try {
       this.play(seat, message.move, room);
+      this.isHidden[seat] ||= Object.keys(this.notes[seat]).length > 0;
     } catch (error) {
       room.send(slot, { t: 'refused', error: error.message, view: this.view(seat) });
     }

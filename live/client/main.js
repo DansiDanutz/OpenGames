@@ -60,7 +60,8 @@ async function loadArena() {
     arena = new ChestnutView({ ui, audio, send, onEmote: emote, isTouch });
     arena.setSlot(slot);
     arena.setActive(document.body.dataset.game === ARENA);
-    if (lobby?.game === ARENA) arena.lobby(lobby);
+    if (lobby?.game !== ARENA) return;
+    arena.lobby(lobby);
     send({ t: 'sync' });
   } catch (error) {
     console.error('The arena did not load:', error);
@@ -85,11 +86,12 @@ function startTable(message) {
     ui.setWaiting(message.players);
     return;
   }
-  // After a lost line a race goes on with the blocks that are already on the board, and the last move is told again.
+  // After a lost line the page keeps what is on it: the blocks of a race, whose last move is told again, or the ships
+  // that are being placed. Once a move was made in a game for two, the server knows best and the page starts from that.
   const here = `${net.room}:${message.round}`;
-  if (message.scores && tableRound === here && table.id === message.game) {
-    ui.setScores(message.scores);
-    onMessage.view({ view: message.view, by: 1, players: message.players });
+  if ((message.scores || !lastMove) && tableRound === here && table.id === message.game) {
+    if (message.scores) ui.setScores(message.scores);
+    onMessage.view({ view: message.view, by: 1 - message.me, players: message.players });
     if (lastMove) send({ t: 'm', r: round, move: lastMove });
     return;
   }

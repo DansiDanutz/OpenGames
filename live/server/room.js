@@ -77,7 +77,8 @@ export class Room {
   pickSlot() {
     const free = this.seats.flatMap((seat, slot) => (seat ? [] : [slot]));
     const isRunning = this.phase === 'play' || this.phase === 'count';
-    return (isRunning ? free.find((slot) => this.game.canTakeOver(slot)) : undefined) ?? free[0] ?? -1;
+    const open = isRunning ? [free.find((slot) => this.game.canTakeOver(slot)), free.find((slot) => !this.game.isPlaying(slot))] : [];
+    return open.find((slot) => slot !== undefined) ?? free[0] ?? -1;
   }
 
   leave(slot, send) {
@@ -206,7 +207,7 @@ export class Room {
     const active = this.game ? this.seats.map((_, slot) => this.game.isPlaying(slot)) : this.activeSlots();
     this.broadcast({
       t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,
-      leader: this.leader, wins: this.wins, round: this.round,
+      leader: this.leader, wins: this.wins, round: this.round, scores: this.game?.scores?.() ?? null,
       seats: active.map((on, slot) => (on || this.seats[slot]
         ? { name: this.nameOf(slot), bot: !this.seats[slot], away: Boolean(this.seats[slot] && !this.seats[slot].send) } : null)),
     });

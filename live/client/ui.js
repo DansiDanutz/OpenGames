@@ -124,7 +124,7 @@ export class Interface {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
-    if (lobby.phase === 'lobby') this.scores = [];
+    this.scores = lobby.scores ?? [];
     $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);

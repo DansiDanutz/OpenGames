@@ -13,10 +13,13 @@ const HEARTBEAT_MS = 15_000;
 const PER_ADDRESS = 20;
 const OPENS_PER_MINUTE = 60;
 const MINUTE_MS = 60_000;
+const ROOMS_PER_ADDRESS = 6;
+const JOIN_MS = 20_000;
 
 /** Owns every room, the shared 30 Hz clock and the WebSocket edge. */
 export class Hub {
-  constructor({ log = console, catalogue, roomOptions = {} }) {
+  constructor({ log = console, catalogue, roomOptions = {}, joinMs = JOIN_MS }) {
+    this.joinMs = joinMs;
     this.catalogue = catalogue;
     this.roomOptions = { ...roomOptions, catalogue };
     this.visitors = new Map();
@@ -96,12 +99,14 @@ export class Hub {
     }
   }
 
-  findRoom(code, game) {
+  findRoom(code, game, address) {
     const wanted = code ?? this.freeCode();
     const existing = this.rooms.get(wanted);
     if (existing) return existing;
-    if (this.rooms.size >= MAX_ROOMS) return null;
+    const own = [...this.rooms.values()].filter((room) => room.openedBy === address).length;
+    if (this.rooms.size >= MAX_ROOMS || own >= ROOMS_PER_ADDRESS) return null;
     const room = new Room(wanted, { ...this.roomOptions, ...(game ? { game } : {}) });
+    room.openedBy = address;
     this.rooms.set(wanted, room);
     return room;
   }
@@ -117,6 +122,12 @@ export class Hub {
     let seat = null;
     let budget = MESSAGES_PER_SECOND;
     const refill = setInterval(() => { budget = MESSAGES_PER_SECOND; }, 1000);
+    // A line that sits in no room must not keep a place from somebody who plays.
+    let idleSince = Date.now();
+    const idle = setInterval(() => {
+      if (seat) idleSince = Date.now();
+      else if (Date.now() - idleSince > this.joinMs) socket.terminate();
+    }, this.joinMs / 4);
     const send = (message, text = JSON.stringify(message)) => {
       if (socket.readyState !== socket.OPEN) return;
       // Leaving one message out would leave the board wrong for good. A new line starts with a whole one.
@@ -127,7 +138,7 @@ export class Hub {
       // Somebody who opened the room in another tab plays there, not here.
       if (seat && !seat.room.isHeldBy(seat.slot, send)) seat = null;
       if (message.t === 'ping') send({ t: 'pong', c: message.c });
-      else if (message.t === 'join') seat = seat ?? this.seatPlayer(message, send);
+      else if (message.t === 'join') seat = seat ?? this.seatPlayer(message, send, address);
       else if (message.t === 'leave' && seat) {
         seat.room.quitSeat(seat.slot, send);
         seat = null;
@@ -137,6 +148,7 @@ export class Hub {
     socket.on('error', (error) => this.log.warn('Live connection failed:', error.message));
     socket.on('close', () => {
       clearInterval(refill);
+      clearInterval(idle);
       this.count(address, -1);
       if (seat) seat.room.leave(seat.slot, send);
     });
@@ -157,8 +169,8 @@ export class Hub {
     });
   }
 
-  seatPlayer({ room: code, name, token, game }, send) {
-    const room = token && this.findRoom(code, game);
+  seatPlayer({ room: code, name, token, game }, send, address) {
+    const room = token && this.findRoom(code, game, address);
     if (!room) {
       send({ t: 'error', text: 'Every room is taken. Please try again in a few minutes.' });
       return null;

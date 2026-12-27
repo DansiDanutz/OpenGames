@@ -126,6 +126,15 @@ test('Avioane: the server keeps the fleets, answers at once and nobody can answe
   run(0.1);
   assert.deepEqual([room.phase, members[first].last('end').w, members[first].last('end').own.reason], ['end', first, 'fleet']);
 });
+test('Avioane: a newcomer never gets the fleet that somebody else hid', () => {
+  const { room, members: [, bob] } = open('avioane', 2);
+  room.handle(0, { t: 'start' });
+  play(room, 1, commit(avioane.randomFleet(10, Math.random)));
+  room.quitSeat(1, bob.send);
+  const cleo = member(3);
+  assert.equal(room.join(cleo), 2);
+  assert.doesNotMatch(JSON.stringify(cleo.inbox), /plane/);
+});
 test('Avioane: a reloaded page gets its hidden fleet back', () => {
   const { room, members: [ann] } = open('avioane');
   room.handle(0, { t: 'start' });
