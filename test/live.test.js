@@ -1,0 +1,180 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readLibrary } from '../app/library.js';
+import * as avioane from '../games/avioane/rules.js';
+import * as shikaku from '../games/shikaku/rules.js';
+import { DT } from '../live/shared/config.js';
+import { createCatalogue } from '../live/server/games.js';
+import { choosePair } from '../live/server/duel.js';
+import { cleanName, isRoomCode, makeRoomCode, parseMessage } from '../live/server/protocol.js';
+import { Room } from '../live/server/room.js';
+
+const ROOT = path.join(import.meta.dirname, '..');
+const catalogue = createCatalogue(readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit')));
+const member = (n) => {
+  const inbox = [];
+  return { inbox, token: `member-token-number-${n}`, name: `P${n}`, send: (m) => inbox.push(m), last: (t) => inbox.findLast((m) => m.t === t), all: (t) => inbox.filter((m) => m.t === t) };
+};
+/* A room whose clock is the number of its ticks. */
+function open(game, people = 1, options = {}) {
+  const clock = { ms: 1e6 };
+  const room = new Room('ABCDEF', { catalogue, game, now: () => clock.ms, ...options });
+  const members = Array.from({ length: people }, (_, i) => member(i + 1));
+  members.forEach((m) => room.join(m));
+  const run = (seconds, until = () => false) => { for (let i = 0; i < seconds / DT && !until(); i++) { clock.ms += DT * 1000; room.tick(); } };
+  return { room, members, run, clock };
+}
+const play = (room, slot, move) => room.handle(slot, { t: 'm', r: room.round, move });
+const commit = (fleet, salt = 'ab'.repeat(16)) => ({ type: 'commit', hash: avioane.seal(fleet, salt), fleet, salt });
+
+test('messages are validated', () => {
+  for (const bad of ['nope', '{"t":"constructor"}', '{"t":"i","q":1,"d":9}', '{"t":"bots","n":77}', '{"t":"m","r":1,"move":{"$":"resign","type":"x"}}', '{"t":"m","r":1,"move":[]}', '{"t":"game","id":"../x"}', '{"t":"quit"}']) assert.equal(parseMessage(bad), null, bad);
+  assert.deepEqual(parseMessage('{"t":"i","q":1,"d":2,"b":1}'), { t: 'i', q: 1, d: 2, b: true });
+  assert.equal(parseMessage('{"t":"join","room":"../x","name":"<b>Ană</b>"}').room, null);
+  assert.equal(cleanName('<b>Ană</b>'), 'bAnăb');
+  assert.ok(isRoomCode(makeRoomCode()));
+});
+test('the chestnut arena goes from countdown to play, result and the next round', () => {
+  const { room, members: [ann], run } = open('chestnuts');
+  room.handle(0, { t: 'start' });
+  assert.equal(ann.last('round').grid.length, 221);
+  run(4);
+  assert.equal(room.phase, 'play');
+  room.handle(0, { t: 'i', q: 7, d: 2, b: false });
+  run(0.1);
+  assert.equal(ann.last('s').p[0].at(-1), 7);
+  run(200, () => room.phase === 'end');
+  assert.deepEqual(ann.last('end').columns.map((c) => c.title), ['Lights', 'Knocked out']);
+  run(8);
+  assert.equal(room.round, 2);
+});
+test('people and bots are set apart, together at most six, and only the host sets them', () => {
+  const { room } = open('chestnuts', 2);
+  room.handle(0, { t: 'humans', n: 2 }); room.handle(0, { t: 'bots', n: 4 });
+  assert.deepEqual([room.maxHumans, room.bots], [2, 4]);
+  room.handle(0, { t: 'humans', n: 5 });
+  assert.deepEqual([room.maxHumans, room.bots], [5, 1]);
+  room.handle(1, { t: 'bots', n: 0 }); room.handle(1, { t: 'game', id: 'shikaku' });
+  assert.deepEqual([room.bots, room.kind.id], [1, 'chestnuts']);
+  room.handle(0, { t: 'humans', n: 1 });
+  assert.equal(room.maxHumans, 2, 'nobody here is pushed out');
+  assert.equal(room.join(member(3)), -1);
+});
+test('the host stops a round and changes the game in the middle of one', () => {
+  const { room, members: [ann, bob] } = open('chestnuts', 2);
+  room.handle(1, { t: 'start' });
+  room.handle(1, { t: 'stop' });
+  assert.equal(room.phase, 'count');
+  room.handle(0, { t: 'stop' });
+  assert.equal(room.phase, 'lobby');
+  room.handle(0, { t: 'start' });
+  room.handle(0, { t: 'game', id: 'shikaku' });
+  assert.deepEqual([room.phase, bob.last('lobby').game, bob.last('lobby').options], ['lobby', 'shikaku', { size: '6', level: 'easy' }]);
+  room.handle(0, { t: 'option', id: 'size', value: '10' }); room.handle(0, { t: 'option', id: 'size', value: '99' });
+  room.handle(0, { t: 'start' });
+  assert.equal(ann.last('round').view.puzzle.length, 10);
+});
+test('six people solve the same Shikaku; the server judges and everybody sees how far the others are', () => {
+  const { room, members, run } = open('shikaku', 4);
+  room.handle(0, { t: 'humans', n: 6 });
+  for (const m of [member(5), member(6)]) { members.push(m); room.join(m); }
+  room.handle(0, { t: 'start' });
+  const boards = members.map((m) => JSON.stringify(m.last('round').view.puzzle));
+  assert.equal(new Set(boards).size, 1);
+  play(room, 3, { type: 'cover', cells: 18 });
+  assert.deepEqual(members[0].last('scores').scores, ['0%', '0%', '0%', '50%', '0%', '0%']);
+  assert.deepEqual(members[0].last('view').view.covered, [0, 18]);
+  play(room, 2, { type: 'solve', rects: [] });
+  assert.match(members[2].last('refused').error, /not solved/);
+  play(room, 5, { type: 'solve', rects: shikaku.solve(JSON.parse(boards[0])) });
+  run(0.1);
+  assert.deepEqual([room.phase, room.wins[5], members[5].last('end').own.winner, members[0].last('end').own.winner], ['end', 1, 0, 1]);
+});
+test('a person alone races the bots, and one of them finishes', () => {
+  const { room, members: [ann], run } = open('shikaku');
+  room.handle(0, { t: 'start' });
+  run(300, () => room.phase === 'end');
+  assert.ok(ann.last('end').w > 0);
+});
+test('a friend joins a Shikaku race that is already running', () => {
+  const { room } = open('shikaku');
+  room.handle(0, { t: 'start' });
+  const bob = member(2);
+  room.join(bob);
+  assert.deepEqual([bob.last('round').me, bob.last('round').view.covered[0]], [0, 0]);
+});
+test('Avioane: the server keeps the fleets, answers at once and nobody can answer for themselves', () => {
+  const { room, members, run } = open('avioane', 2);
+  room.handle(0, { t: 'start' });
+  const fleets = [0, 1].map(() => avioane.randomFleet(10, Math.random));
+  const [first, second] = room.game.pair;
+  play(room, first, commit(fleets[0]));
+  assert.match(JSON.stringify(members[first].last('view').view.mine), /plane/);
+  assert.doesNotMatch(JSON.stringify(members[second].inbox), /plane/, 'the other fleet never leaves the server');
+  play(room, second, { ...commit(fleets[1]), hash: 'a'.repeat(64) });
+  assert.match(members[second].last('refused').error, /seal/);
+  play(room, second, { type: 'commit', hash: 'a'.repeat(64) });
+  assert.match(members[second].last('refused').error, /not a fleet/);
+  play(room, second, commit(fleets[1]));
+  play(room, second, { type: 'answer', says: 'miss' });
+  assert.match(members[second].last('refused').error, /server answers/);
+  const targets = fleets[1].flatMap((p) => (p.kind === 'plane' ? [avioane.cellsOf(10, p)[0]] : avioane.cellsOf(10, p)));
+  const own = new Set(fleets[0].flatMap((p) => avioane.cellsOf(10, p)));
+  const empty = Array.from({ length: 100 }, (_, i) => i).filter((i) => !own.has(i));
+  targets.forEach((cell, n) => { play(room, first, { type: 'shoot', cell }); play(room, second, { type: 'shoot', cell: empty[n] }); });
+  run(0.1);
+  assert.deepEqual([room.phase, members[first].last('end').w, members[first].last('end').own.reason], ['end', first, 'fleet']);
+});
+test('Avioane: a reloaded page gets its hidden fleet back', () => {
+  const { room, members: [ann] } = open('avioane');
+  room.handle(0, { t: 'start' });
+  const fleet = avioane.randomFleet(10, Math.random);
+  play(room, 0, commit(fleet));
+  const again = { ...ann, inbox: [], send: (m) => again.inbox.push(m) };
+  room.join(again);
+  assert.deepEqual(again.inbox.findLast((m) => m.t === 'round').view.mine, fleet);
+});
+for (const id of ['avioane', 'gemhold']) {
+  test(`${id}: a bot takes the seat of somebody who left, and the game ends`, () => {
+    const { room, members: [ann, bob], run } = open(id, 2);
+    room.handle(0, { t: 'start' });
+    room.quitSeat(1, bob.send);
+    room.quitSeat(0, ann.send);
+    run(900, () => room.phase === 'end');
+    assert.equal(room.phase, 'end');
+  });
+}
+test('in a game for two the winner stays, the others take turns, and bots step aside', () => {
+  const { room, members } = open('gemhold', 3);
+  assert.equal(members[0].last('lobby').seats.filter((s) => s?.bot).length, 0);
+  room.handle(0, { t: 'start' });
+  assert.deepEqual(room.game.pair.toSorted(), [0, 1]);
+  assert.deepEqual([members[2].last('round').me, members[2].last('round').view], [-1, undefined]);
+  play(room, 2, { type: 'place', rect: { r0: 0, c0: 0, r1: 0, c1: 0 } });
+  assert.equal(members[2].last('refused'), undefined);
+  const next = choosePair({ active: [true, true, true, false, false, false], isHuman: () => true, lastPlayed: [1, 1, 0, 0, 0, 0], winner: 1, round: 2 });
+  assert.deepEqual(next.toSorted(), [1, 2]);
+});
+test('a move of an earlier round is ignored', () => {
+  const { room, members: [ann] } = open('shikaku');
+  room.handle(0, { t: 'start' }); room.handle(0, { t: 'start' });
+  room.handle(0, { t: 'm', r: 1, move: { type: 'cover', cells: 5 } });
+  assert.equal(ann.last('view'), undefined);
+});
+test('somebody who loses the line keeps the seat for 45 seconds', () => {
+  const { room, members: [ann, bob], run } = open('shikaku', 2);
+  room.leave(1, bob.send);
+  run(30);
+  assert.equal(room.join(bob), 1);
+  room.leave(1, bob.send);
+  run(50);
+  assert.equal(room.seats[1], null);
+  assert.equal(ann.last('lobby').seats[1]?.bot, true);
+});
+test('one lone player without bots is told why a game for two does not start', () => {
+  const { room, members: [ann] } = open('gemhold');
+  room.handle(0, { t: 'bots', n: 0 }); room.handle(0, { t: 'start' });
+  assert.equal(room.phase, 'lobby');
+  assert.ok(ann.last('note'));
+});

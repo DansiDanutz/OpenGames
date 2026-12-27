@@ -1,0 +1,69 @@
+/* The pages of the live rooms: /live, a page for every open room, and the games' own pages in their live version. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { FILE_POLICY, GAME_POLICY, asset, gamePage, serve, swap } from '../../server/play.js';
+import { DEFAULT_GAME } from './games.js';
+
+const ROOT = path.join(import.meta.dirname, '..');
+const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})$/i;
+const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
+const OPEN = { 'access-control-allow-origin': '*' };
+const ABOUT = 'Tap and you are in the game, with nothing to install. Up to six people in a room, and bots for the empty places.';
+
+/* A game's page stays as its creator wrote it, but for these lines. Each has to be there exactly once, so a new
+   version of a game that no longer fits stops the tests and not a match. */
+const FROM_KIT = ["'/kit/ui.js'", "'/live/table.js'"];
+const PATCHES = {
+  shikaku: [FROM_KIT, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
+  gemhold: [FROM_KIT],
+  avioane: [
+    FROM_KIT,
+    ['hash: rules.seal(fleet, salt) }', 'hash: rules.seal(fleet, salt), fleet, salt }'],
+    ['fleet = rules.randomFleet(n, chance); salt = newSalt();', 'fleet = v.mine ?? rules.randomFleet(n, chance); salt = newSalt(); placing = !v.mine;'],
+    ["    $('mine').focus();\n  },", "    $('mine').focus();\n    if (v.mine) { $('say').textContent = 'Welcome back. Your fleet is where you left it.'; see('theirs'); seeNext(0); }\n  },"],
+  ],
+};
+export const livePage = (id, text) => PATCHES[id].reduce((page, [from, to]) => swap(page, from, to), text);
+
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const iconOf = (id) => (id === DEFAULT_GAME ? '/live/icon.svg' : `/icons/${id}`);
+const picks = (catalogue) => `<fieldset id="picks" aria-label="Game">${[...catalogue.values()].map(({ id, name }) => `<label><input type="radio" name="pick" value="${id}"${id === DEFAULT_GAME ? ' checked' : ''}><img src="${iconOf(id)}" alt="">${escape(name)}</label>`).join('')}</fieldset>`;
+
+function collect(games, catalogue) {
+  const built = path.join(ROOT, 'www');
+  const all = new Map(fs.readdirSync(built).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(built, f)))]));
+  for (const f of ['og.jpg', 'icon.svg']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), FILE_POLICY, f.endsWith('.jpg') ? { 'content-type': 'image/jpeg' } : {}));
+  all.set('/live/table.js', asset('table.js', fs.readFileSync(path.join(ROOT, 'client/table.js')), null, OPEN));
+  for (const g of games.filter(({ id }) => catalogue.has(id))) {
+    for (const [f, data] of g.files) {
+      const url = `/live/table/${g.id}/${f}`;
+      if (f === g.page) all.set(`/live/table/${g.id}/`, asset(f, gamePage(data), GAME_POLICY, OPEN));
+      else if (f === 'page.js') all.set(url, asset(f, livePage(g.id, data.toString()), FILE_POLICY, OPEN));
+      else if (/\.(js|css|svg|png|webp|jpg|woff2|mp3|ogg)$/.test(f)) all.set(url, asset(f, data, FILE_POLICY, OPEN));
+    }
+  }
+  return all;
+}
+
+/* gameOf: the game that is on the table in a room, by its code, or null. Answers like createSite. */
+export function createLivePages({ games, catalogue, gameOf = () => null }) {
+  const template = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
+  const files = serve(collect(games, catalogue));
+  const shell = ({ code = null, host }) => {
+    const known = catalogue.get(code && gameOf(code)), name = known?.name ?? 'OpenGames';
+    const parts = {
+      __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'OpenGames live rooms', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
+      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play together', __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
+    };
+    const html = Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
+    return serve(new Map([['/', asset('live.html', html, SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
+  };
+  const pages = (pathname, headers = {}) => {
+    const host = HOST.test(headers.host ?? '') ? headers.host : '';
+    const code = ROOM.exec(pathname)?.[1].toUpperCase();
+    return pathname === '/live' || code ? shell({ code, host }) : files(pathname, headers);
+  };
+  pages.has = (pathname) => pathname === '/live' || ROOM.test(pathname) || files.has(pathname);
+  return pages;
+}

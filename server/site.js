@@ -23,7 +23,7 @@ const icon = (g, size) => `<img src="${gameUrl(g)}/icon" alt="" width="${size}" 
 function page(title, about, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
 <meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head>
-<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
+<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/live">Live rooms</a><a href="/">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
 <footer>Open-source games for two players. No payments, nothing of value to win.</footer></body></html>`;
 }
 
@@ -61,6 +61,8 @@ const STAR = `<section><h2>Star OpenGames on GitHub</h2><p>Stars help new player
 const ROOM = `<h2>The Creators room</h2><p>Every creator whose game is accepted is invited to a private room on GitHub. There we plan together how to bring players first, and then how creators and OpenGames can earn together. It is a place to plan, not a promise of money.</p>`;
 
 const home = (games) => page('OpenGames', 'Open-source games for two players, who connect straight to each other.', `<h1>Two players. No middleman.</h1><p class="lead">Open-source games. Play a friend, find a player, or play alone against the computer.</p><p><a class="go" href="/play">Play now</a></p>
+<section><h2>Live rooms</h2><p>Up to six people, bots for the empty places, and one link to send on WhatsApp: a tap and your friends are in. Here our server runs the game.</p>
+<p><img src="/live/icon.svg" alt="" width="56" height="56"> <b>POC! Hot Chestnuts</b> A winter fair, a lantern each, and chestnuts that pop. Only in live rooms, where every game below can be played too.</p><p><a class="go" href="/live">Open a room</a></p></section>
 <ul class="games">${games.map((g) => `<li><a href="${gameUrl(g)}">${icon(g, 96)}<span><b>${escape(g.name)}</b><span>${escape(g.summary)}</span><small>about ${g.minutes} minutes</small></span></a></li>`).join('')}</ul>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="title">${icon(g, 120)}<div><h1>${escape(g.name)}</h1><p>by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>

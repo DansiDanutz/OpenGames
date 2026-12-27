@@ -9,6 +9,17 @@ The match server also serves the app at `/play`: the same games, against the sam
 
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
 
+## Live rooms
+`/live` on the server's address: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds.
+
+| Game | In a live room |
+| --- | --- |
+| POC! Hot Chestnuts | up to six in one arena, 30 steps a second, only here |
+| Shikaku | up to six solve the same board |
+| Avioane & Bărcuțe, Gemhold | two play, the winner stays, the others take turns |
+
+Here the server runs the game and everybody trusts it: it knows both hidden fleets, moves are not signed, and nothing counts for the leaderboards. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
+
 ## Try it
 ```sh
 pnpm install
@@ -88,7 +99,7 @@ The server is built in. The packed app checks its own files, cannot be run as pl
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, and a phone's screen in Chrome; `node test/web.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, and a phone's screen in Chrome; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.

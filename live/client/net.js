@@ -1,0 +1,90 @@
+const RETRY_STEPS = [400, 900, 2000, 4000];
+
+const SILENCE_MS = 6000;
+const WAKE_SILENCE_MS = 2500;
+
+/** Phones discard tabs freely, so they keep the seat key for longer than one tab. */
+const storage = matchMedia('(pointer: coarse)').matches ? localStorage : sessionStorage;
+
+function playerToken() {
+  const saved = storage.getItem('og-live-token');
+  if (saved) return saved;
+  const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  storage.setItem('og-live-token', token);
+  return token;
+}
+
+/** WebSocket that reconnects to the same seat after a phone sleeps or loses signal. */
+export class Net {
+  constructor({ onMessage, onStatus }) {
+    this.onMessage = onMessage;
+    this.onStatus = onStatus;
+    this.attempt = 0;
+    this.ping = 0;
+    this.isStopped = false;
+    this.heardAt = 0;
+    setInterval(() => {
+      this.send({ t: 'ping', c: performance.now() });
+      if (!document.hidden) this.checkSilence(SILENCE_MS);
+    }, 2000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !this.name || this.isStopped) return;
+      if (this.socket?.readyState > 1) this.connect();
+      else this.checkSilence(WAKE_SILENCE_MS);
+    });
+  }
+
+  /** After a phone wakes, a socket can look open while being dead: replace it. */
+  checkSilence(limit) {
+    if (this.isStopped || this.socket?.readyState !== 1 || performance.now() - this.heardAt < limit) return;
+    const dead = this.socket;
+    dead.onmessage = null;
+    dead.onclose = null;
+    dead.close();
+    this.socket = null;
+    this.onStatus(false);
+    this.connect();
+  }
+
+  join({ name, room, game }) {
+    this.name = name;
+    this.room = room;
+    this.game = game;
+    this.isStopped = false;
+    this.connect();
+  }
+
+  connect() {
+    clearTimeout(this.retry);
+    if (this.socket && this.socket.readyState <= 1) return;
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live/ws`);
+    this.socket = socket;
+    socket.onopen = () => {
+      this.attempt = 0;
+      this.heardAt = performance.now();
+      this.onStatus(true);
+      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, token: playerToken() });
+    };
+    socket.onmessage = (event) => {
+      this.heardAt = performance.now();
+      const message = JSON.parse(event.data);
+      if (message.t === 'pong') this.ping = performance.now() - message.c;
+      else this.onMessage(message);
+    };
+    socket.onclose = () => {
+      if (this.isStopped) return;
+      this.onStatus(false);
+      this.retry = setTimeout(() => this.connect(), RETRY_STEPS[Math.min(this.attempt, RETRY_STEPS.length - 1)]);
+      this.attempt += 1;
+    };
+  }
+
+  stop() {
+    this.isStopped = true;
+    this.socket?.close();
+  }
+
+  send(message) {
+    if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message));
+  }
+}

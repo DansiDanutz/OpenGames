@@ -10,8 +10,8 @@ const LIMITS = { perAddressPerDay: 20, addresses: 50_000 };
 const homeOf = (a) => (a.includes(':') ? a.split(':').slice(0, 3).join(':') : a);
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const lastDays = (now) => Array.from({ length: DAYS }, (_, i) => dayOf(now - (DAYS - 1 - i) * DAY_MS));
-/* The pages a person opens: the games, the app, the creators' start and each game's page. */
-const VISITED = /^\/(?:play|creators|games\/[a-z0-9-]{1,40})?$/;
+/* The pages a person opens: the games, the app, the live rooms, the creators' start and each game's page. */
+const VISITED = /^\/(?:play|live|creators|games\/[a-z0-9-]{1,40})?$/;
 const WEEK = 7;
 
 /* Rows of { page, day, n } as per-day totals and per-page sums for today, the last 7 and the last 30 days. */

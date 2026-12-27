@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>__TITLE__</title>
+<meta name="description" content="__ABOUT__">
+<meta name="theme-color" content="#14264d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__ABOUT__">
+<meta property="og:image" content="__ORIGIN__/live/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/live/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/live/app.css">
+</head>
+<body data-screen="home" data-game="__GAME__">
+<canvas id="view" aria-label="The arena"></canvas>
+<div id="frost"></div>
+<div id="pad"></div>
+<div id="stick"><i></i></div>
+<div id="table"></div>
+<div id="wait" hidden><h2>You play next</h2><p><b id="wait-who"></b> are playing now. The winner stays, then it is your turn.</p></div>
+
+<header id="hud">
+  <div id="chips"></div>
+  <div id="clock">2:30</div>
+  <div class="tools">
+    <button id="emote" type="button" aria-label="Reactions">😄</button>
+    <button id="mute" type="button">🔊</button>
+    <button id="menu" type="button">Menu</button>
+  </div>
+  <div id="emotes"></div>
+</header>
+
+<div id="stats" hidden>
+  <span title="Chestnuts">🌰 <b id="stat-nuts">1</b></span>
+  <span title="Blast length">🌶️ <b id="stat-range">2</b></span>
+  <span title="Speed">⛸️ <b id="stat-speed">0</b></span>
+  <span id="stat-mitten" title="Mitten" hidden>🧤</span>
+  <span id="stat-hat" title="Hat" hidden>🧢</span>
+</div>
+<p id="watching" hidden>You are watching. You play again in the next round.</p>
+<button id="drop" type="button" aria-label="Drop a chestnut">🌰</button>
+<div id="banner" role="status"></div>
+<div id="toast" role="status"></div>
+<div id="offline" hidden>Reconnecting…</div>
+
+<section id="home">
+  <h1>__HEADING__</h1>
+  <form id="enter">
+    __PICKS__
+    <label for="name">What is your name?</label>
+    <input id="name" maxlength="12" autocomplete="nickname" enterkeyhint="go" placeholder="Your name">
+    <button class="main" type="submit">__ENTER__</button>
+    <p id="home-error" role="alert"></p>
+  </form>
+  <p class="soft">Up to six people in a room, bots for the empty places. Nothing to install.</p>
+</section>
+
+<section id="panel" aria-label="Room">
+  <button id="close-panel" type="button" aria-label="Close">✕</button>
+  <h2>Room <span id="room"></span></h2>
+  <a id="whatsapp" class="main" target="_blank" rel="noopener">Send on WhatsApp</a>
+  <button id="copy" type="button"><span id="link"></span><b>Copy</b></button>
+  <ul id="seats"></ul>
+  <div id="setup">
+    <label class="fill"><span>Game</span><select id="game"></select></label>
+    <div id="options"></div>
+    <div class="fill"><span>People</span><button id="humans-less" type="button" aria-label="Fewer people">−</button><b id="humans">4</b><button id="humans-more" type="button" aria-label="More people">+</button></div>
+    <div class="fill"><span>Bots</span><button id="bots-less" type="button" aria-label="Fewer bots">−</button><b id="bots">2</b><button id="bots-more" type="button" aria-label="More bots">+</button></div>
+    <p id="setup-note"></p>
+  </div>
+  <button id="start" class="main" type="button">Start</button>
+  <div class="exits">
+    <button id="stop" type="button">Stop the round</button>
+    <button id="leave" type="button">Leave the room</button>
+  </div>
+</section>
+
+<section id="result" aria-live="polite">
+  <h2 id="result-title"></h2>
+  <table><thead id="result-head"></thead><tbody id="result-rows"></tbody></table>
+  <p>The next round starts in a moment.</p>
+</section>
+<script type="module" src="/live/app.js"></script>
+</body>
+</html>

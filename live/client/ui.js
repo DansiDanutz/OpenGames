@@ -1,0 +1,259 @@
+import { PALETTE, SLOTS } from '../shared/config.js';
+
+export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
+const ASK_MS = 3000;
+const TOAST_MS = 2200;
+const $ = (id) => document.getElementById(id);
+
+/** Small helper: text always goes through textContent, so names cannot inject markup. */
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function fillSelect(select, choices, value) {
+  select.replaceChildren(...choices.map(({ id, label }) => {
+    const option = make('option', '', label);
+    option.value = id;
+    return option;
+  }));
+  select.value = value;
+}
+
+export class Interface {
+  constructor(actions) {
+    this.actions = actions;
+    this.names = [];
+    this.games = [];
+    this.scores = [];
+    this.shown = new Map();
+    $('name').value = localStorage.getItem('og-live-name') ?? '';
+    $('enter').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = $('name').value.trim() || 'Player';
+      localStorage.setItem('og-live-name', name);
+      actions.enter(name, this.pickedGame());
+    });
+    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => actions.pick(radio.value));
+    $('start').addEventListener('click', actions.start);
+    $('mute').addEventListener('click', actions.mute);
+    $('menu').addEventListener('click', () => this.togglePanel());
+    $('close-panel').addEventListener('click', () => this.togglePanel(false));
+    $('copy').addEventListener('click', () => this.copyLink());
+    $('game').addEventListener('change', () => actions.game($('game').value));
+    for (const kind of ['humans', 'bots']) {
+      $(`${kind}-less`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] - 1));
+      $(`${kind}-more`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] + 1));
+    }
+    this.confirmed($('stop'), actions.stop);
+    this.confirmed($('leave'), actions.leave);
+    this.addEmotes();
+  }
+
+  addEmotes() {
+    $('emote').addEventListener('click', () => $('emotes').classList.toggle('is-open'));
+    $('emotes').append(...EMOTES.map((emoji, index) => {
+      const button = make('button', '', emoji);
+      button.type = 'button';
+      button.setAttribute('aria-label', `Reaction ${index + 1}`);
+      button.addEventListener('click', () => {
+        this.actions.emote(index);
+        $('emotes').classList.remove('is-open');
+      });
+      return button;
+    }));
+  }
+
+  /** First tap asks, second tap within three seconds acts. */
+  confirmed(button, action) {
+    const text = button.textContent;
+    let timer = null;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = null;
+      button.textContent = text;
+      button.classList.remove('is-asking');
+    };
+    button.addEventListener('click', () => {
+      if (timer) {
+        reset();
+        action();
+        return;
+      }
+      button.textContent = 'Sure? Tap again';
+      button.classList.add('is-asking');
+      timer = setTimeout(reset, ASK_MS);
+    });
+  }
+
+  pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }
+  gameName(id) { return this.games.find((g) => g.id === id)?.name ?? id; }
+  show(screen) { document.body.dataset.screen = screen; }
+
+  setGames(games) {
+    this.games = games;
+    fillSelect($('game'), games.map(({ id, name }) => ({ id, label: name })), document.body.dataset.game);
+  }
+
+  setMuted(isMuted) {
+    $('mute').textContent = isMuted ? '🔇' : '🔊';
+    $('mute').setAttribute('aria-label', isMuted ? 'Turn the sound on' : 'Turn the sound off');
+  }
+
+  setRoom(code) {
+    $('room').textContent = code;
+    this.link = `${location.origin}/live/${code}`;
+    $('link').textContent = this.link;
+  }
+
+  async copyLink() {
+    try {
+      await navigator.clipboard.writeText(this.link);
+      this.toast('Link copied');
+    } catch {
+      this.toast('Copying did not work. Hold the link to copy it.');
+    }
+  }
+
+  togglePanel(isOpen = !document.body.classList.contains('panel-open')) {
+    document.body.classList.toggle('panel-open', isOpen);
+  }
+
+  setLobby(lobby, mySlot) {
+    const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
+    this.lobby = lobby;
+    this.names = lobby.seats.map((seat) => seat?.name ?? '');
+    if (lobby.phase === 'lobby') this.scores = [];
+    $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
+    this.setSetup(lobby, mySlot);
+    this.setOptions(lobby, mySlot);
+    $('seats').replaceChildren(...lobby.seats.flatMap((seat, slot) => (seat ? [this.seatRow(seat, slot, mySlot)] : [])));
+    $('chips').replaceChildren(...lobby.seats.map((seat, slot) => this.chip(seat, slot, mySlot, lobby.wins[slot])));
+    this.chips = [...$('chips').children];
+    this.forget();
+    if (lobby.phase === 'lobby' && !wasLobby) this.togglePanel(true);
+  }
+
+  setSetup({ game, humans, bots, present, leader, phase }, mySlot) {
+    const isLeader = leader === mySlot;
+    const isLobby = phase === 'lobby';
+    const { kind, maxBots = SLOTS - 1 } = this.games.find((g) => g.id === game) ?? {};
+    $('humans').textContent = humans;
+    $('bots').textContent = bots;
+    $('humans-less').disabled = !isLeader || humans <= Math.max(1, present);
+    $('humans-more').disabled = !isLeader || humans >= SLOTS;
+    $('bots-less').disabled = !isLeader || bots <= 0;
+    $('bots-more').disabled = !isLeader || bots >= Math.min(maxBots, SLOTS - Math.max(1, present));
+    $('setup-note').textContent = !isLeader ? `${this.names[leader] || 'The host'} sets up the room.`
+      : kind === 'duel' ? 'Two play at a time. The winner stays, the others take turns.'
+        : isLobby ? 'At most 6 together.' : 'Changes count from the next round.';
+    $('start').textContent = isLobby ? 'Start' : 'Start a new round now';
+    $('start').hidden = !isLobby && !isLeader;
+    $('stop').hidden = isLobby || !isLeader;
+  }
+
+  setOptions({ game, options, leader }, mySlot) {
+    const isLeader = leader === mySlot;
+    if ($('game').value !== game) $('game').value = game;
+    $('game').disabled = !isLeader;
+    const offered = this.games.find((g) => g.id === game)?.options ?? [];
+    $('options').replaceChildren(...offered.map((option) => {
+      const label = make('label', 'fill');
+      const select = make('select');
+      fillSelect(select, option.choices, options[option.id]);
+      select.disabled = !isLeader;
+      select.dataset.option = option.id;
+      select.addEventListener('change', () => this.actions.option(option.id, select.value));
+      label.append(make('span', '', option.label), select);
+      return label;
+    }));
+  }
+
+  seatRow(seat, slot, mySlot) {
+    const row = make('li', seat.away ? 'is-away' : '');
+    row.style.setProperty('--c', PALETTE[slot]);
+    const role = slot === mySlot ? 'you' : seat.away ? 'coming back…' : seat.bot ? 'bot' : 'player';
+    row.append(make('i'), make('b', '', seat.name), make('span', '', role));
+    return row;
+  }
+
+  chip(seat, slot, mySlot, wins) {
+    const chip = make('div', `chip${slot === mySlot ? ' is-me' : ''}${seat?.away ? ' is-away' : ''}`);
+    chip.hidden = !seat;
+    chip.style.setProperty('--c', PALETTE[slot]);
+    chip.append(make('i'), make('b', '', seat?.name ?? ''), make('span', 'score', this.scores[slot] ?? ''), make('span', 'wins', wins ? `★${wins}` : ''));
+    return chip;
+  }
+
+  setScore(slot, score, isOut = false) {
+    const chip = this.chips?.[slot];
+    if (!chip) return;
+    this.put(`score${slot}`, score, (n) => { chip.querySelector('.score').textContent = n ?? ''; });
+    this.put(`out${slot}`, isOut, (is) => chip.classList.toggle('is-out', is));
+  }
+
+  setScores(scores) {
+    this.scores = scores;
+    scores.forEach((score, slot) => this.setScore(slot, score));
+  }
+
+  emoteFrom(slot, emoji) {
+    const chip = this.chips?.[slot];
+    if (!chip) return;
+    const bubble = make('em', '', emoji);
+    bubble.addEventListener('animationend', () => bubble.remove());
+    chip.append(bubble);
+  }
+
+  setWaiting(players) {
+    $('wait-who').textContent = players.join(' and ');
+  }
+
+  /** Runs every frame, but touches the page only when something really changed. */
+  put(key, value, apply) {
+    if (this.shown.get(key) === value) return;
+    this.shown.set(key, value);
+    apply(value);
+  }
+  forget() { this.shown.clear(); }
+
+  banner(text, detail = '') {
+    const node = $('banner');
+    node.replaceChildren(make('strong', '', text), make('span', '', detail));
+    node.classList.remove('is-on');
+    void node.offsetWidth;
+    node.classList.add('is-on');
+  }
+
+  toast(text) {
+    $('toast').textContent = text;
+    $('toast').classList.add('is-on');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => $('toast').classList.remove('is-on'), TOAST_MS);
+  }
+
+  showResult({ w, columns, wins }, mySlot) {
+    $('result-title').textContent = w < 0 ? 'A draw!' : w === mySlot ? 'You win!' : `${this.names[w]} wins`;
+    $('result').style.setProperty('--c', w < 0 ? '#ffffff' : PALETTE[w]);
+    const worth = (slot) => parseFloat(columns[0]?.values[slot]) || 0;
+    const order = this.names.flatMap((name, slot) => (name ? [slot] : [])).sort((a, b) => (b === w) - (a === w) || worth(b) - worth(a));
+    const head = make('tr');
+    head.append(make('th', '', 'Player'), ...columns.map((c) => make('td', '', c.title)), make('td', '', 'Wins'));
+    $('result-head').replaceChildren(head);
+    $('result-rows').replaceChildren(...order.map((slot) => {
+      const row = make('tr');
+      row.style.setProperty('--c', PALETTE[slot]);
+      row.append(make('th', '', this.names[slot]), ...columns.map((c) => make('td', '', c.values[slot])), make('td', '', wins[slot]));
+      return row;
+    }));
+    $('result').classList.add('is-on');
+  }
+
+  hideResult() { $('result').classList.remove('is-on'); }
+  setOnline(isOnline) { $('offline').hidden = isOnline; }
+  showError(text) {
+    this.show('home');
+    $('home-error').textContent = text;
+  }
+}

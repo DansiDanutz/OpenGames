@@ -28,14 +28,14 @@ export function addressKey(ip) {
 }
 
 /* proxies: how many trusted proxies stand in front of this server. */
-export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null } = {}) {
+export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null, live = null } = {}) {
   const L = { ...LIMITS, ...limits };
   const rooms = new Map();                             // code -> room
   const queues = new Map();                            // game@hash -> waiting player
   const addresses = new Map();
   const tickets = createTickets(L.pairMs * 2);
   const http = createServer({ headersTimeout: 10_000, requestTimeout: 30_000 });
-  const wss = new WebSocketServer({ server: http, maxPayload: L.maxBytes, perMessageDeflate: false });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: L.maxBytes, perMessageDeflate: false });
   // A player who does not read is cut off before the waiting messages fill the memory.
   const tell = (ws, msg) => {
     if (ws.readyState !== ws.OPEN) return;
@@ -267,6 +267,12 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
       from.count--;
     });
   });
+  http.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    if (live && req.url === '/live/ws') live.hub.upgrade(req, socket, head, addressOf(req));
+    else wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  live?.hub.start();
   http.on('request', (req, res) => answerHttp({ req, res, from: seen(addressOf(req)), limits: L, tickets, leaderboard, site, accounts }));
   const ping = setInterval(() => {
     tickets.sweep();
@@ -285,7 +291,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     http.listen(port, host, () => resolve({
       port: http.address().port,
       counts: () => ({ open: rooms.size, queues: queues.size, clients: wss.clients.size, addresses: [...addresses.values()].filter((a) => a.count).length }),
-      close: () => new Promise((done) => { clearInterval(ping); wss.clients.forEach((c) => c.terminate()); wss.close(); http.close(done); http.closeAllConnections(); for (const x of rooms.values()) timersOf(x).forEach(clearTimeout); }),
+      close: () => new Promise((done) => { clearInterval(ping); live?.hub.stop(); wss.clients.forEach((c) => c.terminate()); wss.close(); http.close(done); http.closeAllConnections(); for (const x of rooms.values()) timersOf(x).forEach(clearTimeout); }),
     }));
   });
 }

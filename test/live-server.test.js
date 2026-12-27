@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
+import WebSocket from 'ws';
+import { readLibrary } from '../app/library.js';
+import { createLive } from '../live/server/index.js';
+import { livePage } from '../live/server/pages.js';
+import { startMatchServer } from '../server/match-server.js';
+import { createPlay, joinPages } from '../server/play.js';
+
+const ROOT = path.join(import.meta.dirname, '..');
+const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
+const quiet = { warn() {}, error() {} };
+async function start(t) {
+  const live = createLive({ games, log: quiet });
+  const server = await startMatchServer({ live, site: joinPages(live.pages, createPlay({ games })) });
+  t.after(() => server.close());
+  return { live, port: server.port, at: `http://127.0.0.1:${server.port}` };
+}
+async function connect(port, options = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/live/ws`, options), inbox = [];
+  ws.on('message', (raw) => inbox.push(JSON.parse(raw)));
+  await once(ws, 'open');
+  const until = async (type) => { for (let i = 0; i < 200; i++) { const m = inbox.find((x) => x.t === type); if (m) return m; await new Promise((r) => setTimeout(r, 10)); } throw new Error(`no ${type}`); };
+  return { ws, inbox, until, send: (m) => ws.send(JSON.stringify(m)) };
+}
+const join = (n, room = null, game = null) => ({ t: 'join', name: `P${n}`, token: `member-token-number-${n}`, room, game });
+
+test('two people meet in a room by its link, and each gets the game of the room', async (t) => {
+  const { port, at } = await start(t);
+  const ann = await connect(port);
+  ann.send(join(1, null, 'shikaku'));
+  const { room } = await ann.until('hi');
+  assert.deepEqual((await ann.until('games')).games.map((g) => g.id), ['chestnuts', 'avioane', 'gemhold', 'shikaku']);
+  const page = await (await fetch(`${at}/live/${room}`)).text();
+  assert.match(page, /<title>Play Shikaku with me<\/title>/);
+  assert.match(page, /data-game="shikaku"/);
+  assert.doesNotMatch(page, /__[A-Z]+__|name="pick"/);
+  const bob = await connect(port);
+  bob.send(join(2, room, 'gemhold'));
+  assert.equal((await bob.until('hi')).slot, 1);
+  bob.send({ t: 'start' });
+  assert.equal((await ann.until('round')).game, 'shikaku');
+  bob.ws.close(); ann.ws.close();
+});
+test('the first line of the match server still works beside the live rooms', async (t) => {
+  const { port } = await start(t);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/`);
+  await once(ws, 'open');
+  ws.close();
+});
+test('a page of another site cannot connect, and one address cannot take every place', async (t) => {
+  const { port } = await start(t);
+  await assert.rejects(connect(port, { origin: 'https://evil.example' }));
+  const lines = await Promise.all(Array.from({ length: 20 }, () => connect(port)));
+  await assert.rejects(connect(port));
+  lines.forEach((l) => l.ws.close());
+  await new Promise((r) => setTimeout(r, 50));
+  (await connect(port)).ws.close();
+});
+test('somebody who sends too much is cut off, and the others play on', async (t) => {
+  const { port } = await start(t);
+  const ann = await connect(port), bob = await connect(port);
+  for (let i = 0; i < 200; i++) ann.send({ t: 'ping', c: i });
+  const [code] = await once(ann.ws, 'close');
+  assert.equal(code, 1008);
+  bob.send({ t: 'ping', c: 5 });
+  assert.equal((await bob.until('pong')).c, 5);
+  bob.ws.close();
+});
+test('a room that breaks is closed without touching the others', async (t) => {
+  const { port, live } = await start(t);
+  const ann = await connect(port), bob = await connect(port);
+  ann.send(join(1)); bob.send(join(2));
+  const { room } = await ann.until('hi');
+  await bob.until('hi');
+  live.hub.rooms.get(room).tick = () => { throw new Error('broken'); };
+  assert.match((await ann.until('error')).text, /broke off/);
+  assert.equal(live.hub.rooms.size, 1);
+  ann.ws.close(); bob.ws.close();
+});
+test('live pages are locked up like the others', async (t) => {
+  const { at } = await start(t);
+  const get = (p) => fetch(at + p);
+  const home = await get('/live'), csp = home.headers.get('content-security-policy');
+  assert.match(csp, new RegExp(`connect-src 'self' wss://127.0.0.1:\\d+ ws://127.0.0.1`));
+  assert.doesNotMatch(csp, /unsafe|WSHOST/);
+  assert.match(await home.text(), /name="pick" value="avioane"/);
+  for (const g of games) {
+    const frame = await get(`/live/table/${g.id}/`);
+    for (const rule of ['sandbox allow-scripts;', "connect-src 'none'", "frame-ancestors 'self'"]) assert.ok(frame.headers.get('content-security-policy').includes(rule), rule);
+    assert.match(await frame.text(), /<script src="\/web\/game.js">/);
+    assert.match(await (await get(`/live/table/${g.id}/page.js`)).text(), /'\/live\/table\.js'/);
+  }
+  for (const p of ['/live/og.jpg', '/live/app.js', '/live/table.js', '/live/ABCDEF']) assert.equal((await get(p)).status, 200, p);
+  for (const p of ['/live/ABC', '/live/server/hub.js', '/live/table/shikaku/creator.json', '/live/table/shikaku/../../server/hub.js']) assert.equal((await get(p)).status, 404, p);
+});
+test('a game that changed so much that its live version no longer fits is noticed', () => {
+  assert.throws(() => livePage('avioane', 'nothing of the old page'), /expected once/);
+});
+test('the built page of the live rooms is there', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'live/www'));
+  assert.ok(files.includes('app.js') && files.includes('app.css') && files.some((f) => f.startsWith('chestnuts-')));
+});

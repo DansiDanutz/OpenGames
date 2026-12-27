@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readLibrary } from '../app/library.js';
+import { createLive } from '../live/server/index.js';
 import { createAccounts } from './accounts.js';
 import { createReport, readAdmins } from './admin.js';
 import { createGitHub } from './github.js';
@@ -40,9 +41,10 @@ if (DATA_DIR) {
   leaderboard = createLeaderboard({ file: path.join(DATA_DIR, 'leaderboard.db'), library, ...(accounts ? { owner: accounts.owner } : {}) });
   stats = createStats({ file: path.join(DATA_DIR, 'stats.db'), library });
 }
-const pages = joinPages(createSite({ games, stats, ranked: leaderboard?.players, contact: accounts ? PRIVACY_CONTACT : null, ways: accounts?.ways }), createPlay({ games, stunPort: STUN_PORT ? number('STUN_PORT', STUN_PORT, 65535) : null }));
+const live = createLive({ games });
+const pages = joinPages(live.pages, createSite({ games, stats, ranked: leaderboard?.players, contact: accounts ? PRIVACY_CONTACT : null, ways: accounts?.ways }), createPlay({ games, stunPort: STUN_PORT ? number('STUN_PORT', STUN_PORT, 65535) : null }));
 const site = stats ? counted(pages, stats) : pages;
-const server = await startMatchServer({ port: number('PORT', PORT, 65535), host: HOST, proxies: number('TRUST_PROXY', TRUST_PROXY, 5), leaderboard, stats, site, accounts });
+const server = await startMatchServer({ port: number('PORT', PORT, 65535), host: HOST, proxies: number('TRUST_PROXY', TRUST_PROXY, 5), leaderboard, stats, site, accounts, live });
 const stun = STUN_PORT ? await startStun({ port: number('STUN_PORT', STUN_PORT, 65535), host: HOST }) : null;
 console.log(`OpenGames match server on port ${server.port}. Leaderboards: ${leaderboard ? 'on' : 'off (set DATA_DIR)'}. Sign-in: ${accounts ? Object.keys(accounts.ways).filter((w) => accounts.ways[w]).join(' and ') : 'off'}. STUN: ${stun ? `port ${stun.port}` : 'off (set STUN_PORT)'}. Admins: ${accounts ? admins.length : 0}.`);
 
