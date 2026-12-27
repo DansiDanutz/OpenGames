@@ -7,9 +7,9 @@ import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' HOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOST; style-src 'self' HOST 'unsafe-inline'; img-src 'self' HOST data:; font-src 'self' HOST; media-src 'self' HOST; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
-const FILE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";   // a picture opened as a page runs nothing
+const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOST; style-src 'self' HOST 'unsafe-inline'; img-src 'self' HOST data:; font-src 'self' HOST; media-src 'self' HOST; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+export const FILE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";   // a picture opened as a page runs nothing
 const MANIFEST = { name: 'OpenGames', short_name: 'OpenGames', description: 'Open-source games for two players.', id: '/play', start_url: '/play', scope: '/', display: 'standalone', background_color: '#100a20', theme_color: '#100a20',
   icons: [192, 512].map((n) => ({ src: `/web/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) };
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
@@ -24,7 +24,7 @@ export function swap(text, from, to) {
 function shellPage() {
   let html = read('app/shell/index.html').toString();
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
-  html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
+  html = swap(html, '<div class="right">', '<div class="right"><a class="go" href="/live">Live rooms</a><button id="install" type="button" class="go" hidden>Install the app</button>');
   html = swap(html, '<main id="library">', '<p id="installHelp" hidden>Tap the Share button of your browser, then “Add to Home Screen”.</p>\n<main id="library">');
   return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
 }
@@ -34,7 +34,7 @@ export function gamePage(data) {
   return `${doctype}<script src="/web/game.js"></script>${html.slice(doctype.length)}`;
 }
 
-function asset(name, data, policy = null, headers = {}) {
+export function asset(name, data, policy = null, headers = {}) {
   const body = Buffer.from(data), type = TYPES[path.extname(name)];
   const isText = !/^(image\/(png|webp)|font|audio)/.test(type);
   return { body, gzip: isText && body.length >= MIN_GZIP ? gzipSync(body, { level: 9 }) : null, policy, tag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`,
@@ -66,14 +66,13 @@ function collect(games, kit, stunPort) {
 /* A name with a space or a letter like ț arrives encoded. The result is only ever looked up, never opened. */
 const normal = (pathname) => { try { return decodeURIComponent(pathname); } catch { return pathname; } };
 
-/* games: from readLibrary. Answers like createSite. */
-export function createPlay({ games, stunPort = null }) {
-  const all = collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort);
+/* Pages from a map of assets by address. Answers like createSite. */
+export function serve(all) {
   const play = (pathname, headers = {}) => {
     const a = all.get(normal(pathname));
     if (!a) return null;
     const host = HOST.test(headers.host ?? '') ? headers.host : '';
-    const own = { ...a.headers, etag: a.tag, ...(a.policy ? { 'content-security-policy': a.policy.replaceAll(' HOST', a.policy === SHELL_POLICY ? (host && ` wss://${host} ws://${host}`) : (host && ` ${host}`)) } : {}) };
+    const own = { ...a.headers, etag: a.tag, ...(a.policy ? { 'content-security-policy': a.policy.replaceAll(' WSHOST', host && ` wss://${host} ws://${host}`).replaceAll(' HOST', host && ` ${host}`) } : {}) };
     if (headers['if-none-match'] === a.tag) return { status: 304, headers: own, body: '' };
     if (a.gzip && /\bgzip\b/.test(headers['accept-encoding'] ?? '')) return { status: 200, headers: { ...own, 'content-encoding': 'gzip' }, body: a.gzip };
     return { status: 200, headers: own, body: a.body };
@@ -81,6 +80,8 @@ export function createPlay({ games, stunPort = null }) {
   play.has = (pathname) => all.has(normal(pathname));
   return play;
 }
+/* games: from readLibrary. */
+export const createPlay = ({ games, stunPort = null }) => serve(collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort));
 /* Several sets of pages as one. */
 export function joinPages(...sets) {
   const pages = (pathname, headers) => sets.find((s) => s.has(pathname))?.(pathname, headers) ?? null;

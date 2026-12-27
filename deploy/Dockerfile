@@ -8,6 +8,7 @@ COPY LICENSE library.lock.json ./
 COPY app ./app
 COPY games ./games
 COPY kit ./kit
+COPY live ./live
 COPY server ./server
 COPY web ./web
 RUN mkdir /data && chown node:node /data

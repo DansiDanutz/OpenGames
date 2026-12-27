@@ -1,0 +1,225 @@
+/* One party: up to six seats, one game at a time. The first person in leads: chooses the game, its options,
+   how many people and bots there are, and stops a round. */
+import { SLOTS, DT } from '../shared/config.js';
+import { DEFAULT_GAME, usualOptions } from './games.js';
+import { choosePair } from './duel.js';
+
+const RESULT_TIME = 7;
+const AWAY_LIMIT_MS = 45_000;
+const BOT_NAMES = ['Wick', 'Ember', 'Spark', 'Lamp', 'Firefly', 'Lantern'];
+
+export class Room {
+  constructor(code, { catalogue, game = DEFAULT_GAME, random = Math.random, now = Date.now, startClock = 0 }) {
+    Object.assign(this, { code, catalogue, random, now, startClock });
+    this.seats = Array(SLOTS).fill(null);
+    this.wins = Array(SLOTS).fill(0);
+    this.lastPlayed = Array(SLOTS).fill(0);
+    this.arrivals = 0;
+    this.round = 0;
+    this.left = 0;
+    this.phase = 'lobby';
+    this.game = null;
+    this.emptySince = now();
+    this.choose(catalogue.has(game) ? game : DEFAULT_GAME);
+  }
+
+  choose(id) {
+    this.kind = this.catalogue.get(id);
+    this.options = usualOptions(this.kind);
+    this.winner = -1;
+    this.wins = Array(SLOTS).fill(0);
+    this.maxHumans = Math.max(this.kind.humans, this.humans.length);
+    this.bots = Math.min(this.kind.bots, SLOTS - this.maxHumans);
+  }
+
+  get humans() { return this.seats.filter(Boolean); }
+  get connected() { return this.humans.filter((seat) => seat.send); }
+  isHeldBy(slot, send) { return this.seats[slot]?.send === send; }
+  isHuman(slot) { return Boolean(this.seats[slot]); }
+  isConnected(slot) { return Boolean(this.seats[slot]?.send); }
+  nameOf(slot) { return this.seats[slot]?.name ?? BOT_NAMES[slot]; }
+
+  /** The earliest connected player. */
+  get leader() {
+    const here = this.seats.flatMap((seat, slot) => (seat?.send ? [{ slot, order: seat.order }] : []));
+    return here.sort((a, b) => a.order - b.order)[0]?.slot ?? -1;
+  }
+
+  join({ token, name, send }) {
+    const known = this.seats.findIndex((seat) => seat?.token === token);
+    const isFull = known < 0 && this.humans.length >= this.maxHumans;
+    const slot = known >= 0 ? known : isFull ? -1 : this.pickSlot();
+    if (slot < 0) return -1;
+    const previous = this.seats[slot];
+    if (previous?.send && previous.send !== send) previous.send({ t: 'moved' });
+    if (known < 0) {
+      this.wins[slot] = 0;
+      this.lastPlayed[slot] = 0;
+    }
+    this.arrivals += 1;
+    this.seats[slot] = { token, name, send, order: previous?.order ?? this.arrivals, awaySince: 0 };
+    this.setHumans(this.maxHumans);
+    this.game?.arrive(slot, { isNew: known < 0 });
+    send({ t: 'hi', slot, room: this.code });
+    this.sendLobby();
+    this.sendRound(slot);
+    return slot;
+  }
+
+  /** The whole round as it is now, with its result when it has just ended. */
+  sendRound(slot) {
+    if (!this.game) return;
+    this.send(slot, this.roundFor(slot));
+    if (this.phase === 'end') this.send(slot, this.endFor(slot));
+  }
+
+  /** Late arrivals take over a playing bot so they can play immediately. */
+  pickSlot() {
+    const free = this.seats.flatMap((seat, slot) => (seat ? [] : [slot]));
+    const isRunning = this.phase === 'play' || this.phase === 'count';
+    const open = isRunning ? [free.find((slot) => this.game.canTakeOver(slot)), free.find((slot) => !this.game.isPlaying(slot))] : [];
+    return open.find((slot) => slot !== undefined) ?? free[0] ?? -1;
+  }
+
+  leave(slot, send) {
+    if (this.seats[slot]?.send !== send) return;
+    this.seats[slot] = { ...this.seats[slot], send: null, awaySince: this.now() };
+    this.goneAway();
+  }
+
+  /** Leaving on purpose frees the seat at once; a bot finishes the round. */
+  quitSeat(slot, send) {
+    if (this.seats[slot]?.send !== send) return;
+    this.seats[slot] = null;
+    this.wins[slot] = 0;
+    this.goneAway();
+  }
+
+  goneAway() {
+    if (!this.connected.length) this.emptySince = this.now();
+    this.sendLobby();
+  }
+
+  /** Seats never exceed six: raising one number lowers the other when needed. */
+  setHumans(count) {
+    this.maxHumans = Math.min(SLOTS, Math.max(count, this.humans.length, 1));
+    this.bots = Math.min(this.bots, SLOTS - this.maxHumans);
+  }
+
+  setBots(count) {
+    this.bots = Math.min(count, this.kind.maxBots, SLOTS - Math.max(1, this.humans.length));
+    this.maxHumans = Math.min(this.maxHumans, SLOTS - this.bots);
+  }
+
+  handle(slot, message) {
+    if (!this.seats[slot]) return;
+    if (message.t === 'i' || message.t === 'm') {
+      if (this.phase === 'play' && (message.t === 'i' || message.r === this.round)) this.game.message(slot, message, this);
+    } else if (message.t === 'start') {
+      if (this.phase === 'lobby' || slot === this.leader) this.beginRound();
+    } else if (message.t === 'sync') this.sendRound(slot);
+    else if (message.t === 'emote') this.broadcast({ t: 'emote', p: slot, e: message.e });
+    else if (slot === this.leader) this.lead(message);
+  }
+
+  lead(message) {
+    if (message.t === 'humans') this.setHumans(message.n);
+    else if (message.t === 'bots') this.setBots(message.n);
+    else if (message.t === 'option') this.setOption(message);
+    else if (message.t === 'stop') this.toLobby();
+    else if (message.t === 'game' && this.catalogue.has(message.id) && message.id !== this.kind.id) {
+      this.choose(message.id);
+      this.toLobby();
+    }
+    this.sendLobby();
+  }
+
+  setOption({ id, value }) {
+    const isOffered = this.kind.options.find((o) => o.id === id)?.choices.some((c) => c.id === value);
+    if (isOffered) this.options = { ...this.options, [id]: value };
+  }
+
+  /** In a game for two, bots step aside once two people are here. */
+  activeSlots() {
+    const bots = this.kind.kind === 'duel' && this.humans.length > 1 ? 0 : this.bots;
+    const botSlots = this.seats.flatMap((seat, slot) => (seat ? [] : [slot])).slice(0, bots);
+    return this.seats.map((seat, slot) => Boolean(seat) || botSlots.includes(slot));
+  }
+
+  beginRound() {
+    const active = this.activeSlots();
+    if (active.filter(Boolean).length < this.kind.minPlayers) {
+      this.broadcast({ t: 'note', text: 'One more player or a bot is needed to start.' });
+      if (this.phase !== 'lobby') this.toLobby();
+      return;
+    }
+    this.round += 1;
+    const pair = choosePair({ active, isHuman: (s) => this.isHuman(s), lastPlayed: this.lastPlayed, winner: this.winner, round: this.round });
+    this.game = this.kind.create({ active, pair, round: this.round, options: this.options, random: this.random, now: this.now, startClock: this.startClock, nameOf: (s) => this.nameOf(s) });
+    this.lastPlayed = this.lastPlayed.map((r, slot) => (this.game.isPlaying(slot) ? this.round : r));
+    this.phase = this.kind.countdown ? 'count' : 'play';
+    this.left = this.kind.countdown;
+    this.sendLobby();
+    this.seats.forEach((seat, slot) => { if (seat) this.send(slot, this.roundFor(slot)); });
+  }
+
+  /** Called once per server tick. */
+  tick() {
+    this.dropAbsent();
+    if (this.phase === 'lobby') return;
+    if (this.phase === 'play') {
+      if (this.game.tick(this)) this.endRound();
+      return;
+    }
+    this.left -= DT;
+    if (this.left > 0) return;
+    if (this.phase === 'count') {
+      this.phase = 'play';
+      this.broadcast({ t: 'go' });
+    } else if (this.connected.length) this.beginRound();
+    else this.toLobby();
+  }
+
+  toLobby() {
+    this.phase = 'lobby';
+    this.game = null;
+    this.sendLobby();
+  }
+
+  dropAbsent() {
+    const isExpired = (seat) => seat && !seat.send && this.now() - seat.awaySince > AWAY_LIMIT_MS;
+    if (!this.seats.some(isExpired)) return;
+    this.seats = this.seats.map((seat) => (isExpired(seat) ? null : seat));
+    this.sendLobby();
+  }
+
+  endRound() {
+    const { w } = this.game.result();
+    this.winner = w;
+    if (w >= 0) this.wins[w] += 1;
+    this.phase = 'end';
+    this.left = RESULT_TIME;
+    this.seats.forEach((seat, slot) => { if (seat) this.send(slot, this.endFor(slot)); });
+    this.sendLobby();
+  }
+
+  sendLobby() {
+    const active = this.game ? this.seats.map((_, slot) => this.game.isPlaying(slot)) : this.activeSlots();
+    this.broadcast({
+      t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,
+      leader: this.leader, wins: this.wins, round: this.round, scores: this.game?.scores?.() ?? null,
+      seats: active.map((on, slot) => (on || this.seats[slot]
+        ? { name: this.nameOf(slot), bot: !this.seats[slot], away: Boolean(this.seats[slot] && !this.seats[slot].send) } : null)),
+    });
+  }
+
+  endFor(slot) { return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot) }; }
+  roundFor(slot) { return { t: 'round', game: this.kind.id, phase: this.phase, left: this.left, round: this.round, ...this.game.start(slot) }; }
+
+  send(slot, message) { this.seats[slot]?.send?.(message); }
+
+  broadcast(message) {
+    const text = JSON.stringify(message);
+    for (const seat of this.connected) seat.send(message, text);
+  }
+}

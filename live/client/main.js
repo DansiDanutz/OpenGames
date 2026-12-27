@@ -1,0 +1,181 @@
+/* The page of a live room: home, menu, line to the server, and whichever game is on the table. */
+import { Audio } from './audio.js';
+import { Net } from './net.js';
+import { TableFrame } from './table-frame.js';
+import { Interface, EMOTES } from './ui.js';
+
+const ARENA = 'chestnuts';
+const RESULT_AFTER_MS = 1200;
+const isTouch = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('is-touch', isTouch);
+
+const audio = new Audio();
+const roomInLink = location.pathname.match(/^\/live\/([a-z0-9]{6})$/i)?.[1].toUpperCase() ?? null;
+let slot = -1;
+let round = 0;
+let lobby = null;
+let arena = null;
+let arenaAsked = null;
+let tableRound = null;
+let lastMove = null;
+let resultTimer = 0;
+
+const send = (message) => net.send(message);
+const emote = (e) => send({ t: 'emote', e });
+/** The browser drops this lock whenever the page is hidden, so it is asked for again. */
+const keepAwake = () => navigator.wakeLock?.request('screen').catch((error) => console.info('The screen may go dark:', error.message));
+
+const ui = new Interface({
+  isTouch,
+  enter(name, game) {
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+    audio.unlock();
+    audio.effect('tap');
+    ui.show('game');
+    net.join({ name, room: roomInLink ?? net.room ?? null, game });
+    keepAwake();
+  },
+  pick: (id) => setTable(id),
+  start: () => { audio.effect('tap'); send({ t: 'start' }); },
+  mute() {
+    audio.setMuted(!audio.isMuted);
+    ui.setMuted(audio.isMuted);
+    table.tell({ t: 'sound', on: !audio.isMuted });
+  },
+  setup: (kind, n) => { audio.effect('tap'); send({ t: kind, n }); },
+  game: (id) => { audio.effect('tap'); send({ t: 'game', id }); },
+  option: (id, value) => send({ t: 'option', id, value }),
+  stop: () => send({ t: 'stop' }),
+  leave() { send({ t: 'leave' }); goHome(''); },
+  emote,
+});
+ui.setMuted(audio.isMuted);
+const table = new TableFrame({ place: document.getElementById('table'), onMove(move) { lastMove = move; send({ t: 'm', r: round, move }); } });
+
+/** The arena is large, so it is fetched the first time somebody wants it. Then it asks for the round as it is by now. */
+async function loadArena() {
+  try {
+    const { ChestnutView } = await import('./chestnuts.js');
+    arena = new ChestnutView({ ui, audio, send, onEmote: emote, isTouch });
+    arena.setSlot(slot);
+    arena.setActive(document.body.dataset.game === ARENA);
+    if (lobby?.game !== ARENA) return;
+    arena.lobby(lobby);
+    send({ t: 'sync' });
+  } catch (error) {
+    console.error('The arena did not load:', error);
+    arenaAsked = null;
+    ui.toast('The game did not load. Please reload the page.');
+  }
+}
+
+/** Which game is on the table; the others stand still. */
+function setTable(id) {
+  document.body.dataset.game = id;
+  if (id === ARENA) arenaAsked ??= loadArena();
+  else audio.intensity = 0;
+  arena?.setActive(id === ARENA);
+}
+
+function startTable(message) {
+  document.getElementById('wait').hidden = message.me >= 0;
+  document.getElementById('table').hidden = message.me < 0;
+  if (message.me < 0) {
+    table.close();
+    ui.setWaiting(message.players);
+    return;
+  }
+  // After a lost line the page keeps what is on it: the blocks of a race, whose last move is told again, or the ships
+  // that are being placed. Once a move was made in a game for two, the server knows best and the page starts from that.
+  const here = `${net.room}:${message.round}`;
+  if ((message.scores || !lastMove) && tableRound === here && table.id === message.game) {
+    if (message.scores) ui.setScores(message.scores);
+    onMessage.view({ view: message.view, by: 1 - message.me, players: message.players });
+    if (lastMove) send({ t: 'm', r: round, move: lastMove });
+    return;
+  }
+  tableRound = here;
+  lastMove = null;
+  table.open(message.game, ui.gameName(message.game));
+  table.tell({ t: 'sound', on: !audio.isMuted });
+  table.tell({ t: 'start', me: message.me, view: message.view, options: message.options, players: message.players.map((name) => ({ name })) });
+  if (message.scores) ui.setScores(message.scores);
+}
+
+function clearTable() {
+  clearTimeout(resultTimer);
+  ui.hideResult();
+  table.close();
+  tableRound = null;
+  document.getElementById('wait').hidden = true;
+}
+
+const onMessage = {
+  games: ({ games }) => ui.setGames(games),
+  hi(message) {
+    slot = message.slot;
+    arena?.setSlot(slot);
+    net.room = message.room;
+    history.replaceState(null, '', `/live/${message.room}`);
+    ui.setRoom(message.room);
+  },
+  lobby(message) {
+    lobby = message;
+    if (document.body.dataset.game !== message.game) setTable(message.game);
+    if (message.phase === 'lobby') clearTable();
+    ui.setLobby(message, slot);
+    if (message.game === ARENA) arena?.lobby(message);
+  },
+  round(message) {
+    round = message.round;
+    clearTimeout(resultTimer);
+    ui.hideResult();
+    ui.togglePanel(false);
+    if (message.game === ARENA) arena?.round(message);
+    else startTable(message);
+  },
+  go: () => arena?.go(),
+  s: (message) => arena?.state(message),
+  view: ({ view, by, players }) => table.tell({ t: 'view', view, by, ...(players ? { players: players.map((name) => ({ name })) } : {}) }),
+  refused: ({ error, view }) => table.tell({ t: 'refused', error, view }),
+  scores: ({ scores }) => ui.setScores(scores),
+  end(message) {
+    if (lobby?.game === ARENA) arena?.end(message);
+    else if (message.own.view) table.tell({ t: 'end', view: message.own.view, winner: message.own.winner, reason: message.own.reason });
+    resultTimer = setTimeout(() => ui.showResult(message, slot), RESULT_AFTER_MS);
+  },
+  emote({ p, e }) {
+    if (lobby?.game === ARENA) arena?.emote(p, EMOTES[e]);
+    else ui.emoteFrom(p, EMOTES[e]);
+    audio.effect('tap');
+  },
+  note: ({ text }) => ui.toast(text),
+  moved: () => goHome('The room is open in another tab. Enter again here if you like.'),
+  error: ({ text }) => goHome(text),
+};
+
+const net = new Net({
+  onMessage: (message) => { if (Object.hasOwn(onMessage, message.t)) onMessage[message.t](message); },
+  onStatus: (isOnline) => ui.setOnline(isOnline),
+});
+
+function goHome(text) {
+  net.stop();
+  clearTable();
+  arena?.lobby({ phase: 'lobby', seats: [] });
+  ui.setOnline(true);
+  ui.showError(text);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (lobby?.game === ARENA) arena?.pause();
+    return;
+  }
+  audio.wake();
+  if (document.body.dataset.screen === 'game') keepAwake();
+});
+addEventListener('pointerdown', () => audio.wake());
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+setTable(ui.pickedGame());

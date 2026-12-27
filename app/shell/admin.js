@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
 const GITHUB = 'https://github.com/';
 const OWNER_PAGE = /^https:\/\/github\.com\/DansiDanutz\/OpenGames-creators\/settings\/access$/;
-const PAGE_NAMES = { '/': 'Home', '/play': 'Play', '/creators': 'Creators' };
+const PAGE_NAMES = { '/': 'Home', '/play': 'Play', '/live': 'Live rooms', '/creators': 'Creators' };
 
 const isNumber = (v) => Number.isSafeInteger(v) && v >= 0;
 const number = (v) => (isNumber(v) ? v.toLocaleString('en-US') : '–');
