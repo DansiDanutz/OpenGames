@@ -144,6 +144,13 @@ test('Checkers: who can jump must, and goes on with the same piece', () => {
   const second = men.move(first, 0, { from: 24, to: 10 });
   assert.deepEqual([second.chain, second.turn, second.cells[17]], [null, 1, 0]);
 });
+test('Checkers: pieces that count the same leave the win to whoever went second', () => {
+  const cells = Array(64).fill(0);
+  Object.assign(cells, { 1: men.CROWN[0], 3: men.CROWN[0], 40: men.MAN[0], 42: men.MAN[0], 44: men.MAN[0], 17: men.MAN[1], 19: men.MAN[1], 21: men.MAN[1], 60: men.CROWN[1], 62: men.CROWN[1] });
+  const even = { ...men.setup(), cells, quiet: 60 };
+  assert.deepEqual(men.result(even), { winner: 1, reason: 'quiet' });
+  assert.equal(men.result({ ...even, cells: cells.with(21, 0) }).winner, 0);
+});
 test('Checkers: a man on the far side is crowned and may go back', () => {
   const s = men.setup(), cells = Array(64).fill(0);
   Object.assign(cells, { 10: men.MAN[0], 40: men.MAN[1] });

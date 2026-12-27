@@ -45,6 +45,14 @@ async function makeMove(page, frame, id, n) {
   else for (const cell of cells) await tap(page, frame, cell, n % 2 ? 0.25 : -0.25);
   await frame.waitForFunction((old) => JSON.stringify(document.getElementById('board').inspect().view) !== old, before, { timeout: 8000 });
 }
+/* The line is lost for a moment, as when somebody goes to another app; the table stays where it was. */
+async function loseLine(page, frame) {
+  const before = JSON.stringify((await state(frame)).view);
+  await page.evaluate(() => globalThis.lines.splice(0).forEach((x) => x.close()));
+  await page.waitForFunction(() => globalThis.lines.some((x) => x.readyState === 1), null, { timeout: 10_000 });
+  await page.waitForTimeout(400);
+  return before;
+}
 async function fits(page, frame, id, name) {
   await page.waitForTimeout(400);
   const boxes = await frame.evaluate(() => ['sides', 'board', 'whose', 'say'].map((x) => { const { left, top, right, bottom } = document.getElementById(x).getBoundingClientRect(); return [left >= -1, top >= -1, right <= innerWidth + 1, bottom <= innerHeight + 1].every(Boolean); }));
@@ -53,6 +61,7 @@ async function fits(page, frame, id, name) {
 }
 async function play(id) {
   const errors = [], page = await (await browser.newContext(PHONE)).newPage();
+  await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...a) { super(...a); globalThis.lines.push(this); } }; });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Refused to apply a stylesheet/.test(m.text())) errors.push(m.text()); });
   await page.goto(`http://127.0.0.1:${server.port}/live?game=${id}`);
@@ -67,10 +76,16 @@ async function play(id) {
     await ready(frame);
     const { cells: [to] } = await plan(frame, id), was = JSON.stringify((await state(frame)).view);
     await tap(page, frame, to);
+    await loseLine(page, frame);
+    assert.match((await state(frame)).say, /Now tap any tile/, 'half a move survives a lost line');
     await frame.tap('#tools button');
     assert.match((await state(frame)).say, /Tap a dot/);
     assert.equal(JSON.stringify((await state(frame)).view), was);
   }
+  // Nobody has moved yet, or only the other player has: the board has to survive a lost line.
+  await ready(frame);
+  assert.equal(await loseLine(page, frame), JSON.stringify((await state(frame)).view));
+  await ready(frame);
   const seats = new Set();
   let n = 0;
   for (; n < 160; n++) {
@@ -79,11 +94,13 @@ async function play(id) {
     if (/win|lose/.test(now.whose)) break;
     seats.add(now.me);
     await makeMove(page, frame, id, n);
+    if (n === 1) await loseLine(page, frame);           // while the other player thinks
     if (n === 2) {
       await page.setViewportSize({ width: 740, height: 360 }); await fits(page, frame, id, 'sideways');
       await page.setViewportSize({ width: 360, height: 660 }); await page.waitForTimeout(400);
     }
   }
+  assert.match(await frame.textContent('.heard'), /moved\. Row \d, column \d: /, 'later moves are shown and told as usual');
   assert.match((await state(frame)).whose, /^You (win!|lose)$/);
   await shot(page, `${id}-end`);
   // In the next game the seats change, and the board may be turned round.

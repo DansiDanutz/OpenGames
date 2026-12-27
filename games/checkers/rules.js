@@ -49,7 +49,7 @@ function after(state, player, { from, to, take }) {
   const next = { ...state, cells, chain: null, quiet: take === undefined && isCrowned(was) ? state.quiet + 1 : 0, last: { player, from, to, take: take ?? null, isNew } };
   return take !== undefined && !isNew && reach(next, to).jumps.length ? { ...next, chain: to } : { ...next, turn: 1 - player };
 }
-const strength = (state, player) => state.cells.reduce((sum, x) => sum + (ownerOf(x) === player ? (isCrowned(x) ? 1.6 : 1) : 0), 0);
+const strength = (state, player) => state.cells.reduce((sum, x) => sum + (ownerOf(x) === player ? (isCrowned(x) ? 8 : 5) : 0), 0);
 /* After sixty moves of crowned pieces only, the stronger side wins, and then the player who went second. */
 export function result(state) {
   if (!choices(state, state.turn).length) return { winner: 1 - state.turn, reason: piecesOf(state, state.turn) ? 'stuck' : 'pieces' };

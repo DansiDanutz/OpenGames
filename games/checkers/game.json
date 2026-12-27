@@ -37,6 +37,6 @@
     "If you can jump you must, and the same piece goes on while it can.",
     "A man on the far side gets a crown and moves both ways.",
     "Who has no move left loses.",
-    "After 60 moves of crowned pieces only, the stronger side wins, then the player who went second."
+    "After 60 moves of crowned pieces only, the stronger side wins: a man counts 5, a crown 8. When equal, whoever went second wins."
   ]
 }

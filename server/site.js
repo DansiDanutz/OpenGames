@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { TYPES } from '../app/library.js';
+import { isHosted } from '../live/server/games.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
 const CSS = fs.readFileSync(path.join(import.meta.dirname, 'site.css'));
@@ -80,7 +81,7 @@ const home = (games) => page('OpenGames', 'Free games to play with a friend. Sen
 <section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="game"><div>${cover(g.id, `${gameUrl(g)}/icon`)}</div><div><div class="title">${icon(g, 64)}<div><h1>${escape(g.name)}</h1><p class="soft">by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
-<p class="ways"><a class="go" href="/live?game=${g.id}">Play with friends</a><a class="go quiet" href="/play">Play alone or online</a></p></div></div>
+<p class="ways">${isHosted(g.id) ? `<a class="go" href="/live?game=${g.id}">Play with friends</a>` : ''}<a class="go${isHosted(g.id) ? ' quiet' : ''}" href="/play">Play alone or online</a></p></div></div>
 <h2>How to play</h2><ol class="rules">${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ol><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
 ${g.support ? `<h2>Support the creator</h2><p>${out(g.support, g.support.replace('https://', ''))}</p><p class="soft">This goes to the creator on their own page. OpenGames takes nothing.</p>` : ''}
 ${g.sponsor ? `<aside><small>Sponsor, paid to the creator</small><p><b>${escape(g.sponsor.name)}</b> ${escape(g.sponsor.text)}</p><p>${out(g.sponsor.url, new URL(g.sponsor.url).hostname, ' sponsored')}</p></aside>` : ''}`);

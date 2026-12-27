@@ -118,6 +118,7 @@ test('every game has a picture on the first page, and a game without one shows i
 });
 test('the page of a game leads into a live room with that game', () => {
   for (const g of games) assert.match(bodyOf(createSite({ games }), `/games/${g.id}`), new RegExp(`href="/live\\?game=${g.id}"`));
+  assert.doesNotMatch(bodyOf(createSite({ games: [{ ...games[0], id: 'brand-new' }] }), '/games/brand-new'), /live\?game/, 'a game without live rooms');
 });
 test('names from a game cannot become markup', () => {
   const site = createSite({ games: [evil], stats: stats(), ranked: () => 0 });

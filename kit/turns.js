@@ -32,7 +32,7 @@ const make = (tag, className, text = '') => Object.assign(document.createElement
 
 export async function playTurns(connect, rules, game) {
   const field = $('board'), board = createBoard(field, game.look), top = game.look?.top ?? 0.08;
-  let names = [], isOn = false, isSent = false, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null;
+  let names = [], isOn = false, isSent = false, heard = null, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null;
 
   const flip = (cell) => (game.isTurned && t.me === 1 ? t.n * t.n - 1 - cell : cell);
   const isNarrow = () => field.clientWidth <= NARROW;
@@ -77,7 +77,7 @@ export async function playTurns(connect, rules, game) {
     $('tools').replaceChildren(...(game.buttons ?? []).filter((b) => isOn && !isSent && t.view.turn === t.me && b.isShown(t)).map((b) => {
       const button = make('button', b.isMain?.(t) ? 'main' : '', b.label(t));
       button.type = 'button';
-      button.onclick = () => { if (t.isMine()) { sound.play('tick'); b.press(t); refresh(); } };
+      button.onclick = () => { if (t.isMine()) { sound.play('tick'); b.press(t); refresh(); field.focus({ preventScroll: true }); } };
       return button;
     }));
   }
@@ -91,6 +91,14 @@ export async function playTurns(connect, rules, game) {
     $('whose').textContent = isMine ? 'Your turn' : `${t.name(1 - t.me)} is thinking\u2026`;
     $('whose').className = isMine ? 'mine' : '';
     $('say').textContent = isMine ? game.say(t) : '';
+  }
+
+  /* For those who listen: what the other player did. */
+  function tellMove(by) {
+    const last = by === t.me ? null : game.marks(t).find((m) => m.kind === 'last');
+    if (!last) return;
+    const d = flip(last.cell);
+    heard.textContent = `${t.name(by)} moved. Row ${Math.floor(d / t.n) + 1}, column ${(d % t.n) + 1}: ${game.describe(t, last.cell)}.`;
   }
 
   /* ---- fingers, mouse and keys */
@@ -161,19 +169,22 @@ export async function playTurns(connect, rules, game) {
     board.setSize(t.n);
     game.build(t);
   }
+  function drawAgain() { game.reset?.(t); build(); }
   /* A phone that was turned round gets its figures drawn again. */
-  new ResizeObserver(() => { if (t.view && !busy && isNarrow() !== wasNarrow) { game.reset?.(t); build(); refresh(); } }).observe(field);
+  new ResizeObserver(() => { if (t.view && !busy && isNarrow() !== wasNarrow) { drawAgain(); refresh(); } }).observe(field);
 
   /* What happens is shown one after the other, also when it arrives faster than that. */
   function queue(job) {
     const mine = epoch;
     busy += 1;
-    jobs = jobs.then(async () => { if (mine !== epoch) return; try { await job(); } finally { if (mine === epoch) busy -= 1; } });
+    jobs = jobs.then(async () => { if (mine !== epoch) return; try { await job(); } catch (error) { console.error(error); if (mine === epoch) drawAgain(); } finally { if (mine === epoch) busy -= 1; } });
     return jobs.then(() => { if (mine === epoch) refresh(); });
   }
   field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine() });
   field.pointAt = (cell) => { const d = flip(cell); return field.pointOf(Math.floor(d / t.n), d % t.n); };
 
+  heard = document.body.appendChild(make('p', 'heard'));
+  heard.setAttribute('role', 'status');
   table = await connect(rules, {
     start({ view, me, players, round, rounds }) {
       epoch += 1; busy = 0; jobs = Promise.resolve();
@@ -187,15 +198,19 @@ export async function playTurns(connect, rules, game) {
       if (rounds > 1) $('say').textContent = `Game ${round + 1}. ${$('say').textContent}`;
       field.focus({ preventScroll: true });
     },
-    update({ view, by, players }) {
+    /* isAgain: the line was lost for a while, and this is how things stand now. */
+    update({ view, by, players, isAgain }) {
       if (players) names = players;
       queue(async () => {
         const before = t.view;
+        const isSame = JSON.stringify(view) === JSON.stringify(before);
         t.view = view; isSent = false;
+        if (isAgain) { if (!isSame) drawAgain(); wasMine = isOn && view.turn === t.me; return; }
         letGo(); drawMarks();
         // Whoever has moved sees at once that it is the other player's turn.
         if (isOn && by === t.me && view.turn !== t.me) { drawSides(); drawButtons(); drawWords(); }
         await game.show(t, before, by);
+        tellMove(by);
         const isMine = isOn && view.turn === t.me;
         if (isMine && !wasMine) sound.play('turn');
         wasMine = isMine;
