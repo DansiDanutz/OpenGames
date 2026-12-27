@@ -99,6 +99,22 @@ test('one address cannot open every room, and can still join one', async (t) => 
   assert.equal((await lines[7].until('hi')).slot, 1);
   lines.forEach((l) => l.ws.close());
 });
+test('who tries one game after another gets a new room, and loses the one left empty longest', async (t) => {
+  const { port, live } = await start(t);
+  const open = async (n) => { const line = await connect(port); line.send(join(n)); return { ...line, room: (await line.until('hi')).room }; };
+  const leave = async (line) => { line.ws.close(); while (live.hub.rooms.get(line.room).connected.length) await new Promise((r) => setTimeout(r, 5)); };
+  const lines = [];
+  for (let n = 0; n < 6; n++) lines.push(await open(n));
+  await leave(lines[3]);
+  await new Promise((r) => setTimeout(r, 20));
+  await leave(lines[1]);
+  const next = await open(7);
+  const left = [...live.hub.rooms.keys()];
+  assert.equal(left.length, 6);
+  assert.ok(!left.includes(lines[3].room), 'the room left first is gone');
+  for (const line of [lines[0], lines[1], lines[2], lines[4], lines[5], next]) assert.ok(left.includes(line.room));
+  [...lines, next].forEach((l) => l.ws.close());
+});
 test('a line that sits in no room is closed, one that plays is not', async (t) => {
   const { port } = await start(t, { joinMs: 200 });
   const idle = await connect(port), ann = await connect(port);
