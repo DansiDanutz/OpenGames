@@ -16,6 +16,8 @@ const MAX_RECOVERIES = 2;
 const TALL_ASPECT = 0.75;
 const TALL_MARGINS = { top: 96, bottom: 24 };
 const WIDE_MARGINS = { top: 60, bottom: 20 };
+/** The button for the thumb, with the home bar of a phone below it. */
+const THUMB_MARGIN = 165;
 const CAPPED_FRAME = 1 / 36;
 const USEFUL_GAIN = 0.88;
 const NIGHT = '#0f1c40';
@@ -46,6 +48,7 @@ export class Stage {
     this.fastFor = 0;
     this.average = 1 / 60;
     this.recoveries = 0;
+    this.isMobile = isMobile;
     this.bestTier = isMobile ? 1 : 2;
     this.addLights(isMobile);
     this.setTier(this.bestTier);
@@ -109,7 +112,9 @@ export class Stage {
 
   /** Camera limits that keep the first row below the scores and the last row above the thumbs. */
   verticalRange(height) {
-    const { top, bottom } = this.camera.aspect < TALL_ASPECT ? TALL_MARGINS : WIDE_MARGINS;
+    const margins = this.camera.aspect < TALL_ASPECT ? TALL_MARGINS : WIDE_MARGINS;
+    const { top } = margins;
+    const bottom = this.isMobile ? THUMB_MARGIN : margins.bottom;
     const screenY = (z, point) => {
       this.place(new THREE.Vector3(0, 0, z), this.distance);
       return ((1 - point.clone().project(this.camera).y) / 2) * height;
