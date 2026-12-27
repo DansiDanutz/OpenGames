@@ -23,7 +23,7 @@ const icon = (g, size) => `<img src="${gameUrl(g)}/icon" alt="" width="${size}" 
 function page(title, about, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
 <meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head>
-<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/live">Live rooms</a><a href="/">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
+<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/live">Live rooms</a><a href="/#games">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
 <footer>Open-source games for two players. No payments, nothing of value to win.</footer></body></html>`;
 }
 
@@ -60,16 +60,29 @@ const STAR = `<section><h2>Star OpenGames on GitHub</h2><p>Stars help new player
 
 const ROOM = `<h2>The Creators room</h2><p>Every creator whose game is accepted is invited to a private room on GitHub. There we plan together how to bring players first, and then how creators and OpenGames can earn together. It is a place to plan, not a promise of money.</p>`;
 
+/* Pictures of real matches, by game: node tools/make-covers.js takes them. A game without one shows its icon. */
+const COVERS = path.join(import.meta.dirname, 'covers');
+const covers = new Map(fs.readdirSync(COVERS).filter((f) => f.endsWith('.jpg')).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(COVERS, f))]));
+const cover = (id, fallback) => (covers.has(id) ? `<img class="cover" src="/covers/${id}" alt="" width="720" height="480">` : `<span class="cover plain"><img src="${fallback}" alt="" width="96" height="96"></span>`);
+const card = ({ id, url, name, summary, note, fallback }) => `<li><a href="${url}">${cover(id, fallback)}<span class="about">
+<b>${escape(name)}</b><span>${escape(summary)}</span><small>${note}</small></span></a></li>`;
+
 /* The one game that is only in live rooms, so it has no files in games/. */
-const CHESTNUTS = '<li><a href="/live"><img src="/live/icon.svg" alt="" width="96" height="96"><span><b>POC! Hot Chestnuts</b><span>A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</span><small>up to six people, about 3 minutes, in a live room</small></span></a></li>';
+const CHESTNUTS = card({ id: 'chestnuts', url: '/live', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const FAN = ['thin-ice', 'avioane', 'chestnuts'];
 
-const home = (games) => page('OpenGames', 'Open-source games for two players, who connect straight to each other.', `<h1>Two players. No middleman.</h1><p class="lead">Open-source games. Play a friend, find a player, or play alone against the computer.</p><p><a class="go" href="/play">Play now</a></p>
-<section><h2>Live rooms</h2><p>Up to six people, bots for the empty places, and one link to send on WhatsApp: a tap and your friends are in. Here our server runs the game. Every game below can be played there.</p><p><a class="go" href="/live">Open a room</a></p></section>
-<ul class="games">${CHESTNUTS}${games.map((g) => `<li><a href="${gameUrl(g)}">${icon(g, 96)}<span><b>${escape(g.name)}</b><span>${escape(g.summary)}</span><small>about ${g.minutes} minutes</small></span></a></li>`).join('')}</ul>`);
+const home = (games) => page('OpenGames', 'Free games to play with a friend. Send a link, tap it, and you are both in.', `<div class="hero"><div><h1>${COUNT[games.length + 1] ?? games.length + 1} games.<br>One link.<br>You\u2019re in.</h1><p class="lead">Pick a game, send the link on WhatsApp, and play together in seconds. Made for your phone.</p>
+<p class="ways"><a class="go" href="/live">Play with friends</a><a class="go quiet" href="/play">Play now, alone or online</a></p><p class="soft">Free. Nothing to install and no account.</p></div>
+<div class="fan" aria-hidden="true">${FAN.filter((id) => covers.has(id) && (id === 'chestnuts' || games.some((g) => g.id === id))).map((id) => `<img src="/covers/${id}" alt="" width="720" height="480">`).join('')}</div></div>
+<h2 id="games">Pick a game</h2><ul class="games">${CHESTNUTS}${games.map((g) => card({ ...g, url: gameUrl(g), note: `2 players, ${g.minutes} min`, fallback: `${gameUrl(g)}/icon` })).join('')}</ul>
+<h2>How it works</h2><ol class="how"><li><b>Open a room</b><span>Pick the game and type your name.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Bots keep empty places warm.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
+<section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);
 
-const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="title">${icon(g, 120)}<div><h1>${escape(g.name)}</h1><p>by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
-<h2>How to play</h2><ul>${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ul><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
-<p><a class="go" href="/play">Play now</a></p>${g.support ? `<h2>Support the creator</h2><p>${out(g.support, g.support.replace('https://', ''))}</p><p class="soft">This goes to the creator on their own page. OpenGames takes nothing.</p>` : ''}
+const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="game"><div>${cover(g.id, `${gameUrl(g)}/icon`)}</div><div><div class="title">${icon(g, 64)}<div><h1>${escape(g.name)}</h1><p class="soft">by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
+<p class="ways"><a class="go" href="/live?game=${g.id}">Play with friends</a><a class="go quiet" href="/play">Play alone or online</a></p></div></div>
+<h2>How to play</h2><ol class="rules">${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ol><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
+${g.support ? `<h2>Support the creator</h2><p>${out(g.support, g.support.replace('https://', ''))}</p><p class="soft">This goes to the creator on their own page. OpenGames takes nothing.</p>` : ''}
 ${g.sponsor ? `<aside><small>Sponsor, paid to the creator</small><p><b>${escape(g.sponsor.name)}</b> ${escape(g.sponsor.text)}</p><p>${out(g.sponsor.url, new URL(g.sponsor.url).hostname, ' sponsored')}</p></aside>` : ''}`);
 
 const creators = (games) => page('Creators on OpenGames', 'Make a game, keep everything it earns.', `<h1>Make a game. Keep what it earns.</h1><p class="lead">You need GitHub and an AI coding tool, no account with us. OpenGames takes 0% and never touches your money.</p>${STAR}${STEPS}${ROOM}
@@ -107,6 +120,7 @@ export function createSite({ games, stats = null, ranked = null, contact = null,
     [/^\/$/, () => html(200, home(games))],
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],
+    [/^\/covers\/([a-z0-9-]{1,40})$/, (id) => covers.has(id) && { status: 200, headers: { ...CONTENT, 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }, body: covers.get(id) }],
     [/^\/games\/([a-z0-9-]{1,40})$/, (id) => { const g = find(id); return g && html(200, gamePage(g)); }],
     [/^\/games\/([a-z0-9-]{1,40})\/icon$/, (id) => {
       const g = find(id);

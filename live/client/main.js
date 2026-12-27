@@ -178,4 +178,5 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pointerdown', () => audio.wake());
 document.addEventListener('gesturestart', (event) => event.preventDefault());
+ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());

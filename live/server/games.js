@@ -1,4 +1,4 @@
-/* The games a live room can play. Shikaku, Gemhold and Avioane & Bărcuțe use the rules and the pages of games/. */
+/* The games a live room can play. All but Hot Chestnuts use the rules and the pages of games/. */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ChestnutGame } from './chestnuts.js';
@@ -12,6 +12,7 @@ const duel = (createReferee) => (rules, referee = createReferee?.(rules)) => ({ 
 const ARENA = { kind: 'arena', humans: 4, bots: 2, maxBots: 5, minPlayers: 2, countdown: 3.4, create: (setup) => new ChestnutGame(setup) };
 const PLAYS = {
   shikaku: race(), avioane: duel(fleetReferee), gemhold: duel(),
+  'thin-ice': duel(), supernova: duel(), flipside: duel(), starfall: duel(), tintar: duel(), checkers: duel(),
 };
 
 /* library: the approved games, from readLibrary. Only those can be played here, and no rules run before that. */

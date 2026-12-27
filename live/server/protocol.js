@@ -25,7 +25,7 @@ const isInt = (value, min, max) => Number.isInteger(value) && value >= min && va
 
 const isId = (value) => typeof value === 'string' && ID_PATTERN.test(value);
 /** A move of a table game: its rules judge the rest. Giving up is the room's business, not a move. */
-const isMove = (value) => Boolean(value) && typeof value === 'object' && typeof value.type === 'string' && !Object.hasOwn(value, '$');
+const isMove = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && !Object.hasOwn(value, '$');
 
 const PARSERS = {
   join: (m) => ({

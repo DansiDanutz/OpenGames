@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: MIT
+/* The page of a game where two players take turns on a square board, made for a thumb first. A tap or a drag works,
+   a tap beside an allowed cell still counts, and the board can be turned so that your own side is near you.
+
+     import { connect } from '/kit/ui.js';
+     import { playTurns } from '/kit/turns.js';
+     playTurns(connect, rules, game);
+
+   game: {
+     look,                          for createBoard, and `top`: how high the marks lie, `mark`: the colour of a dot
+     colors: ['#..', '#..'],        one for each seat
+     isTurned,                      whether seat 1 sees the board from the other side
+     build(t),                      draws everything in t.view
+     show(t, before, by),           moves what changed; may return a promise
+     can(t, cell), tap(t, cell),    whether a cell can be tapped now; the move it makes, or null for half a move
+     isPiece(t, cell),              own pieces, which a finger may also drag (optional)
+     marks(t),                      [{ cell, kind: 'go' | 'ring' | 'take' | 'last' | 'win' }]
+     aim(t, cell),                  a preview under the finger; null takes it away (optional)
+     reset(t),                      forgets half a move (optional)
+     buttons: [{ label(t), isShown(t), press(t) }],                    (optional)
+     say(t), score(t, seat), describe(t, cell), over(t, result)        words
+   }
+   Cells are numbered row by row, as in the rules; t.spot(cell, y) is where one lies in the world. */
+import { THREE, createBoard, isCalm } from './board3d.js';
+import * as sound from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const NARROW = 640, NEAR = 0.95;                        // pixels, cells
+const MARK = { go: '#ffe08a', ring: '#ffcf6b', take: '#ff5a4f', last: '#ffffff', win: '#ffffff', aim: '#ffffff' };
+const STEP = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+
+export async function playTurns(connect, rules, game) {
+  const field = $('board'), board = createBoard(field, game.look), top = game.look?.top ?? 0.08;
+  let names = [], isOn = false, isSent = false, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null;
+
+  const flip = (cell) => (game.isTurned && t.me === 1 ? t.n * t.n - 1 - cell : cell);
+  const isNarrow = () => field.clientWidth <= NARROW;
+  const t = {
+    board, view: null, me: 0, n: 0, isOver: false,
+    isMine: () => isOn && !isSent && !busy && t.view.turn === t.me,
+    spot: (cell, y = 0) => { const d = flip(cell); return board.at(Math.floor(d / t.n), d % t.n, y); },
+    pan: (cell) => board.pan(flip(cell) % t.n),
+    /* On a phone the camera looks from above, so figures lie back and show their faces. */
+    lean: () => (isNarrow() ? -0.95 : -0.18),
+    name: (seat) => names[seat]?.name ?? '',
+    /* Takes a piece away and keeps its material for the others. */
+    lose: (node) => { node?.removeFromParent(); board.redraw(); },
+    refresh,
+  };
+
+  /* ---- marks on the board */
+  const flat = (geometry, color, opacity) => { const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })); mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = 3; return mesh; };
+  function markOf({ cell, kind }) {
+    const mesh = kind === 'go' ? flat(new THREE.CircleGeometry(0.18, 28), game.look?.mark ?? MARK.go, 0.95)
+      : flat(new THREE.RingGeometry(kind === 'last' ? 0.44 : 0.4, 0.49, 40), kind === 'ring' ? game.look?.mark ?? MARK.ring : MARK[kind], kind === 'last' ? 0.35 : 0.95);
+    mesh.position.copy(t.spot(cell, top));
+    return board.add(mesh);
+  }
+  function drawMarks() {
+    marks.forEach(board.remove);
+    const focus = isOn && usesKeys && field.matches(':focus-visible') ? [{ cell: cursor, kind: 'aim' }] : [];
+    marks = [...game.marks(t), ...(aimed === null ? [] : [{ cell: aimed, kind: 'aim' }]), ...focus].map(markOf);
+    board.redraw();
+  }
+
+  /* ---- words and buttons */
+  function drawSides() {
+    $('sides').replaceChildren(...[t.me, 1 - t.me].map((seat) => {
+      const li = make('li', `${isOn && t.view.turn === seat ? 'on' : ''}`), token = make('span', `token p${seat}`), score = make('i', '', game.score(t, seat));
+      token.style.setProperty('--color', game.colors[seat]);
+      li.append(token, make('b', '', seat === t.me ? 'You' : t.name(seat)), score);
+      return li;
+    }));
+  }
+  function drawButtons() {
+    $('tools').replaceChildren(...(game.buttons ?? []).filter((b) => isOn && !isSent && t.view.turn === t.me && b.isShown(t)).map((b) => {
+      const button = make('button', b.isMain?.(t) ? 'main' : '', b.label(t));
+      button.type = 'button';
+      button.onclick = () => { if (t.isMine()) { sound.play('tick'); b.press(t); refresh(); } };
+      return button;
+    }));
+  }
+  function refresh() {
+    drawMarks(); drawSides(); drawButtons();
+    if (isOn) drawWords();
+  }
+  function drawWords() {
+    if (isSent) { $('say').textContent = ''; return; }
+    const isMine = t.view.turn === t.me;
+    $('whose').textContent = isMine ? 'Your turn' : `${t.name(1 - t.me)} is thinking\u2026`;
+    $('whose').className = isMine ? 'mine' : '';
+    $('say').textContent = isMine ? game.say(t) : '';
+  }
+
+  /* ---- fingers, mouse and keys */
+  const cellFrom = ({ r, c }) => flip(r * t.n + c);
+  /* The cell under a finger, or the nearest one that can be tapped. */
+  function cellAt(e) {
+    const spot = board.cellAt(e, { isClamped: false });
+    if (!spot) return null;
+    const under = cellFrom(spot);
+    if (game.can(t, under)) return under;
+    const size = Math.abs(field.pointOf(0, 1).x - field.pointOf(0, 0).x), near = [];
+    for (let r = Math.max(0, spot.r - 1); r <= Math.min(t.n - 1, spot.r + 1); r++) for (let c = Math.max(0, spot.c - 1); c <= Math.min(t.n - 1, spot.c + 1); c++) {
+      const cell = cellFrom({ r, c }), { x, y } = field.pointOf(r, c), far = Math.hypot(x - e.clientX, y - e.clientY) / size;
+      if (far < NEAR && game.can(t, cell)) near.push({ cell, far });
+    }
+    return near.length ? near.reduce((a, b) => (b.far < a.far ? b : a)).cell : under;
+  }
+  function aim(cell) {
+    if (cell === aimed) return;
+    aimed = cell !== null && game.can(t, cell) ? cell : null;
+    game.aim?.(t, aimed);
+    drawMarks();
+  }
+  function tap(cell) {
+    if (!t.isMine()) return;
+    if (!game.can(t, cell)) { sound.play('no'); $('say').textContent = game.no?.(t, cell) ?? game.say(t); return; }
+    cursor = cell;
+    const move = game.tap(t, cell);
+    if (move) { isSent = true; table.play(move); } else sound.play('lift');
+    refresh();
+  }
+  function letGo() { held = null; aim(null); }
+  field.addEventListener('pointerdown', (e) => {
+    usesKeys = false;
+    if (e.button || !t.isMine()) return;
+    try { field.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
+    held = cellAt(e);
+    if (held === null) return;
+    if (game.isPiece?.(t, held)) { tap(held); return; }
+    aim(held);
+  });
+  field.addEventListener('pointermove', (e) => { if (held !== null && t.isMine()) { const cell = cellAt(e); if (cell !== held || aimed !== null) aim(cell); } });
+  field.addEventListener('pointerup', (e) => {
+    if (held === null) return;
+    const cell = cellAt(e), from = held, wasPiece = game.isPiece?.(t, from);
+    letGo();
+    if (cell === null || (wasPiece && (cell === from || !game.can(t, cell)))) return;
+    tap(cell);
+  });
+  field.addEventListener('pointercancel', letGo);
+  field.addEventListener('keydown', (e) => {
+    if (!isOn) return;
+    const step = STEP[e.key], d = flip(cursor), keep = (v) => Math.max(0, Math.min(t.n - 1, v));
+    usesKeys = true;
+    if (step) {
+      cursor = cellFrom({ r: keep(Math.floor(d / t.n) + step[0]), c: keep((d % t.n) + step[1]) });
+      drawMarks();
+      const at = flip(cursor);
+      $('say').textContent = `Row ${Math.floor(at / t.n) + 1}, column ${(at % t.n) + 1}: ${game.describe(t, cursor)}${t.isMine() && game.can(t, cursor) ? ', can be chosen' : ''}.`;
+    } else if (e.key === ' ' || e.key === 'Enter') tap(cursor);
+    else if (e.key === 'Escape') { game.reset?.(t); refresh(); } else return;
+    e.preventDefault();
+  });
+  for (const type of ['focus', 'blur']) field.addEventListener(type, () => t.view && drawMarks());
+
+  function build() {
+    marks = []; aimed = held = null; wasNarrow = isNarrow();
+    board.setSize(t.n);
+    game.build(t);
+  }
+  /* A phone that was turned round gets its figures drawn again. */
+  new ResizeObserver(() => { if (t.view && !busy && isNarrow() !== wasNarrow) { game.reset?.(t); build(); refresh(); } }).observe(field);
+
+  /* What happens is shown one after the other, also when it arrives faster than that. */
+  function queue(job) {
+    const mine = epoch;
+    busy += 1;
+    jobs = jobs.then(async () => { if (mine !== epoch) return; try { await job(); } finally { if (mine === epoch) busy -= 1; } });
+    return jobs.then(() => { if (mine === epoch) refresh(); });
+  }
+  field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine() });
+  field.pointAt = (cell) => { const d = flip(cell); return field.pointOf(Math.floor(d / t.n), d % t.n); };
+
+  table = await connect(rules, {
+    start({ view, me, players, round, rounds }) {
+      epoch += 1; busy = 0; jobs = Promise.resolve();
+      Object.assign(t, { view, me, n: game.size?.(view) ?? view.n, isOver: false });
+      names = players; isOn = true; isSent = false; wasMine = view.turn === me;
+      cursor = flip(Math.floor(t.n / 2) * t.n + Math.floor(t.n / 2));
+      game.reset?.(t);
+      build(); refresh();
+      board.intro();
+      sound.play('begin');
+      if (rounds > 1) $('say').textContent = `Game ${round + 1}. ${$('say').textContent}`;
+      field.focus({ preventScroll: true });
+    },
+    update({ view, by, players }) {
+      if (players) names = players;
+      queue(async () => {
+        const before = t.view;
+        t.view = view; isSent = false;
+        letGo(); drawMarks();
+        // Whoever has moved sees at once that it is the other player's turn.
+        if (isOn && by === t.me && view.turn !== t.me) { drawSides(); drawButtons(); drawWords(); }
+        await game.show(t, before, by);
+        const isMine = isOn && view.turn === t.me;
+        if (isMine && !wasMine) sound.play('turn');
+        wasMine = isMine;
+      });
+    },
+    refused({ error }) {
+      isSent = false;
+      game.reset?.(t);
+      refresh();
+      $('say').textContent = `Not accepted: ${error}.`;
+      sound.play('no');
+    },
+    end({ result, isLast }) {
+      isOn = false;
+      queue(async () => {
+        t.isOver = true;
+        const won = result.winner === t.me;
+        $('whose').textContent = won ? 'You win!' : 'You lose';
+        $('whose').className = won ? 'mine' : '';
+        $('say').textContent = `${result.reason === 'resigned' ? 'The match is over.' : game.over(t, result, won)}${isLast ? '' : ' The next game starts in a moment.'}`;
+        sound.play(won ? 'win' : 'lose');
+        if (won && !isCalm()) board.celebrate();
+      });
+    },
+  });
+}

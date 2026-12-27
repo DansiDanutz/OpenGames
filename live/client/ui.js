@@ -87,6 +87,12 @@ export class Interface {
     });
   }
 
+  /** A link such as /live?game=checkers has the game chosen already. */
+  pickFromLink(id) {
+    const radio = [...document.querySelectorAll('[name=pick]')].find((r) => r.value === id);
+    if (radio) radio.checked = true;
+  }
+
   pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }
   gameName(id) { return this.games.find((g) => g.id === id)?.name ?? id; }
   show(screen) { document.body.dataset.screen = screen; }

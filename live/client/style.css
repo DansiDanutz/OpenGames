@@ -25,7 +25,7 @@ button { border: 0; cursor: pointer; background: none; }
 .main:active { transform: translateY(3px); box-shadow: 0 1px 0 #b86a0c; }
 
 /* Home */
-#home { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; background: rgb(10 20 46 / .62); overflow-y: auto; }
+#home { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 22px; padding: 20px; background: rgb(10 20 46 / .62); overflow-y: auto; }
 [data-screen=home] #home { display: flex; }
 h1 { font-size: clamp(84px, 17vmin, 170px); line-height: .8; font-weight: 800; color: var(--ember); text-align: center; letter-spacing: -.03em; text-shadow: 0 5px 0 #b3400f, 0 0 60px rgb(255 140 40 / .55); }
 h1 small { display: block; margin-top: 16px; font-size: .27em; line-height: 1; letter-spacing: 0; color: var(--snow); text-shadow: 0 2px 0 var(--deep); }
@@ -172,3 +172,12 @@ body:not([data-game=chestnuts]) #result { top: auto; bottom: 16px; transform: tr
   #banner { top: 16%; }
 }
 @media (prefers-reduced-motion: reduce) { #panel, #result, .main { transition: none; } }
+
+/* Ten games on a small screen: three in a row, the picture above the name. */
+@media (max-width: 560px) {
+  #home { gap: 14px; padding: 16px; }
+  #home h1 { font-size: clamp(44px, 14vw, 64px); line-height: .9; }
+  #picks { grid-template-columns: repeat(3, 1fr); }
+  #picks label { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 10px 4px 8px; font-size: 13px; text-align: center; }
+  #picks img { width: 52px; height: 52px; }
+}

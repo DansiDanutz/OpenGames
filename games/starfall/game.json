@@ -1,0 +1,58 @@
+{
+  "id": "starfall",
+  "name": "Starfall",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Let stars fall and be first with four in a line. One meteor each can change everything.",
+  "players": {
+    "min": 2,
+    "max": 2
+  },
+  "minutes": 4,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    {
+      "id": "meteors",
+      "label": "Meteors",
+      "default": "one",
+      "choices": [
+        {
+          "id": "one",
+          "label": "One each",
+          "note": "Burns away the other player’s star on top of a column."
+        },
+        {
+          "id": "none",
+          "label": "None",
+          "note": "Only stars."
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Computer",
+      "default": "easy",
+      "choices": [
+        {
+          "id": "easy",
+          "label": "Friendly",
+          "note": "Makes mistakes. Between two people this changes nothing."
+        },
+        {
+          "id": "hard",
+          "label": "Sharp",
+          "note": "Thinks ahead. Between two people this changes nothing."
+        }
+      ]
+    }
+  ],
+  "howto": [
+    "Pick a column. Your star falls to the lowest free place.",
+    "Four of yours in a line win: across, down or slanting.",
+    "A meteor takes your turn and burns the top star of a column when it is the other player’s.",
+    "When the sky is full, the player who went second wins."
+  ]
+}

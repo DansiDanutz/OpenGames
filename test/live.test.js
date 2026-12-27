@@ -31,6 +31,7 @@ const commit = (fleet, salt = 'ab'.repeat(16)) => ({ type: 'commit', hash: avioa
 test('messages are validated', () => {
   for (const bad of ['nope', '{"t":{"toString":null}}', '{"t":[]}', 'null', '{"t":"constructor"}', '{"t":"i","q":1,"d":9}', '{"t":"bots","n":77}', '{"t":"m","r":1,"move":{"$":"resign","type":"x"}}', '{"t":"m","r":1,"move":[]}', '{"t":"game","id":"../x"}', '{"t":"quit"}']) assert.equal(parseMessage(bad), null, bad);
   assert.deepEqual(parseMessage('{"t":"i","q":1,"d":2,"b":1}'), { t: 'i', q: 1, d: 2, b: true });
+  assert.deepEqual(parseMessage('{"t":"m","r":1,"move":{"cell":3}}').move, { cell: 3 }, 'a game names its moves as it likes');
   assert.equal(parseMessage('{"t":"join","room":"../x","name":"<b>Ană</b>"}').room, null);
   assert.equal(cleanName('<b>Ană</b>'), 'bAnăb');
   assert.ok(isRoomCode(makeRoomCode()));
@@ -144,7 +145,7 @@ test('Avioane: a reloaded page gets its hidden fleet back', () => {
   room.join(again);
   assert.deepEqual(again.inbox.findLast((m) => m.t === 'round').view.mine, fleet);
 });
-for (const id of ['avioane', 'gemhold']) {
+for (const id of ['avioane', 'gemhold', 'thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers']) {
   test(`${id}: a bot takes the seat of somebody who left, and the game ends`, () => {
     const { room, members: [ann, bob], run } = open(id, 2);
     room.handle(0, { t: 'start' });

@@ -16,7 +16,7 @@ const ABOUT = 'Tap and you are in the game, with nothing to install. Up to six p
 const FROM_KIT = ["'/kit/ui.js'", "'/live/table.js'"];
 const PATCHES = {
   shikaku: [FROM_KIT, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
-  gemhold: [FROM_KIT],
+  ...Object.fromEntries(['gemhold', 'thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'].map((id) => [id, [FROM_KIT]])),
   avioane: [
     FROM_KIT,
     ['hash: rules.seal(fleet, salt) }', 'hash: rules.seal(fleet, salt), fleet, salt }'],
