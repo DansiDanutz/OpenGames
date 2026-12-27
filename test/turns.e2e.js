@@ -46,6 +46,11 @@ async function makeMove(page, frame, id, n) {
   await frame.waitForFunction((old) => JSON.stringify(document.getElementById('board').inspect().view) !== old, before, { timeout: 8000 })
     .catch(async (error) => { throw new Error(`move ${n} did not arrive: ${JSON.stringify({ cells, isMeteor, ...await state(frame) })}`, { cause: error }); });
 }
+/* A game may be over early: Supernova now and then after four moves. */
+async function moveIfOn(page, frame, id, n) {
+  await ready(frame);
+  if (!/win|lose/.test((await state(frame)).whose)) await makeMove(page, frame, id, n);
+}
 /* The line is lost for a moment, as when somebody goes to another app; the table stays where it was. */
 async function loseLine(page, frame) {
   const before = JSON.stringify((await state(frame)).view);
@@ -109,11 +114,11 @@ async function play(id) {
   await shot(page, `${id}-end`);
   // In the next game the seats change, and the board may be turned round.
   await frame.waitForFunction((seat) => { const { me, isMine } = document.getElementById('board').inspect(); return isMine && me !== seat; }, [...seats][0], { timeout: 30_000 });
-  for (let k = 0; k < 2; k++) { await ready(frame); await makeMove(page, frame, id, k); }
+  for (let k = 0; k < 2; k++) await moveIfOn(page, frame, id, k);
   await shot(page, `${id}-other-seat`);
   if (!isWebkit) {
     await turnPhone(page, frame, id);
-    if (id !== 'starfall') { await ready(frame); await makeMove(page, frame, id, 0); }   // its meteor button lies low
+    if (id !== 'starfall') await moveIfOn(page, frame, id, 0);   // its meteor button lies low
   }
   assert.deepEqual(errors, []);
   await page.context().close();
