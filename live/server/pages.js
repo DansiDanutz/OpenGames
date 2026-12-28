@@ -14,17 +14,22 @@ const ABOUT = 'Tap and you are in the game, with nothing to install. Up to six p
 /* A game's page stays as its creator wrote it, but for these lines. Each has to be there exactly once, so a new
    version of a game that no longer fits stops the tests and not a match. */
 const FROM_KIT = ["'/kit/ui.js'", "'/live/table.js'"];
+const FROM_SOUND = ["'/kit/sound.js'", "'/live/sound.js'"], FROM_TURNS = ["'/kit/turns.js'", "'/live/turns.js'"];
+const TURNS = [["'./sound.js'", "'/live/sound.js'"], ["'./board3d.js'", "'/kit/board3d.js'"]];
 const PATCHES = {
-  shikaku: [FROM_KIT, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
-  ...Object.fromEntries(['gemhold', 'thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'].map((id) => [id, [FROM_KIT]])),
+  gemhold: [FROM_KIT, FROM_SOUND],
+  shikaku: [FROM_KIT, FROM_SOUND, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
+  ...Object.fromEntries(['thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'].map((id) => [id, [FROM_KIT, FROM_SOUND, FROM_TURNS]])),
   avioane: [
     FROM_KIT,
+    FROM_SOUND,
     ['hash: rules.seal(fleet, salt) }', 'hash: rules.seal(fleet, salt), fleet, salt }'],
     ['fleet = rules.randomFleet(n, chance); salt = newSalt();', 'fleet = v.mine ?? rules.randomFleet(n, chance); salt = newSalt(); placing = !v.mine;'],
     ["    $('mine').focus();\n  },", "    $('mine').focus();\n    if (v.mine) { $('say').textContent = 'This is your fleet, already in place.'; see('theirs'); seeNext(0); }\n  },"],
   ],
 };
-export const livePage = (id, text) => PATCHES[id].reduce((page, [from, to]) => swap(page, from, to), text);
+const patch = (text, patches) => patches.reduce((page, [from, to]) => swap(page, from, to), text);
+export const livePage = (id, text) => patch(text, PATCHES[id]);
 
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const iconOf = (id) => (id === DEFAULT_GAME ? '/live/icon.svg' : `/icons/${id}`);
@@ -34,7 +39,8 @@ function collect(games, catalogue) {
   const built = path.join(ROOT, 'www');
   const all = new Map(fs.readdirSync(built).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(built, f)))]));
   for (const f of ['og.jpg', 'icon.svg']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), FILE_POLICY, f.endsWith('.jpg') ? { 'content-type': 'image/jpeg' } : {}));
-  all.set('/live/table.js', asset('table.js', fs.readFileSync(path.join(ROOT, 'client/table.js')), null, OPEN));
+  for (const f of ['table.js', 'sound.js']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), null, OPEN));
+  all.set('/live/turns.js', asset('turns.js', patch(fs.readFileSync(path.join(ROOT, '../kit/turns.js'), 'utf8'), TURNS), null, OPEN));
   for (const g of games.filter(({ id }) => catalogue.has(id))) {
     for (const [f, data] of g.files) {
       const url = `/live/table/${g.id}/${f}`;

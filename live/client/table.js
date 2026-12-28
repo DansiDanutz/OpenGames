@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Takes the place of /kit/ui.js for a game's page in a live room: the same `connect`, but the server plays the
    rules and sends what this player may see. */
-import { setSound } from '/kit/sound.js';
 
 export async function connect(rules, page) {
   const app = globalThis.opengames;
@@ -17,7 +16,6 @@ export async function connect(rules, page) {
       page.end({ ...show({ view }), result: { winner, reason }, isLast: false });
       now = null;
     },
-    sound: ({ on }) => setSound(on !== false),
   };
   app.onMessage((message) => { if (Object.hasOwn(handlers, message?.t ?? '')) handlers[message.t](message); });
   app.send({ t: 'ready' });

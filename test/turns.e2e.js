@@ -73,6 +73,7 @@ async function turnPhone(page, frame, id) {
 }
 async function play(id) {
   const errors = [], page = await (await browser.newContext(PHONE)).newPage();
+  await page.addInitScript(() => { const all = [], Real = globalThis.AudioContext; globalThis.AudioContext = class extends Real { constructor(...a) { super(...a); all.push(this); } }; globalThis.heard = []; addEventListener('message', (e) => { if (/^{"t":"play"/.test(e.data)) globalThis.heard.push(JSON.parse(e.data).name); }); globalThis.sounds = { get states() { return all.map((x) => x.state); } }; });
   await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...a) { super(...a); globalThis.lines.push(this); } }; });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Refused to apply a stylesheet/.test(m.text())) errors.push(m.text()); });
@@ -82,8 +83,9 @@ async function play(id) {
   await frame.waitForFunction(() => document.getElementById('board').inspect?.().view);
   await page.waitForTimeout(1000);
   await fits(page, frame, id, 'upright');
-  // On an Android phone a frame without this is silent until it is touched: no start, no first move of the other player.
-  if (!isWebkit) assert.equal(await frame.evaluate(() => document.featurePolicy.allowsFeature('autoplay')), true, `${id} may not make a sound before it is touched`);
+  // The page around the board makes its sounds: an iPhone keeps the frame silent until it is tapped, and drags do not count.
+  assert.deepEqual(await page.evaluate(() => globalThis.sounds.states), ['running', 'running'], `${id}: music and board may both sound`);
+  assert.equal(await frame.evaluate(() => globalThis.sounds.states.length), 0, `${id} makes a sound inside its frame`);
   // A tap where nothing can be done says why, and changes nothing.
   if (id === 'checkers') { await ready(frame); await tap(page, frame, 0, 0); assert.match((await state(frame)).say, /First pick|cannot/); }
   if (id === 'thin-ice') {
@@ -122,6 +124,8 @@ async function play(id) {
     await turnPhone(page, frame, id);
     if (id !== 'starfall') await moveIfOn(page, frame, id, 0);   // its meteor button lies low
   }
+  const heard = await page.evaluate(() => globalThis.heard);
+  for (const name of ['begin', 'turn']) assert.ok(heard.includes(name), `${id}: ${name} is not heard`);
   assert.deepEqual(errors, []);
   await page.context().close();
   console.log(`ok  ${id}: ${n} moves by touch, then the other seat`);

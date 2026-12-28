@@ -146,9 +146,11 @@ test('live pages are locked up like the others', async (t) => {
     const frame = await get(`/live/table/${g.id}/`);
     for (const rule of ['sandbox allow-scripts;', "connect-src 'none'", "frame-ancestors 'self'"]) assert.ok(frame.headers.get('content-security-policy').includes(rule), rule);
     assert.match(await frame.text(), /<script src="\/web\/game.js">/);
-    assert.match(await (await get(`/live/table/${g.id}/page.js`)).text(), /'\/live\/table\.js'/);
+    const page = await (await get(`/live/table/${g.id}/page.js`)).text();
+    assert.match(page, /'\/live\/table\.js'/);
+    assert.doesNotMatch(page, /'\/kit\/(sound|turns)\.js'/, 'its sounds are made by the page around it');
   }
-  for (const p of ['/live/og.jpg', '/live/app.js', '/live/table.js', '/live/ABCDEF']) assert.equal((await get(p)).status, 200, p);
+  for (const p of ['/live/og.jpg', '/live/app.js', '/live/table.js', '/live/sound.js', '/live/turns.js', '/live/ABCDEF']) assert.equal((await get(p)).status, 200, p);
   for (const p of ['/live/ABC', '/live/server/hub.js', '/live/table/shikaku/creator.json', '/live/table/shikaku/../../server/hub.js']) assert.equal((await get(p)).status, 404, p);
 });
 test('a game that changed so much that its live version no longer fits is noticed', () => {
