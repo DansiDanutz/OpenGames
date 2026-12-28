@@ -82,6 +82,8 @@ async function play(id) {
   await frame.waitForFunction(() => document.getElementById('board').inspect?.().view);
   await page.waitForTimeout(1000);
   await fits(page, frame, id, 'upright');
+  // On an Android phone a frame without this is silent until it is touched: no start, no first move of the other player.
+  if (!isWebkit) assert.equal(await frame.evaluate(() => document.featurePolicy.allowsFeature('autoplay')), true, `${id} may not make a sound before it is touched`);
   // A tap where nothing can be done says why, and changes nothing.
   if (id === 'checkers') { await ready(frame); await tap(page, frame, 0, 0); assert.match((await state(frame)).say, /First pick|cannot/); }
   if (id === 'thin-ice') {

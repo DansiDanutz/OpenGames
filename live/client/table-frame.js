@@ -20,7 +20,8 @@ export class TableFrame {
     this.id = id;
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('sandbox', 'allow-scripts');
-    this.frame.allow = 'focus-without-user-activation *';   // so the arrow keys work without a click first
+    // So the arrow keys work without a click first, and the start of a round is heard before the board is touched.
+    this.frame.allow = 'focus-without-user-activation *; autoplay *';
     this.frame.title = name;
     this.frame.src = `/live/table/${id}/`;
     this.place.append(this.frame);
