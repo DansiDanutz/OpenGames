@@ -1,4 +1,5 @@
 /* The page of a live room: home, menu, line to the server, and whichever game is on the table. */
+import * as board from '../../kit/sound.js';
 import { Audio } from './audio.js';
 import { Net } from './net.js';
 import { TableFrame } from './table-frame.js';
@@ -32,6 +33,7 @@ const ui = new Interface({
     scrollTo(0, 0);
     audio.unlock();
     audio.effect('tap');
+    board.play('tick');                                  // a phone lets it sound from now on, because this is a tap
     ui.show('game');
     net.join({ name, room: roomInLink ?? net.room ?? null, game });
     keepAwake();
@@ -41,7 +43,8 @@ const ui = new Interface({
   mute() {
     audio.setMuted(!audio.isMuted);
     ui.setMuted(audio.isMuted);
-    table.tell({ t: 'sound', on: !audio.isMuted });
+    board.setSound(!audio.isMuted);
+    board.play('tick');
   },
   setup: (kind, n) => { audio.effect('tap'); send({ t: kind, n }); },
   game: (id) => { audio.effect('tap'); send({ t: 'game', id }); },
@@ -51,7 +54,8 @@ const ui = new Interface({
   emote,
 });
 ui.setMuted(audio.isMuted);
-const table = new TableFrame({ place: document.getElementById('table'), onMove(move) { lastMove = move; send({ t: 'm', r: round, move }); } });
+board.setSound(!audio.isMuted);
+const table = new TableFrame({ place: document.getElementById('table'), onMove(move) { lastMove = move; send({ t: 'm', r: round, move }); }, onSound: board.play });
 
 /** The arena is large, so it is fetched the first time somebody wants it. Then it asks for the round as it is by now. */
 async function loadArena() {
@@ -98,7 +102,6 @@ function startTable(message) {
   tableRound = here;
   lastMove = null;
   table.open(message.game, ui.gameName(message.game));
-  table.tell({ t: 'sound', on: !audio.isMuted });
   table.tell({ t: 'start', me: message.me, view: message.view, options: message.options, players: message.players.map((name) => ({ name })) });
   if (message.scores) ui.setScores(message.scores);
 }
