@@ -24,10 +24,13 @@ h2{margin:0;font:700 20px/1.25 var(--round)}
 .level .got{color:var(--gold);letter-spacing:1px}
 .level.is-done{border-color:rgba(77,255,161,.55);background:rgba(77,255,161,.1)}
 .level.is-next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#board .preview b{position:absolute;right:5px;bottom:4px;min-width:1.7em;padding:3px 6px;border-radius:99px;background:var(--neon);color:#06101f;font:800 14px/1.1 var(--digits);text-align:center}
+.level.is-open::after{content:"Not finished";font-size:10px;color:var(--gold)}
 #board.is-solved{cursor:default}
 dialog{width:min(92vw,420px);padding:22px;border:1px solid var(--line);border-radius:22px;background:#0d1428;color:inherit;text-align:center;box-shadow:0 20px 70px #000a}
 dialog::backdrop{background:#050812b8}
 dialog .main{width:100%;margin:6px 0 12px}
+dialog .tools button{flex:1 1 40%;padding:8px 10px}dialog #tell{flex-basis:100%;order:-1}
 #stars{margin:8px 0;font-size:44px;line-height:1;letter-spacing:6px;color:var(--gold)}
 #points{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0 0 10px;text-align:left}
 #points dt{color:var(--muted)}#points dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}

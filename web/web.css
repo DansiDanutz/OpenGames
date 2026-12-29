@@ -13,3 +13,5 @@ iframe.game.away{visibility:hidden;pointer-events:none;transform:translateX(-200
 #saved{margin:0 0 14px;color:var(--soft);font-size:14px}#saved::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--p1)}
 /* What needs other people is not offered without internet. */
 .is-offline :is(#find,#group,#joinForm,.ranks,#account){display:none!important}
+/* On a phone the names of the players get the room, not how they are connected. */
+@media (max-width:640px){.player{font-size:14px}.between span{max-width:72px;padding:2px 4px;font-size:11px;line-height:1.15;white-space:normal;text-align:center}}

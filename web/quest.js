@@ -3,6 +3,7 @@
 import { cells, generate, isRight, isSolved, solve } from '/table/shikaku/rules.js';
 import * as sound from '/kit/sound.js';
 import { whatsappUrl } from '/app/shell/invite.js';
+import { guardBack } from '/web/back.js';
 import { BOARDS } from '/web/quest-boards.js';
 import { LEVELS, TIERS, WORLDS, addDaily, better, daily, dayOf, score, streakOn, unpack } from '/web/quest-levels.js';
 
@@ -39,7 +40,7 @@ function drawMap() {
     const got = its.reduce((sum, x) => sum + (kept.levels[x.i]?.stars ?? 0), 0);
     title.append(make('span', '', `${got} / ${its.length * 3} ★`));
     list.append(...its.map(({ i, number, size, tier }) => {
-      const had = kept.levels[i], button = make('button', `level${had ? ' is-done' : ''}${i === next ? ' is-next' : ''}`);
+      const had = kept.levels[i], button = make('button', `level${had ? ' is-done' : ''}${kept.open?.what.i === i ? ' is-open' : ''}${i === next ? ' is-next' : ''}`);
       button.type = 'button';
       button.setAttribute('aria-label', `${name} ${number}, ${size} by ${size}, ${TIERS[tier].name}${had ? `, solved with ${had.stars} of 3 stars in ${clock(had.seconds)}` : ''}`);
       button.append(make('b', '', number), make('span', '', `${size}×${size}`), had ? make('span', 'got', '★'.repeat(had.stars)) : make('span', '', TIERS[tier].name));
@@ -50,8 +51,9 @@ function drawMap() {
     return section;
   }));
 }
-function show(id) { for (const screen of ['map', 'play']) $(screen).hidden = screen !== id; }
-function goHome() { isPlaying = false; $('won').close(); drawMap(); show('map'); }
+function show(id) { for (const screen of ['map', 'play']) $(screen).hidden = screen !== id; screenChanged(); }
+const screenChanged = guardBack({ isInside: () => !$('play').hidden, back: () => goHome() });
+function goHome() { if (isPlaying) keepBoard(); isPlaying = false; $('won').close(); drawMap(); show('map'); }
 
 /* ---- the board */
 const board = $('board'), shown = new Map();              // key -> element of a rectangle
@@ -67,6 +69,8 @@ function over(className, rect, gap = 0) {
   Object.assign(element.style, { left: `calc(${rect.c0 * part}% + ${gap}px)`, top: `calc(${rect.r0 * part}% + ${gap}px)`, width: `calc(${(rect.c1 - rect.c0 + 1) * part}% - ${gap * 2}px)`, height: `calc(${(rect.r1 - rect.r0 + 1) * part}% - ${gap * 2}px)` });
   return board.appendChild(element);
 }
+/* The block under the finger, with the number of cells it covers: the finger hides them. */
+function preview(rect) { const element = over('preview', rect, 2); element.append(make('b', '', cells(rect).length)); return element; }
 function pop(element, delay = 0) { if (!isCalm()) element.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' }); }
 function draw() {
   const there = new Set(rects.map(key));
@@ -77,15 +81,21 @@ function draw() {
     shown.set(key(rect), element); pop(element);
   }
   marks.forEach((x) => x.remove());
-  marks = [...(from ? [over('preview', box(from, at), 2)] : []), ...(isPlaying && board.matches(':focus-visible') ? [over('at', box(at, at), 4)] : [])];
+  marks = [...(from ? [preview(box(from, at))] : []), ...(isPlaying && board.matches(':focus-visible') ? [over('at', box(at, at), 4)] : [])];
   $('moves').textContent = moves;
   $('left').textContent = puzzle.flat().filter(Boolean).length - rects.filter((x) => isRight(puzzle, x)).length;
   $('time').textContent = clock(seconds);
+  if (isPlaying) keepBoard();
   for (const id of ['undo', 'clear']) $(id).disabled = !isPlaying || !rects.length;
   $('hint').disabled = !isPlaying;
 }
+/* A board that is not finished waits, also after the page was closed. One board waits at a time. */
+const nameOf = ({ kind, i, day }) => `${kind} ${i ?? day ?? ''}`;
+function keepBoard() { if (moves || hints) { kept.open = { what: now, rects, moves, hints, seconds }; keep(); } }
+const waiting = (kind) => (kept.open?.what.kind === kind ? kept.open.what : null);
 function begin(what) {
-  now = what; puzzle = what.puzzle; rects = []; from = null; at = { r: 0, c: 0 }; moves = hints = seconds = 0; solution = null; isPlaying = true;
+  const was = kept.open && nameOf(kept.open.what) === nameOf(what) ? kept.open : { rects: [], moves: 0, hints: 0, seconds: 0 };
+  now = what; puzzle = what.puzzle; ({ rects, moves, hints, seconds } = was); from = null; at = { r: 0, c: 0 }; solution = null; isPlaying = true;
   $('won').close();
   board.replaceChildren(); shown.clear(); board.classList.remove('is-solved');
   $('name').textContent = what.name;
@@ -138,7 +148,7 @@ function sparks() {
   }
 }
 function win() {
-  isPlaying = false; board.classList.add('is-solved'); draw(); sound.play('win');
+  isPlaying = false; delete kept.open; board.classList.add('is-solved'); draw(); sound.play('win');
   const got = score({ size: now.size, worth: now.worth, seconds, moves, blocks: rects.length, hints });
   let title = 'Solved', best = `${clock(seconds)}, ${moves} ${moves === 1 ? 'move' : 'moves'}`, onward = 'Next board';
   if (now.kind === 'level') {
@@ -170,7 +180,8 @@ $('won').addEventListener('cancel', (e) => { e.preventDefault(); goHome(); });
 for (const id of ['home', 'leave']) $(id).onclick = goHome;
 $('day').onclick = openDaily;
 $('next').onclick = () => openLevel(nextLevel());
-$('endless').onclick = () => openEndless();
+$('endless').onclick = () => { const what = waiting('endless'); if (what) begin(what); else openEndless(); };
+addEventListener('pagehide', () => { if (isPlaying) keepBoard(); });
 $('hint').onclick = hint;
 $('undo').onclick = () => { rects = rects.slice(0, -1); moves += 1; sound.play('remove'); draw(); };
 $('clear').onclick = () => { rects = []; moves += 1; sound.play('remove'); draw(); };

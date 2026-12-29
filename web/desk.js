@@ -1,6 +1,7 @@
 /* What the app's main process does on a computer, done by the browser: opens games in a locked frame, asks the
    match server, copies invites, and offers to install the app. */
 import { inviteText, whatsappUrl } from '/app/shell/invite.js';
+import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
 
 const MAX_MESSAGE = 32 * 1024, MAX_PER_SECOND = 200, REACH_MS = 2500;
@@ -106,6 +107,30 @@ globalThis.desk = {
 
 /* The name and the key of a player stay in this browser, so nobody signs in again. */
 navigator.storage?.persist?.().catch(() => {});
+
+/* Back on a phone presses the button that goes back on this screen. In the middle of a match it only says how to stop. */
+const byId = (id) => document.getElementById(id), screenNow = () => document.body.dataset.screen;
+const GO_BACK = { room: 'roomBack', terms: 'termsNo', board: 'boardBack', signin: 'signinBack', admin: 'adminBack', invited: 'invitedNo', wait: 'cancel' };
+let hush;
+const screenChanged = guardBack({
+  isInside: () => screenNow() !== 'library',
+  back() {
+    const isRunning = screenNow() === 'match' && byId('leave').textContent === 'Give up';
+    if (!isRunning) { byId(GO_BACK[screenNow()] ?? 'leave').click(); return; }
+    byId('notice').textContent = 'You are in the middle of a game. Tap Give up to stop.';
+    clearTimeout(hush);
+    hush = setTimeout(() => { byId('notice').textContent = ''; }, 4000);
+  },
+});
+/* The screen stays on during a match: a dark phone loses the line to the other player. */
+let lock = null;
+async function keepAwake() {
+  const isWanted = screenNow() === 'match' && !document.hidden;
+  if (isWanted && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  if (screenNow() !== 'match') { lock?.release(); lock = null; }
+}
+new MutationObserver(() => { screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
+document.addEventListener('visibilitychange', keepAwake);
 
 /* The whole app is kept on this phone, so it also opens in an airplane. */
 const saved = document.getElementById('saved');
