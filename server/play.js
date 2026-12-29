@@ -35,7 +35,7 @@ function shellPage(hasQuest) {
   let html = read('app/shell/index.html').toString();
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
   html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
-  html = swap(html, '<ul id="games" class="games"></ul>', `<p id="saved" role="status" hidden></p>${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games" class="games"></ul>`);
+  html = swap(html, '<ul id="games" class="games"></ul>', `<p id="saved" role="status" hidden></p><a id="getApp" class="wide" href="/android" hidden>Play without internet: get the Android app</a>${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games" class="games"></ul>`);
   html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
   html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
   html = swap(html, '<button type="button" id="find">', '<button type="button" id="together">Two on this phone</button><button type="button" id="find">');

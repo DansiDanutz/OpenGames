@@ -14,3 +14,4 @@ iframe.game.away{visibility:hidden;pointer-events:none}
 .is-offline :is(#find,#group,#joinForm,.ranks,#account){display:none!important}
 /* On a phone the names of the players get the room, not how they are connected. */
 @media (max-width:640px){.player{font-size:14px}.between span{max-width:72px;padding:2px 4px;font-size:11px;line-height:1.15;white-space:normal;text-align:center}}
+#getApp{margin:0 0 18px}#getApp[hidden]{display:none}

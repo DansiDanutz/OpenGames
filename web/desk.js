@@ -145,6 +145,9 @@ if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   /
   }).then(() => { saved.textContent = 'Saved on this device. You can also play without internet.'; }).catch(() => { saved.hidden = true; });
 }
 
+/* Only an app can find the phones nearby, so the page in a browser says where it is. */
+document.getElementById('getApp').hidden = !/Android/.test(navigator.userAgent) || Boolean(document.documentElement.dataset.app);
+
 /* Chrome and Android offer to install the app; on an iPhone the person does it from the Share menu. */
 const isInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

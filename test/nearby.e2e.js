@@ -55,6 +55,7 @@ const whose = async (p, text) => (await seat(p)).waitForFunction((t) => document
 try {
   const ann = await open('00000001', 'Ann'), bob = await open('00000002', 'Bob');
   assert.equal(await ann.isVisible('#nearbyOpen'), true);
+  assert.equal(await ann.isVisible('#getApp'), false);
   await shot(ann, 'home');
   await ann.click('#nearbyOpen');
   await ann.waitForSelector('text=Looking for phones');
