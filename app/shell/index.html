@@ -19,6 +19,7 @@
     <p>You and the other player connect to each other. A small server only introduces you, and carries your moves when a direct connection is not possible.</p>
     <svg class="thread" viewBox="0 0 600 90" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="18"/><circle class="p1" cx="570" cy="45" r="18"/></svg>
   </section>
+  <button type="button" id="nearbyOpen" class="go big" hidden>Find nearby phones<small>Play with a friend next to you, without internet</small></button>
   <section id="today" aria-labelledby="todayTitle">
     <div class="rank"><b id="level" aria-hidden="true"></b><div><h2 id="levelName"></h2><progress id="levelBar" aria-labelledby="levelName"></progress><p id="levelText"></p></div></div>
     <h2 id="todayTitle">Missions of today</h2>
@@ -45,6 +46,7 @@
       <div class="row even"><button type="button" data-how="message">Copy the invite</button><button type="button" data-how="code">Copy the code <b id="code"></b></button></div>
     </div>
     <p id="shared" role="status"></p>
+    <button type="button" id="nearbyRoom" hidden>Find nearby phones</button>
     <div class="row even"><button type="button" id="solo">Play alone</button><button type="button" id="find">Find a player</button></div>
     <details id="roomRules"><summary>Rules: <span id="roomTerms"></span></summary>
       <form id="choicesForm"><div id="choices"></div>
@@ -53,6 +55,19 @@
     </details>
     <form id="joinForm" class="join"><input id="joinCode" aria-label="Match code" placeholder="Got a code?" maxlength="8" autocomplete="off" spellcheck="false"><button>Join</button></form>
     <div class="row"><button type="button" id="roomBack">Back to games</button></div>
+  </div>
+</main>
+
+<main id="nearby" hidden>
+  <div class="sheet">
+    <h1 id="nearbyTitle" tabindex="-1">Nearby phones</h1>
+    <p id="nearbyText" role="status"></p>
+    <button type="button" id="nearbyFix" class="go big" hidden></button>
+    <ul id="phones"></ul>
+    <label id="nearbyPick">Game <select id="nearbyGame"></select></label>
+    <p id="nearbyTerms" class="small"></p>
+    <p class="small">No internet is needed, only Bluetooth. Phones near you can read your name while this screen is open.</p>
+    <div class="row"><button type="button" id="nearbyBack">Back to games</button></div>
   </div>
 </main>
 

@@ -182,7 +182,9 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
       if (isBusy(ws, msg)) return bad(ws);
       const room = rooms.get(String(msg.code || '').toUpperCase());
       if (!room || room.key !== msg.key || room.seats[1].back) {
-        tell(ws, { t: 'error', error: 'no_match' });
+        /* A friend may type the code on the page of another game: then the answer names the right one. */
+        const [game] = room && !room.seats[1].back ? room.key.split('@') : [];
+        tell(ws, { t: 'error', error: 'no_match', ...(game && game !== msg.key.split('@')[0] && { game }) });
         if (++seen(ws.og.address).tries >= L.joinTries) ws.close(1008);
         return undefined;
       }
