@@ -16,7 +16,7 @@ const FRAME_POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline' data
 const STAND_IN = '/web/play.html';                      // /play as a phone keeps it
 export const FILE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";   // a picture opened as a page runs nothing
 const MANIFEST = { name: 'OpenGames', short_name: 'OpenGames', description: 'Open-source games for two players.', id: '/play', start_url: '/play', scope: '/', display: 'standalone', background_color: '#100a20', theme_color: '#100a20',
-  icons: [192, 512].map((n) => ({ src: `/web/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) };
+  icons: [192, 512].map((n) => ({ src: `/web/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })).concat({ src: '/web/icon-full.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }) };
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
 const MIN_GZIP = 1024;
 const read = (file) => fs.readFileSync(path.join(ROOT, file));
@@ -72,7 +72,7 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   all.set(STAND_IN, asset('play.html', shell, SHELL_POLICY));
   if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
   all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
-  for (const f of ['desk.js', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
+  for (const f of ['desk.js', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
   for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));

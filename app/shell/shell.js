@@ -275,7 +275,11 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
     }),
     waiting: when(() => waiting('Your friend is on the way', 'Your friend has left OpenGames for a moment. The match starts when they come back.')),
     searching: when(() => waiting('Looking for a player', `The match starts when somebody else wants to play ${game.name}.`)),
-    error: when(({ error }) => leave(TEXT[error] ?? TEXT.bad_request)),
+    error: when(({ error, game: id }) => {
+      const right = !ask.isMoved && ask.t === 'join' && library.find((g) => g.id === id);   // the code belongs to another game: go there
+      leave(right ? undefined : TEXT[error] ?? TEXT.bad_request);
+      if (right) begin(right, { t: 'join', code: ask.code, isMoved: true });
+    }),
     closed: when((reason) => closed(mine, reason === 'expired' && ask.t === 'back' && !mine.back ? 'gone' : reason)),
     cut: when(() => { if (mine.code && !mine.met) $('roomText').textContent = 'Connecting again'; }),
     away: when(() => { if (mine.started && !mine.over && !mine.isLive) say(`${theirName(mine)} left the app for a moment. The match waits.`); }),
