@@ -1,4 +1,4 @@
-/* The whole app on a phone after the internet is gone: node test/offline.e2e.js [webkit] [alone | together | fleet | arena]
+/* The whole app on a phone after the internet is gone: node test/offline.e2e.js [webkit] [alone | together | fleet | arena | quest]
    The server is really switched off, so the phone still believes it is online, as in an airplane with a dead Wi-Fi. */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -11,7 +11,7 @@ import { createPlay, joinPages } from '../server/play.js';
 import { createSite } from '../server/site.js';
 
 const ROOT = path.join(import.meta.dirname, '..'), args = process.argv.slice(2), isWebkit = args.includes('webkit');
-const PARTS = ['alone', 'together', 'fleet', 'arena'], asked = args.filter((x) => PARTS.includes(x)), has = (part) => !asked.length || asked.includes(part);
+const PARTS = ['alone', 'together', 'fleet', 'arena', 'quest'], asked = args.filter((x) => PARTS.includes(x)), has = (part) => !asked.length || asked.includes(part);
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
 const live = await createLive({ games }), play = createPlay({ games });
 const server = await startMatchServer({ live, site: joinPages(live.pages, createSite({ games }), play, createOffline({ play, live: live.pages })) });
@@ -54,6 +54,44 @@ try {
   await shot(page, 'saved');
   await server.close();
   isOn = false;
+
+  // Shikaku Quest: a hint, a board drawn by hand, the board of the day, and what is kept after a reload.
+  if (has('quest')) {
+    await page.goto(`${at}/play`); await page.click('a[href="/quest"]');
+    await page.waitForSelector('.level'); await shot(page, 'quest-map');
+    assert.equal(await page.locator('.level').count(), 108);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the map fits a phone');
+    const solveBy = async (first) => {
+      if (first) await page.click('#hint');
+      const blocks = await page.evaluate(async () => (await import('/table/shikaku/rules.js')).solve(document.getElementById('board').inspect().puzzle));
+      for (const x of blocks) {
+        const { isPlaying, rects } = await page.evaluate(() => document.getElementById('board').inspect());
+        if (!isPlaying) break;
+        if (rects.some((y) => JSON.stringify(y) === JSON.stringify(x))) continue;
+        const [a, b] = await page.evaluate(({ r0, c0, r1, c1 }) => { const el = document.getElementById('board'); return [el.pointOf(r0, c0), el.pointOf(r1, c1)]; }, x);
+        await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 3 }); await page.mouse.up();
+      }
+      await page.waitForSelector('#won[open]');
+    };
+    await page.click('#next'); await solveBy(true);
+    await page.waitForTimeout(1200); await shot(page, 'quest-won');
+    assert.match(await page.textContent('#points'), /Hints/);
+    await page.click('#onward'); assert.match(await page.textContent('#name'), /^Zen Garden 2/);
+    await page.click('#leave'); await page.click('.level >> nth=40'); await page.click('#hint'); await page.click('#hint'); await page.waitForTimeout(400); await shot(page, 'quest-board');
+    await page.click('#leave'); await page.click('#day'); await solveBy(false);
+    assert.match(await page.textContent('#wonTitle'), /streak/);
+    await page.goto(`${at}/quest`);
+    await page.waitForSelector('.level.is-done');
+    assert.match(await page.textContent('#dayText'), /comes tomorrow/);
+    assert.match(await page.textContent('#total'), /^1 of 108/);
+    await page.click('#endless'); assert.match(await page.textContent('#name'), /^Endless, board 1/);
+    // The keys alone are enough: one block of one cell, then taken off again.
+    await page.focus('#board'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Space'); await page.keyboard.press('Space');
+    assert.equal(await page.evaluate(() => document.getElementById('board').inspect().rects.length), 1);
+    await page.keyboard.press('Backspace');
+    assert.equal(await page.evaluate(() => document.getElementById('board').inspect().rects.length), 0);
+    console.log('quest: ok');
+  }
 
   // Alone, every game, locked as with internet.
   for (const g of has('alone') ? games : []) {

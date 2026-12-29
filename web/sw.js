@@ -37,6 +37,7 @@ addEventListener('activate', (event) => {
 function standIn(path) {
   if (/^\/play(\/|$)/.test(path)) return () => PAGES.play;
   if (/^\/live(\/|$)/.test(path) && PAGES.live) return () => PAGES.live;
+  if (path === '/quest' && PAGES.quest) return () => PAGES.quest;
   const game = /^\/games\/([a-z0-9-]+)$/.exec(path)?.[1];
   return path === '/' || game ? () => Response.redirect(game ? `/play/${game}` : '/play') : null;
 }
