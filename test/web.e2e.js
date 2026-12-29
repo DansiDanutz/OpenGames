@@ -62,7 +62,8 @@ async function fleetOnPhone(page, frame) {
   for (let i = 0; i < 2; i++) {
     await frame.waitForFunction(() => /^Your shot/.test(document.getElementById('whose').textContent), null, { timeout: 20_000 });
     await mySea('theirs');
-    await page.waitForTimeout(600);
+    // A computer without a graphics card draws the slide slowly, so wait for its end and not for a fixed time.
+    for (let t = 0; t < 50 && String(await seen()) !== 'theirs'; t++) await page.waitForTimeout(100);
     assert.deepEqual(await seen(), ['theirs']);
     const cell = await frame.evaluate(async () => {
       const el = document.getElementById("theirs"), box = el.getBoundingClientRect(), { n } = document.getElementById('mine').inspect();
@@ -284,6 +285,21 @@ try {
   await bob.waitForTimeout(1500);
   await shot(bob, 'again');
   await bob.click('#again');
+  for (const p of [ann, bob]) await playing(p);
+  await bob.click('#leave');
+  await ann.waitForSelector('text=gave up');
+  await bob.click('#leave');
+  // A code typed on the page of another game leads to the right one.
+  await ann.click('#leave');
+  await card(ann, 'Checkers').getByText('Play', { exact: true }).click();
+  await ann.waitForFunction(() => /^[A-Z2-9]{8}$/.test(document.getElementById('code').textContent) && !document.getElementById('share').hidden);
+  await card(bob, 'Shikaku').getByText('Play', { exact: true }).click();
+  await bob.waitForSelector('#share:not([hidden])');
+  await bob.fill('#joinCode', await ann.textContent('#code'));
+  await bob.click('#joinForm button');
+  await bob.waitForSelector('#terms:not([hidden])');
+  assert.equal(await bob.textContent('#termsTitle'), 'Checkers');
+  await bob.click('#termsYes');
   for (const p of [ann, bob]) await playing(p);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');

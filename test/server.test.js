@@ -36,6 +36,16 @@ test('finding a player pairs equal versions only', () => withServer({}, async (s
   const wrong = client(s.port, { t: 'join', code: code.code.code }, OTHER);
   await until(() => wrong.error);
   assert.equal(wrong.error.error, 'no_match');
+  assert.equal(wrong.error.game, undefined);
+}));
+test('a code typed on the page of another game names the right game', () => withServer({}, async (s) => {
+  const a = client(s.port, { t: 'create' });
+  await until(() => a.code);
+  const b = client(s.port, { t: 'join', code: a.code.code }, `other@${KEY.split('@')[1]}`);
+  await until(() => b.error);
+  assert.deepEqual([b.error.error, b.error.game], ['no_match', KEY.split('@')[0]]);
+  const c = client(s.port, { t: 'join', code: a.code.code });
+  await until(() => c.paired);
 }));
 test('leaving frees the code and the queue, and nothing is kept', () => withServer({}, async (s) => {
   const a = client(s.port, { t: 'create' }), b = client(s.port, { t: 'find' });
