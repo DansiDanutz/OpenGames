@@ -37,7 +37,7 @@ for (const [name, body] of files) fs.writeFileSync(path.join(OUT, 'assets/site',
 fs.writeFileSync(path.join(OUT, 'assets/site/index.json'), JSON.stringify(index));
 fs.cpSync(path.join(HERE, 'res'), path.join(OUT, 'res'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'res/drawable-nodpi'));
-fs.copyFileSync(path.join(ROOT, 'packaging/icon.png'), path.join(OUT, 'res/drawable-nodpi/icon.png'));
+fs.copyFileSync(path.join(ROOT, 'web/icon-full.png'), path.join(OUT, 'res/drawable-nodpi/icon.png'));
 
 const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), [a, b, c] = numbers(version);
 const at = (f) => path.join(OUT, f);

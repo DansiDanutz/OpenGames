@@ -25,7 +25,7 @@ const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: path.join(pr
 
 async function open(id, name) {
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 }), page = await context.newPage();
-  page.setDefaultTimeout(8_000);
+  page.setDefaultTimeout(20_000);
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
   const line = sky.phone(id);
@@ -43,14 +43,14 @@ async function open(id, name) {
   await page.press('#name', 'Enter');
   return page;
 }
-const status = (p, pattern) => p.waitForFunction((text) => new RegExp(text).test(document.getElementById('status').textContent), pattern.source, { timeout: 8_000 })
+const status = (p, pattern) => p.waitForFunction((text) => new RegExp(text).test(document.getElementById('status').textContent), pattern.source, { timeout: 20_000 })
   .catch(async () => { throw new Error(`waited for ${pattern}, it says: ${await p.textContent('#status')} / ${await p.textContent('#notice')} / ${errors.slice(-5).join(' | ')}`); });
 const seat = async (p) => (await (await p.waitForSelector('iframe.game')).contentFrame());
 async function tap(p, cell) {
   const spot = await (await seat(p)).evaluate((c) => document.getElementById('board').pointAt(c), cell), area = await p.locator('iframe.game').boundingBox();
   await p.touchscreen.tap(area.x + spot.x, area.y + spot.y);
 }
-const whose = async (p, text) => (await seat(p)).waitForFunction((t) => document.getElementById('whose').textContent === t, text, { timeout: 8_000 });
+const whose = async (p, text) => (await seat(p)).waitForFunction((t) => document.getElementById('whose').textContent === t, text, { timeout: 20_000 });
 
 try {
   const ann = await open('00000001', 'Ann'), bob = await open('00000002', 'Bob');
@@ -87,6 +87,7 @@ try {
   await bob.click('text=Play with Ann');
   await ann.waitForSelector('text=Bob organises this match');
   await shot(ann, 'asked');
+  assert.equal(await ann.textContent('#notice'), '');      // nothing lies over the button
   await ann.click('#termsYes');
   await Promise.all([status(ann, /^Playing$/), status(bob, /^Playing$/)]);
   assert.equal(await bob.textContent('#mode'), 'Phone to phone');

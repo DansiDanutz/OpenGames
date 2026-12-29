@@ -54,7 +54,7 @@ body[data-screen=match] .top{display:none}
 .status{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 20px 12px;border-bottom:1px solid var(--line)}
 #status{font-weight:600}
 #stage{flex:1;min-height:0}
-#notice{position:fixed;left:16px;right:16px;bottom:20px;width:fit-content;max-width:520px;margin:0 auto;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--dark)}
+#notice{pointer-events:none;position:fixed;left:16px;right:16px;bottom:20px;width:fit-content;max-width:520px;margin:0 auto;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--dark)}
 #notice:empty{display:none}
 @media (max-width:640px){#library{padding:24px 16px 40px}.games li{grid-template:"art about" auto "actions actions" auto "ranks ranks" auto/72px minmax(0,1fr);gap:10px 14px;padding:14px;border-radius:20px}.art{width:72px;height:72px;border-radius:14px}.about{align-self:center}.games h3{font-size:24px}.games p{margin-top:2px;font-size:14px;line-height:1.35}.games .facts,.lead{display:none}#library>section{margin-bottom:20px}.ranks{min-height:44px;border:0;padding:0}.top{flex-wrap:nowrap;gap:8px;padding:8px 12px}.mark{font-size:18px}.right{flex-wrap:nowrap;gap:8px}.name label{position:absolute;opacity:0;pointer-events:none}.name input{width:128px}.right button{padding:8px 10px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.thread path{animation:none}}

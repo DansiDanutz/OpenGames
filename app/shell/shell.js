@@ -165,10 +165,10 @@ const nearby = desk.nearby ? createNearby({ line: desk.nearby, on: {
     if (needs) drawPhones([]);
   },
   phones: (phones) => drawPhones(phones),
-  asked({ name, key }) {
+  asked({ key }) {
     const game = library.find((g) => `${g.id}@${g.hash}` === key);
     if (!game || current) return null;
-    return (Socket) => { notice(`${name} wants to play ${game.name}.`); begin(game, { t: 'nearby' }, {}, null, 0, Socket); };
+    return (Socket) => begin(game, { t: 'nearby' }, {}, null, 0, Socket);
   },
   refused(why) {
     if ($('nearby').hidden) return;
