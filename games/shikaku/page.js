@@ -23,10 +23,30 @@ function over(className, rect, gap = 0) {
   Object.assign(element.style, { left: `calc(${rect.c0 * part}% + ${gap}px)`, top: `calc(${rect.r0 * part}% + ${gap}px)`, width: `calc(${(rect.c1 - rect.c0 + 1) * part}% - ${gap * 2}px)`, height: `calc(${(rect.r1 - rect.r0 + 1) * part}% - ${gap * 2}px)` });
   return board.appendChild(element);
 }
+/* Every block is a pane of coloured glass, in another colour than the blocks it touches. */
+const PANES = ['#39e6ff', '#b48cff', '#4dffa1', '#ffcf4d', '#5b9dff', '#ff8fd8'];
+const panes = new Map();                                // key of a rectangle -> its colour
+const touches = (a, b) => overlap({ r0: a.r0 - 1, c0: a.c0 - 1, r1: a.r1 + 1, c1: a.c1 + 1 }, b);
+function paneOf(rect) {
+  if (!panes.has(key(rect))) {
+    const near = new Set(rects.filter((x) => x !== rect && touches(rect, x)).map((x) => panes.get(key(x)))), start = (rect.r0 * 5 + rect.c0 * 3) % PANES.length;
+    panes.set(key(rect), [...PANES.slice(start), ...PANES.slice(0, start)].find((x) => !near.has(x)) ?? PANES[start]);
+  }
+  return panes.get(key(rect));
+}
+/* Rings that run from a block over the board when it is right. */
+function wave(rect) {
+  if (isCalm()) return;
+  const ring = over('wave', rect);
+  ring.style.setProperty('--pane', paneOf(rect));
+  ring.animate([{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = () => ring.remove();
+}
+/* A solved board lights up block by block. */
+const shine = () => { if (!isCalm()) [...shown.values()].forEach((element, i) => element.animate([{ filter: 'none', transform: 'none' }, { filter: 'brightness(2.1)', transform: 'scale(1.05)' }, { filter: 'none', transform: 'none' }], { duration: 460, delay: i * 55, easing: 'ease-out' })); };
 const pop = (element, frames, options) => { if (!isCalm()) element.animate(frames, { duration: 220, easing: 'cubic-bezier(.2,1.4,.4,1)', ...options }); };
 function buildField() {
   board.replaceChildren();
-  shown.clear(); marks = []; taken = 0; began = Date.now();
+  shown.clear(); panes.clear(); marks = []; taken = 0; began = Date.now();
   puzzle.forEach((row, r) => row.forEach((v, c) => {
     const here = { r0: r, c0: c, r1: r, c1: c };
     over('cell', here);
@@ -47,12 +67,19 @@ function cellAt(e, { isClamped = true } = {}) {
 }
 /* On a hard board nothing tells a wrong block from a right one. */
 const look = (rect) => (level === 'easy' ? (isRight(puzzle, rect) ? 'rect ok' : 'rect bad') : 'rect');
+/* The block under the finger, with the number of cells it covers. */
+function preview(rect) {
+  const element = over('preview', rect, 2), size = document.createElement('b');
+  size.textContent = cells(rect).length; size.setAttribute('aria-hidden', 'true');
+  element.append(size);
+  return element;
+}
 function draw() {
   const now = new Set(rects.map(key));
-  for (const [k, element] of shown) if (!now.has(k)) { element.remove(); shown.delete(k); }
-  for (const rect of rects) if (!shown.has(key(rect))) { const element = over(look(rect), rect, 2); shown.set(key(rect), element); pop(element, [{ transform: 'scale(.82)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }]); }
+  for (const [k, element] of shown) if (!now.has(k)) { element.remove(); shown.delete(k); panes.delete(k); }
+  for (const rect of rects) if (!shown.has(key(rect))) { const element = over(look(rect), rect, 2); element.style.setProperty('--pane', paneOf(rect)); shown.set(key(rect), element); pop(element, [{ transform: 'scale(.82)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }]); }
   marks.forEach((x) => x.remove());
-  marks = [...(from ? [over('preview', box(from, at), 2)] : []), ...(playing && board.matches(':focus-visible') ? [over('at', box(at, at), 4)] : [])];
+  marks = [...(from ? [preview(box(from, at))] : []), ...(playing && board.matches(':focus-visible') ? [over('at', box(at, at), 4)] : [])];
   // A hard board shows how much is covered, right or wrong.
   const done = rects.filter((x) => level !== 'easy' || isRight(puzzle, x)), part = done.reduce((sum, x) => sum + cells(x).length, 0);
   $('mine').value = (part / puzzle.length ** 2) * 100;
@@ -86,6 +113,7 @@ function add(rect) {
   taken += 1;
   sound.play(level === 'easy' && isRight(puzzle, rect) ? 'right' : 'place', pan((rect.c0 + rect.c1) / 2));
   changed();
+  if (level === 'easy' && isRight(puzzle, rect)) wave(rect);
 }
 function remove(cell) {
   const kept = rects.filter((x) => !overlap(x, box(cell, cell)));
@@ -146,7 +174,7 @@ const table = await connect(rules, {
     playing = false; from = null; draw();
     const won = result.winner === me;
     sound.play(won ? 'win' : 'lose');
-    if (won) celebrate();
+    if (won) { shine(); celebrate(); }
     $('say').textContent = `${won ? (result.reason === 'solved' ? 'Solved. You win' : 'You win') : 'You lose'} this game.${isLast ? '' : ' The next game starts in a moment.'}`;
   },
 });

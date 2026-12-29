@@ -19,7 +19,7 @@ const WAVES = `uniform float time; varying vec2 vSea;
   }`;
 export function sea(board) {
   const { n } = board, time = { value: 0 };
-  const material = new THREE.MeshPhysicalMaterial({ color: '#06476f', roughness: 0.2, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.6 });
+  const material = new THREE.MeshPhysicalMaterial({ color: '#07588a', roughness: 0.24, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.6 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.time = time;
     shader.vertexShader = `${WAVES}\n${shader.vertexShader}`.replace('#include <begin_vertex>', 'vSea = position.xy; vec3 transformed = position + vec3(0., 0., swell(vSea).z);');
@@ -66,11 +66,21 @@ function plane({ color, trim }) {
     engine.rotation.x = Math.PI / 2;
     const prop = part(new THREE.CylinderGeometry(0.34, 0.34, 0.015, 28), new THREE.MeshBasicMaterial({ color: '#eaf4ff', transparent: true, opacity: 0.28, depthWrite: false }), x, 0.34, 0.5);
     prop.rotation.x = Math.PI / 2; prop.castShadow = false;
+    const blade = part(round(0.62, 0.05, 0.02, 0.01), dark, x, 0.34, 0.5);
+    blade.userData.isBlade = true;
     const badge = new Mesh(new THREE.CircleGeometry(0.17, 28), new THREE.MeshBasicMaterial({ color: trim }));
     badge.rotation.x = -Math.PI / 2; badge.position.set(x * 1.75, 0.5, 1);
-    g.add(engine, prop, badge);
+    const ring = new Mesh(new THREE.RingGeometry(0.17, 0.21, 28), new THREE.MeshBasicMaterial({ color: '#fff' }));
+    ring.rotation.x = -Math.PI / 2; ring.position.copy(badge.position);
+    g.add(engine, prop, blade, badge, ring);
   }
   return g;
+}
+function foamMap() {
+  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 32 }), g = c.getContext('2d');
+  g.filter = 'blur(3px)'; g.strokeStyle = '#fff'; g.lineWidth = 4;
+  g.beginPath(); g.ellipse(64, 16, 54, 10, 0, 0, 7); g.stroke();
+  return new THREE.CanvasTexture(c);
 }
 function boat(length, { color, trim, deck }) {
   const shape = (e, h) => {
@@ -83,6 +93,10 @@ function boat(length, { color, trim, deck }) {
   const g = new Group(), middle = (length - 1) / 2;
   g.add(plate(length - 0.04, 0.35, 0.06, gloss('#9c2b22'), 0.02), plate(length, 0.35, 0.2, paint, 0.1), plate(length - 0.12, 0.28, 0.02, wood, 0.33, 0.01),
     part(round(0.62, 0.2, 0.4), white, middle - 0.1, 0.45, 0), part(round(0.36, 0.16, 0.32), white, middle - 0.02, 0.62, 0), part(round(0.1, 0.07, 0.3, 0.02), gloss('#16476b', { roughness: 0.05 }), middle + 0.16, 0.64, 0));
+  // Foam around the hull.
+  const foam = new Mesh(new THREE.PlaneGeometry(length + 0.7, 1.15), new THREE.MeshBasicMaterial({ map: foamMap(), transparent: true, opacity: 0.55, depthWrite: false }));
+  foam.rotation.x = -Math.PI / 2; foam.position.set(middle, 0.085, 0);
+  g.add(foam);
   const funnel = part(new THREE.CylinderGeometry(0.1, 0.12, 0.34, 18), dark, middle - 0.3, 0.68, 0), top = part(new THREE.CylinderGeometry(0.105, 0.105, 0.08, 18), gloss('#e3b23c'), middle - 0.3, 0.84, 0);
   g.add(funnel, top);
   for (let k = 0; k < length; k++) {
@@ -98,6 +112,7 @@ export function piece(board, p, index, { isBad = false, isChosen = false, isDown
   const isPlane = p.kind === 'plane', mesh = isPlane ? plane(PAINT.plane[index % PAINT.plane.length]) : boat(Number(p.kind.slice(4)), PAINT.boat);
   mesh.position.copy(board.at(p.r, p.c, isPlane ? (isDown ? -0.16 : 0.14) : (isDown ? -0.2 : 0)));
   mesh.rotation.y = (-p.dir * Math.PI) / 2;
+  mesh.userData.isDown = isDown;
   mesh.traverse((x) => {
     if (!x.material?.color) return;
     if (isDown) { x.material.color.lerp(new THREE.Color('#1d1a22'), 0.72); x.material.emissiveIntensity = 0; x.material.metalness = 0; x.material.roughness = 0.8; x.material.clearcoat = 0; }
@@ -121,6 +136,8 @@ export function mark(board, cell, says) {
       const flame = new Mesh(new THREE.ConeGeometry(0.2, 0.6, 7), glow(color, 1.9)), core = new Mesh(new THREE.ConeGeometry(0.1, 0.36, 7), glow('#ffe9a0', 2.2));
       flame.position.y = 0.3; core.position.y = 0.2;
       g.add(flame, core);
+      // Smoke that climbs from the fire; page.js moves it.
+      for (let i = 0; i < 3; i++) { const puff = new Mesh(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: '#241f26', transparent: true, opacity: 0.4, depthWrite: false })); puff.position.y = 0.5 + i * 0.35; puff.userData.isSmoke = true; g.add(puff); }
       g.userData.isFlame = true;
     }
   }

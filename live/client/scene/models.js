@@ -23,20 +23,13 @@ const SNOW = '#eef4ff';
 
 export const tile = () => new RoundedBoxGeometry(0.97, 0.24, 0.97, 2, 0.05).translate(0, -0.12, 0);
 
-export const crate = () => {
-  const parts = [paint(at(block(0.74, 0.62, 0.74, 0.03), 0, 0.34, 0), '#cf8443')];
-  for (const x of [-0.37, 0.37]) {
-    for (const z of [-0.37, 0.37]) parts.push(paint(at(block(0.11, 0.7, 0.11, 0.02), x, 0.35, z), '#94562c'));
-  }
-  for (const y of [0.09, 0.62]) {
-    parts.push(paint(at(block(0.8, 0.09, 0.8, 0.02), 0, y, 0), '#a8632f'));
-  }
-  parts.push(paint(at(block(0.13, 0.69, 0.84, 0.02), 0, 0.36, 0), '#c5303c'));
-  parts.push(paint(at(block(0.84, 0.69, 0.13, 0.02), 0, 0.36, 0), '#c5303c'));
-  for (const turn of [0.75, -0.75]) {
-    parts.push(paint(at(new THREE.TorusGeometry(0.1, 0.035, 6, 12).scale(1.2, 0.8, 1).rotateY(turn), turn * 0.14, 0.78, 0), '#ef4a55'));
-  }
-  parts.push(paint(at(blob(0.13, 1.3, 0.45, 1), -0.25, 0.68, -0.24), SNOW));
+/** Presents: paper, a darker shade of it for the edges, and a ribbon. */
+export const WRAPS = [['#cf4a3f', '#8f2a28', '#ffd98a'], ['#2f9a86', '#1c6258', '#fff1d6'], ['#cf8443', '#94562c', '#d8313f'], ['#7f57c9', '#4f3390', '#ffd98a']];
+export const crate = ([paper, edge, ribbon]) => {
+  const parts = [paint(at(block(0.76, 0.62, 0.76, 0.04), 0, 0.33, 0), paper), paint(at(block(0.84, 0.17, 0.84, 0.04), 0, 0.62, 0), paper), paint(at(block(0.8, 0.05, 0.8, 0.02), 0, 0.51, 0), edge), paint(at(block(0.8, 0.06, 0.8, 0.02), 0, 0.03, 0), edge)];
+  parts.push(paint(at(block(0.14, 0.71, 0.86, 0.02), 0, 0.36, 0), ribbon, 1.1), paint(at(block(0.86, 0.71, 0.14, 0.02), 0, 0.36, 0), ribbon, 1.1));
+  for (const turn of [0.75, -0.75]) parts.push(paint(at(new THREE.TorusGeometry(0.11, 0.04, 6, 14).scale(1.25, 0.85, 1).rotateY(turn), turn * 0.16, 0.79, 0), ribbon, 1.1));
+  parts.push(paint(at(new THREE.SphereGeometry(0.055, 10, 8), 0, 0.76, 0), edge), paint(at(blob(0.13, 1.3, 0.45, 1), -0.25, 0.72, -0.24), SNOW));
   return join(parts);
 };
 
@@ -154,6 +147,12 @@ export const ITEM_MODELS = {
   [ITEM.MITTEN]: mitten,
   [ITEM.HAT]: () => woolHat(0.95).translate(0, -0.05, 0),
 };
+
+/** Street lamp with a snowy cap; the glass glows. */
+export const lamp = () => join([
+  paint(at(new THREE.CylinderGeometry(0.11, 0.16, 0.2, 8), 0, 0.1, 0), '#2a2440'), paint(at(new THREE.CylinderGeometry(0.045, 0.06, 1.6, 8), 0, 0.95, 0), '#2a2440'),
+  paint(at(new THREE.SphereGeometry(0.17, 14, 10), 0, 1.85, 0), '#ffd08a', 2.6), paint(at(new THREE.ConeGeometry(0.22, 0.16, 10), 0, 2.04, 0), '#2a2440'), paint(at(blob(0.17, 1, 0.4, 1), 0, 2.12, 0), SNOW),
+]);
 
 /** Fair stall for the scenery around the arena. */
 export const stall = (canopy) => {
