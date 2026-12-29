@@ -126,11 +126,18 @@ export class Interface {
 
   /** The link names the game too: it still opens the right one when the room is gone. */
   setLink(game = this.lobby?.game) {
+    if (this.isAlone) return;
     const link = `${location.origin}/live/${this.code}${game ? `/${game}` : ''}`;
     if (link === this.link) return;
     this.link = link;
     $('link').textContent = this.link;
     history.replaceState(null, '', this.link);
+  }
+
+  /** Without internet there is nobody to invite: only bots. */
+  setAlone(isAlone) {
+    this.isAlone = isAlone;
+    document.body.classList.toggle('is-alone', isAlone);
   }
 
   async copyLink() {

@@ -8,3 +8,7 @@ a.go:active{transform:translateY(3px);box-shadow:inset 0 1px 1px #fff9,0 1px 0 #
 .games+.games{margin-top:18px}
 /* On a phone the header has two rows: the name of the site with sign-in and sound, then the player's name. */
 @media (max-width:640px){.top{flex-wrap:wrap}.right{display:contents}.mark{flex:1;padding:12px 0}.top button{white-space:nowrap}.name{order:1;flex:1 1 55%;min-width:0}.name input{width:100%;min-height:44px}#install{order:2}}
+iframe.game.away{visibility:hidden;pointer-events:none}
+#saved{margin:0 0 14px;color:var(--soft);font-size:14px}#saved::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--p1)}
+/* What needs other people is not offered without internet. */
+.is-offline :is(#find,#group,#joinForm,.ranks,#account){display:none!important}

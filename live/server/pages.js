@@ -10,6 +10,7 @@ const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; i
 /* The link of a room also names its game, so the invite is still right when the room is gone. */
 const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})(?:\/([a-z0-9-]{1,40}))?$/i;
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
+const STAND_IN = '/live/saved.html';                    // /live as a phone keeps it
 const OPEN = { 'access-control-allow-origin': '*' };
 const ABOUT = 'Tap and you are in the game, with nothing to install. Up to six people in a room, and bots for the empty places.';
 
@@ -37,9 +38,9 @@ const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 const iconOf = (id) => (id === DEFAULT_GAME ? '/live/icon.svg' : `/icons/${id}`);
 const picks = (catalogue) => `<fieldset id="picks" aria-label="Game">${[...catalogue.values()].map(({ id, name }) => `<label><input type="radio" name="pick" value="${id}"${id === DEFAULT_GAME ? ' checked' : ''}><img src="${iconOf(id)}" alt="">${escape(name)}</label>`).join('')}</fieldset>`;
 
+const WWW = path.join(ROOT, 'www'), BUILT = new Set(fs.readdirSync(WWW).map((f) => `/live/${f}`));
 function collect(games, catalogue) {
-  const built = path.join(ROOT, 'www');
-  const all = new Map(fs.readdirSync(built).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(built, f)))]));
+  const all = new Map(fs.readdirSync(WWW).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(WWW, f)))]));
   for (const f of ['og.jpg', 'icon.svg']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), FILE_POLICY, f.endsWith('.jpg') ? { 'content-type': 'image/jpeg' } : {}));
   for (const f of ['table.js', 'sound.js']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), null, OPEN));
   all.set('/live/turns.js', asset('turns.js', patch(fs.readFileSync(path.join(ROOT, '../kit/turns.js'), 'utf8'), TURNS), null, OPEN));
@@ -57,22 +58,27 @@ function collect(games, catalogue) {
 /* gameOf: the game that is on the table in a room, by its code, or null. Answers like createSite. */
 export function createLivePages({ games, catalogue, gameOf = () => null }) {
   const template = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
-  const files = serve(collect(games, catalogue));
-  const shell = ({ code = null, asked = null, host }) => {
+  const page = ({ code = null, asked = null, host }) => {
     const known = catalogue.get(code && gameOf(code)) ?? catalogue.get(asked), name = known?.name ?? 'OpenGames';
     const { picture, width, height } = previewOf(known?.id);
     const parts = {
       __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'Play as a group on OpenGames', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
       __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
     };
-    const html = Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
-    return serve(new Map([['/', asset('live.html', html, SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
+    return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
   };
+  const shell = ({ code, asked, host }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
+  const all = collect(games, catalogue);
+  all.set(STAND_IN, asset('live.html', page({}), SHELL_POLICY));
+  const files = serve(all);
   const pages = (pathname, headers = {}) => {
     const host = HOST.test(headers.host ?? '') ? headers.host : '';
     const [, room, asked] = ROOM.exec(pathname) ?? [], code = room?.toUpperCase();
     return pathname === '/live' || code ? shell({ code, asked, host }) : files(pathname, headers);
   };
   pages.has = (pathname) => pathname === '/live' || ROOM.test(pathname) || files.has(pathname);
+  /* Without internet only the arena is played here, against bots. The other games are at /play. */
+  pages.saved = files.marks.filter(([address]) => address === STAND_IN || address === '/live/icon.svg' || BUILT.has(address));
+  pages.standIn = STAND_IN;
   return pages;
 }

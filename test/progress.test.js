@@ -57,6 +57,12 @@ test('a clock that goes back brings no second bonus, and one that was far ahead 
   assert.equal(back.state.today.day, DAY - 900);
   assert.equal(back.state.days, 2);
 });
+test('without the list of games the bonus for all missions waits for the game of the day', () => {
+  let state = null, parts = [];
+  for (let n = 0; n < 4; n++) { const out = add(state, { game: 'chestnuts', outcome: 'win', isHard: true }, [], DAY); state = out.state; parts = [...parts, ...out.gain.parts]; }
+  assert.equal(parts.some((p) => p.what === 'all'), false);
+  assert.deepEqual(what(add(state, { game: 'avioane', outcome: 'loss' }, GAMES, DAY).gain), [['game', 3], ['mission', 20], ['all', 40]]);
+});
 test('levels need more and more points', () => {
   assert.deepEqual([0, 99, 100, 299, 300, 1000].map((p) => levelOf(p).level), [1, 1, 2, 2, 3, 5]);
   assert.equal(levelOf(1e6).name, 'Legend');

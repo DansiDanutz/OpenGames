@@ -1,5 +1,6 @@
 /* The page of a live room: home, menu, line to the server, and whichever game is on the table. */
 import * as board from '../../kit/sound.js';
+import { Alone } from './alone.js';
 import { Audio } from './audio.js';
 import { Net } from './net.js';
 import { TableFrame } from './table-frame.js';
@@ -7,7 +8,7 @@ import { Interface, EMOTES } from './ui.js';
 import { earn, tell } from '../../app/shell/progress.js';
 
 const ARENA = 'chestnuts';
-const RESULT_AFTER_MS = 1200;
+const RESULT_AFTER_MS = 1200, REACH_MS = 2500;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', isTouch);
 
@@ -23,6 +24,17 @@ let lastMove = null;
 let resultTimer = 0;
 let earned = { id: null, text: null };
 
+/** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
+const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
+/** The room on the server, or without internet the arena on this phone. */
+async function join(name, game) {
+  const room = roomInLink ?? net.room ?? null, isNear = room !== null || await isReachable();
+  if (!isNear && game !== ARENA) { goHome('There is no internet. You can play this game alone or by two on one phone: open it from the list of games.'); return; }
+  net = isNear ? online : new Alone({ onMessage: receive });
+  ui.setAlone(!isNear);
+  net.join({ name, room, game });
+}
+
 const send = (message) => net.send(message);
 const emote = (e) => send({ t: 'emote', e });
 /** The browser drops this lock whenever the page is hidden, so it is asked for again. */
@@ -37,7 +49,7 @@ const ui = new Interface({
     audio.effect('tap');
     board.play('tick');                                  // a phone lets it sound from now on, because this is a tap
     ui.show('game');
-    net.join({ name, room: roomInLink ?? net.room ?? null, game });
+    join(name, game);
     keepAwake();
   },
   pick: (id) => setTable(id),
@@ -131,6 +143,7 @@ const onMessage = {
   hi(message) {
     slot = message.slot;
     arena?.setSlot(slot);
+    if (net !== online) return;                          // nobody can come here by a link
     net.room = message.room;
     ui.setRoom(message.room);
   },
@@ -172,10 +185,12 @@ const onMessage = {
   error: ({ text }) => goHome(text),
 };
 
-const net = new Net({
-  onMessage: (message) => { if (Object.hasOwn(onMessage, message.t)) onMessage[message.t](message); },
+function receive(message) { if (Object.hasOwn(onMessage, message.t)) onMessage[message.t](message); }
+const online = new Net({
+  onMessage: receive,
   onStatus: (isOnline) => ui.setOnline(isOnline),
 });
+let net = online;
 
 function goHome(text) {
   net.stop();

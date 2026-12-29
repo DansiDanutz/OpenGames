@@ -34,6 +34,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 .mark { font-size: 22px; color: var(--snow); text-decoration: none; padding: 8px; }
 .mark b { color: var(--ember); }
 .is-picked #picks { display: none; }
+.is-alone :is(#whatsapp, #copy, #panel h2, #setup > .fill:has(#game), #setup > .fill:has(#humans)) { display: none; }
+.is-alone #seats { margin-top: 30px; }
 /* The arena keeps its own letters. */
 [data-screen=game][data-game=chestnuts] :is(#hud, #stats, #banner) { font-family: 'Baloo 2 Variable', system-ui, sans-serif; }
 #enter { width: min(340px, 100%); display: grid; gap: 10px; }

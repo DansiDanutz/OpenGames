@@ -8,7 +8,8 @@ import { createStats } from '../server/stats.js';
 import { inviteLink } from '../app/shell/invite.js';
 import { createLeaderboard } from '../server/leaderboard.js';
 import { startMatchServer } from '../server/match-server.js';
-import { createPlay } from '../server/play.js';
+import { createOffline } from '../server/offline.js';
+import { createPlay, joinPages } from '../server/play.js';
 import path from 'node:path';
 
 const ROOT = path.join(import.meta.dirname, '..'), isWebkit = process.argv[2] === 'webkit';
@@ -27,7 +28,8 @@ const accounts = createAccounts({ file: ':memory:', host: () => new URL(at).host
   admins: ['ann@example.org'], report: createReport({ games, stats, leaderboard, github }),
   // Google itself is played by the page below.
   google: { begin: () => { const state = crypto.randomUUID(); return { state, verifier: 'v', nonce: 'n', url: `https://accounts.google.com/o/oauth2/v2/auth?state=${state}` }; }, finish: async () => 'bea@gmail.com' } });
-const server = await startMatchServer({ leaderboard, accounts, site: createPlay({ games }), limits: { rankSameAddress: true } });
+const play = createPlay({ games });
+const server = await startMatchServer({ leaderboard, accounts, site: joinPages(play, createOffline({ play })), limits: { rankSameAddress: true } });
 at = `http://127.0.0.1:${server.port}`;
 // Chrome divides the size of a sandboxed frame by the pixel density of a phone it only plays, so that is 1 here.
 const PHONE = isWebkit ? devices['iPhone 13'] : { ...devices['Pixel 7'], deviceScaleFactor: 1 };

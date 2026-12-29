@@ -11,6 +11,9 @@ import { previewOf } from './pictures.js';
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 export const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOST; style-src 'self' HOST 'unsafe-inline'; img-src 'self' HOST data:; font-src 'self' HOST; media-src 'self' HOST; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+/* The page around a game that runs without internet (web/frame.js). The game in it gets these rules too. */
+const FRAME_POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+const STAND_IN = '/web/play.html';                      // /play as a phone keeps it
 export const FILE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";   // a picture opened as a page runs nothing
 const MANIFEST = { name: 'OpenGames', short_name: 'OpenGames', description: 'Open-source games for two players.', id: '/play', start_url: '/play', scope: '/', display: 'standalone', background_color: '#100a20', theme_color: '#100a20',
   icons: [192, 512].map((n) => ({ src: `/web/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })) };
@@ -25,20 +28,24 @@ export function swap(text, from, to) {
 }
 /* The one game that is only for groups. It has no files in games/, so the app does not list it. */
 const ARENA = '<ul class="games"><li><img class="art" src="/icons/chestnuts" alt=""><div class="about"><h3>POC! Hot Chestnuts</h3><p>A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</p><p class="facts">Up to 6 people, about 3 min.</p></div><div class="actions"><a class="go wide" href="/live?game=chestnuts" aria-label="Play POC! Hot Chestnuts">Play</a></div></li></ul>';
-function shellPage() {
+/* Shikaku for one person: a page of its own, because a game of the library is for two. */
+const QUEST = { path: '/quest', page: '/web/quest.html', game: 'shikaku', files: ['quest.js', 'quest.css', 'quest-levels.js', 'quest-boards.js'] };
+const QUEST_CARD = '<ul class="games"><li><img class="art" src="/icons/shikaku" alt=""><div class="about"><h3>Shikaku Quest</h3><p>108 boards to solve in your own time, from tiny to fiendish, and a new one every day.</p><p class="facts">For one person.</p></div><div class="actions"><a class="go wide" href="/quest" aria-label="Play Shikaku Quest">Play</a></div></li></ul>';
+function shellPage(hasQuest) {
   let html = read('app/shell/index.html').toString();
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
   html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
-  html = swap(html, '<ul id="games" class="games"></ul>', `${ARENA}<ul id="games" class="games"></ul>`);
+  html = swap(html, '<ul id="games" class="games"></ul>', `<p id="saved" role="status" hidden></p>${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games" class="games"></ul>`);
   html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
   html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
+  html = swap(html, '<button type="button" id="find">', '<button type="button" id="together">Two on this phone</button><button type="button" id="find">');
   html = swap(html, '<main id="library">', '<p id="installHelp" hidden>Tap the Share button of your browser, then “Add to Home Screen”.</p>\n<main id="library">');
   return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
 }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /* What WhatsApp and other chats show under a link. They want a whole address for the picture. */
-function preview({ id, name, summary }, host) {
-  const { picture, width, height } = previewOf(id), title = name ? `Play ${name} with me` : 'OpenGames';
+function preview({ id, name, summary, title = name ? `Play ${name} with me` : 'OpenGames' }, host) {
+  const { picture, width, height } = previewOf(id);
   const says = { type: 'website', title, description: summary ?? 'Free games to play with a friend. Nothing to install and no account.', ...(host ? { image: `https://${host}${picture}`, 'image:width': width, 'image:height': height } : {}) };
   return `<title>${escape(name ? `${name} on OpenGames` : 'OpenGames')}</title><meta name="description" content="${escape(says.description)}">${Object.entries(says).map(([k, v]) => `<meta property="og:${k}" content="${escape(v)}">`).join('')}<meta name="twitter:card" content="summary_large_image">`;
 }
@@ -55,14 +62,17 @@ export function asset(name, data, policy = null, headers = {}) {
     headers: { 'content-type': type, 'cache-control': 'no-cache', vary: 'accept-encoding, host', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers } };
 }
 /* Every file there is, read once, by its address. Nothing else can be asked for. */
-function collect(games, kit, stunPort) {
+function collect(games, kit, stunPort, shell, hasQuest) {
   const OPEN = { 'access-control-allow-origin': '*' };       // a game's frame has no origin, so its own files count as foreign
   const all = new Map([
     ['/web/manifest.json', asset('manifest.json', JSON.stringify(MANIFEST))],
     ['/web/games.json', asset('games.json', JSON.stringify({ stunPort, games: games.map(({ dir, icon, rules, files, ...rest }) => ({ ...rest, isGroup: isHosted(rest.id) })) }))],
     ['/web/game.js', asset('game.js', read('web/game.js'), null, OPEN)],
   ]);
-  for (const f of ['desk.js', 'web.css', 'icon-192.png', 'icon-512.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
+  all.set(STAND_IN, asset('play.html', shell, SHELL_POLICY));
+  if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
+  all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
+  for (const f of ['desk.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
   for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));
@@ -92,20 +102,26 @@ export function serve(all) {
     return { status: 200, headers: own, body: a.body };
   };
   play.has = (pathname) => all.has(normal(pathname));
+  play.marks = [...all].map(([address, { tag }]) => [address, tag]);
   return play;
 }
 /* games: from readLibrary. */
 export function createPlay({ games, stunPort = null }) {
-  const files = serve(collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort)), shell = shellPage();
+  const hasQuest = games.some((g) => g.id === QUEST.game), shell = shellPage(hasQuest);
+  const files = serve(collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort, shell, hasQuest));
+  const quest = hasQuest ? { id: QUEST.game, name: 'Shikaku Quest', title: 'Shikaku Quest', summary: '108 boards to solve in your own time, and a new one every day. Free, nothing to install and no account.', html: read('web/quest.html').toString() } : null;
   /* /play, and /play/<game> for an invite: the same page, but a chat shows the name and the picture of the game. */
-  const asked = (pathname) => { const id = /^\/play(?:\/([a-z0-9-]{1,40}))?$/.exec(pathname); return id && (id[1] ? games.find((g) => g.id === id[1]) : {}); };
+  const asked = (pathname) => { if (pathname === QUEST.path) return quest; const id = /^\/play(?:\/([a-z0-9-]{1,40}))?$/.exec(pathname); return id && (id[1] ? games.find((g) => g.id === id[1]) : {}); };
   const play = (pathname, headers = {}) => {
     const game = asked(pathname);
     if (!game) return files(pathname, headers);
-    const html = swap(shell, '<title>OpenGames</title>', preview(game, HOST.test(headers.host ?? '') ? headers.host : ''));
+    const html = swap(game.html ?? shell, '<title>OpenGames</title>', preview(game, HOST.test(headers.host ?? '') ? headers.host : ''));
     return serve(new Map([[pathname, asset('play.html', html, SHELL_POLICY)]]))(pathname, headers);
   };
   play.has = (pathname) => Boolean(asked(pathname)) || files.has(pathname);
+  play.saved = files.marks;
+  play.standIn = STAND_IN;
+  play.quest = hasQuest ? QUEST.page : null;
   return play;
 }
 /* Several sets of pages as one. */

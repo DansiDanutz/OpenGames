@@ -1,9 +1,8 @@
 /* One party: up to six seats, one game at a time. The first person in leads: chooses the game, its options,
    how many people and bots there are, and stops a round. */
-import { randomUUID } from 'node:crypto';
 import { SLOTS, DT } from '../shared/config.js';
-import { DEFAULT_GAME, usualOptions } from './games.js';
-import { choosePair } from './duel.js';
+import { DEFAULT_GAME, usualOptions } from './arena.js';
+import { choosePair } from './pair.js';
 
 const RESULT_TIME = 7;
 const AWAY_LIMIT_MS = 45_000;
@@ -164,7 +163,7 @@ export class Room {
       return;
     }
     this.round += 1;
-    this.roundId = randomUUID();                       // a room that is opened again counts its rounds from one
+    this.roundId = crypto.randomUUID();                       // a room that is opened again counts its rounds from one
     this.movers = new Set();
     const pair = choosePair({ active, isHuman: (s) => this.isHuman(s), lastPlayed: this.lastPlayed, winner: this.winner, round: this.round });
     this.game = this.kind.create({ active, pair, round: this.round, options: this.options, random: this.random, now: this.now, startClock: this.startClock, nameOf: (s) => this.nameOf(s) });

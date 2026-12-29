@@ -1,6 +1,6 @@
 /* Points, levels, three missions a day and days in a row. All of it is kept on this device and is worth nothing
    but fun: no money, nothing to buy, nothing is taken away. The rating on a leaderboard is something else.
-   The live rooms (live/client) use this file too. The rules are plain functions; load() and earn() keep the state. */
+   The live rooms (live/client) and Shikaku Quest (web/quest.js) use this file too. The rules are plain functions; load() and earn() keep the state. */
 
 const WIN = { alone: 10, people: 25 }, DRAW = { alone: 5, people: 15 }, LOSS = { alone: 3, people: 10 };
 const HARD = 5, FRIEND = 30, MISSION = 20, ALL = 40, PER_DAY = 5, MOST_DAYS = 7;
@@ -66,7 +66,8 @@ export function add(saved, { game, outcome, withPeople = false, isHard = false, 
   const missions = missionsOf(today.day, games);
   const done = [...missions.map((m) => ({ ...m, points: MISSION })), { ...FRIENDLY, points: FRIEND }].filter((m) => !today.paid.includes(m.id) && m.have(today) >= m.goal);
   const paid = [...today.paid, ...done.map((m) => m.id)];
-  const hasAll = !paid.includes('all') && missions.every((m) => paid.includes(m.id));
+  // The arena without internet knows no list of games, so the mission of the day's game may be missing here.
+  const hasAll = !paid.includes('all') && paid.includes('game') && missions.every((m) => paid.includes(m.id));
   const parts = [
     { what: 'game', points: ({ win: WIN, draw: DRAW, loss: LOSS }[outcome][who] + (beatHard ? HARD : 0)) * ((rounds + 1) / 2) },
     ...(isFirst ? [{ what: 'days', days, points: PER_DAY * Math.min(days, MOST_DAYS) }] : []),
