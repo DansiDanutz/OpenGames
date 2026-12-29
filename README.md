@@ -7,6 +7,8 @@ Nine games in 3D, with sound: Shikaku, Gemhold, Avioane & Bărcuțe, Thin Ice, S
 ## Play in a browser or on a phone
 The match server also serves the app at `/play`: the same games, against the same players. It can be installed on a phone or computer (**Install the app**; on an iPhone, Share and *Add to Home Screen*). Nobody has to sign in: the player's name and key stay in that browser, so they are the same player next time. Another browser or a cleared one is a new player, unless they sign in. An invite holds a link that opens the match, and it waits ten minutes even when the phone shows WhatsApp.
 
+**Without internet.** The first visit saves the whole app on the phone (`web/sw.js`, about 2 MB; later only what is new). After that `/play` opens in an airplane too. Every game can be played against the computer, Hot Chestnuts against bots, and all games for two but Shikaku by **Two on this phone**: the board changes to the player whose turn it is, and in Avioane & Bărcuțe it is covered while the phone changes hands. Shikaku is a race on one board, so two people cannot share a phone for it. With internet the server is always asked first. A browser gives no saved files to a sandboxed frame, so `web/saved.js` puts a game into one page for `web/frame.html`, which locks it in the same way. A picture or sound of a game is found when its address stands in the code as plain text, such as `'./art/ship.webp'`; one that is put together while the game runs is missing without internet.
+
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
 
 ## Live rooms
@@ -100,7 +102,7 @@ The server is built in. The packed app checks its own files, cannot be run as pl
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, live rooms, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, and a phone's screen in Chrome; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, and the same with the server switched off; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.
