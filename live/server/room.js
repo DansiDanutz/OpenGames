@@ -1,5 +1,6 @@
 /* One party: up to six seats, one game at a time. The first person in leads: chooses the game, its options,
    how many people and bots there are, and stops a round. */
+import { randomUUID } from 'node:crypto';
 import { SLOTS, DT } from '../shared/config.js';
 import { DEFAULT_GAME, usualOptions } from './games.js';
 import { choosePair } from './duel.js';
@@ -15,6 +16,7 @@ export class Room {
     this.wins = Array(SLOTS).fill(0);
     this.lastPlayed = Array(SLOTS).fill(0);
     this.arrivals = 0;
+    this.movers = new Set();                           // who did something in this round; the others only had the page open
     this.host = null;
     this.round = 0;
     this.left = 0;
@@ -56,6 +58,7 @@ export class Room {
     const previous = this.seats[slot];
     if (previous?.send && previous.send !== send) previous.send({ t: 'moved' });
     if (known < 0) {
+      this.movers.delete(slot);
       this.wins[slot] = 0;
       this.lastPlayed[slot] = 0;
     }
@@ -119,7 +122,9 @@ export class Room {
   handle(slot, message) {
     if (!this.seats[slot]) return;
     if (message.t === 'i' || message.t === 'm') {
-      if (this.phase === 'play' && (message.t === 'i' || message.r === this.round)) this.game.message(slot, message, this);
+      if (this.phase !== 'play' || (message.t === 'm' && message.r !== this.round)) return;
+      if (message.t === 'm' || message.d || message.b) this.movers.add(slot);
+      this.game.message(slot, message, this);
     } else if (message.t === 'start') {
       if (this.phase === 'lobby' || slot === this.leader) this.beginRound();
     } else if (message.t === 'sync') this.sendRound(slot);
@@ -159,6 +164,8 @@ export class Room {
       return;
     }
     this.round += 1;
+    this.roundId = randomUUID();                       // a room that is opened again counts its rounds from one
+    this.movers = new Set();
     const pair = choosePair({ active, isHuman: (s) => this.isHuman(s), lastPlayed: this.lastPlayed, winner: this.winner, round: this.round });
     this.game = this.kind.create({ active, pair, round: this.round, options: this.options, random: this.random, now: this.now, startClock: this.startClock, nameOf: (s) => this.nameOf(s) });
     this.lastPlayed = this.lastPlayed.map((r, slot) => (this.game.isPlaying(slot) ? this.round : r));
@@ -218,7 +225,12 @@ export class Room {
     });
   }
 
-  endFor(slot) { return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot) }; }
+  /** `played` and `people` (how many others played) are for the points a page keeps for its own player. */
+  endFor(slot) {
+    const isMover = (s) => this.game.isPlaying(s) && this.isHuman(s) && this.movers.has(s);
+    const people = this.seats.filter((_, s) => s !== slot && isMover(s)).length;
+    return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot), id: this.roundId, played: isMover(slot), people };
+  }
   roundFor(slot) { return { t: 'round', game: this.kind.id, phase: this.phase, left: this.left, round: this.round, ...this.game.start(slot) }; }
 
   send(slot, message) { this.seats[slot]?.send?.(message); }

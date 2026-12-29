@@ -42,8 +42,8 @@ async function gemhold(ann, bob) {
   await Promise.all([ann, bob].map((p) => status(p, WIN)));
   assert.notEqual((await ann.page.textContent('#status')).slice(0, 8), (await bob.page.textContent('#status')).slice(0, 8));
   assert.match(await text(ann, 'say'), /gem colours to/);
-  // A ranked result reaches the leaderboard, and the player sees the points.
-  await status(ann, /points\./);
+  // A ranked result reaches the leaderboard, and the player sees the rating.
+  await status(ann, /Rating .\d+\./);
   await shot(ann, 'gemhold-over');
 }
 const SHOOT = `(cell, n) => { const b = document.getElementById('theirs'), { x, y } = b.pointOf(Math.floor(cell / n), cell % n);

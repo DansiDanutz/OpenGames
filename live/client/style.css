@@ -121,6 +121,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #result th { text-align: left; font-weight: 700; padding: 3px 0; }
 #result tbody th { color: var(--c); }
 #result p { color: var(--mist); }
+#result #earned { margin-bottom: 8px; color: var(--snow); font-size: 16px; line-height: 1.35; }
+#earned b { color: var(--ember); }
 
 /* Which game to open */
 #picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; min-width: 0; }
