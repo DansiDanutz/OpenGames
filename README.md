@@ -9,6 +9,8 @@ The match server also serves the app at `/play`: the same games, against the sam
 
 **Without internet.** The first visit saves the whole app on the phone (`web/sw.js`, about 2 MB; later only what is new). After that `/play` opens in an airplane too. Every game can be played against the computer, Hot Chestnuts against bots, and all games for two but Shikaku by **Two on this phone**: the board changes to the player whose turn it is, and in Avioane & Bărcuțe it is covered while the phone changes hands. Shikaku is a race on one board, so two people cannot share a phone for it. With internet the server is always asked first. A browser gives no saved files to a sandboxed frame, so `web/saved.js` puts a game into one page for `web/frame.html`, which locks it in the same way. A picture or sound of a game is found when its address stands in the code as plain text, such as `'./art/ship.webp'`; one that is put together while the game runs is missing without internet.
 
+**Two phones without internet.** The app for Android phones (`android/`) has **Find nearby phones**. Both people open it and tap that button; each phone then shows the other's name, one taps it, and the other reads the rules and accepts. It works in airplane mode with Bluetooth on, and phones need not be paired in the settings. All nine games work, never ranked. A phone can only be found while that screen is open, and by anybody near it, who then reads the name of the player. The line is not encrypted, but every move is signed as always. When it is cut the two find each other again for three minutes. A website cannot do this, so it is not in the browser, and there is no app for the iPhone yet. Both phones need the same version of the app.
+
 **Shikaku Quest.** `/quest` is Shikaku for one person, after Shikaku: Puzzle Quest by DansiDanutz: 12 worlds with 108 boards, a board of the day with a streak, endless boards, hints and stars. It uses the rules and the look of `games/shikaku` and also works without internet. What is solved stays in the browser. `node tools/build-quest.js` makes the boards again; `web/quest-levels.js` says how hard each one is.
 
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
@@ -90,6 +92,8 @@ pnpm pack-app --server wss://play.example.org --stun stun:play.example.org:3478
 ```
 The server is built in. The packed app checks its own files, cannot be run as plain Node or debugged, and plays approved games only. Without a signing identity (`CSC_NAME`) it is signed for this computer only. To publish on a Mac, set `CSC_NAME` (a Developer ID) and `APPLE_KEYCHAIN_PROFILE` (a notarytool profile). Windows needs a certificate of its own.
 
+For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.org --stun-port 3478`, with a JDK and the Android SDK (`ANDROID_HOME`). It puts the pages of `/play` into one file, `dist/OpenGames-<version>.apk`, with no libraries and no Gradle. The first build makes a key in `~/.android`; a phone takes an update only from the same key, so keep it. `app/shell/nearby.js` is the match between two phones, `android/src` finds them (Bluetooth Low Energy, an L2CAP channel).
+
 ## Known limits
 - **Hidden cards:** both computers know the whole position, so a cheater can look at secret hands. A game can avoid this as Avioane & Bărcuțe does: each fleet stays on its own computer under a seal and is checked at the end. A player who will not answer or show the fleet can only end the match without a result.
 - **Computer help:** a program can solve a puzzle for a player. That is one reason nothing of value can be won.
@@ -104,7 +108,7 @@ The server is built in. The packed app checks its own files, cannot be run as pl
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, live rooms, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, and the same with the server switched off; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms, nearby phones, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, and two nearby phones with a Bluetooth of the test's own; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.

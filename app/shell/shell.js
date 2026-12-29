@@ -3,6 +3,7 @@ import { Solo } from './solo.js';
 import { Together, canShare, isSecret } from './together.js';
 import { createTable } from './table.js';
 import { meet, link } from './wire.js';
+import { createNearby } from './nearby.js';
 import { createAccount } from './account.js';
 import { showAdmin } from './admin.js';
 import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom } from './store.js';
@@ -22,7 +23,7 @@ const TEXT = {
   too_many: 'You met many players in a short time. Please wait a minute and try again.',
   bad_request: 'The match server did not accept that. Please try again.',
 };
-const SCREENS = ['library', 'room', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, RETRY_MS = 1500, MAX_TRIES = 20;
+const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, RETRY_MS = 1500, MAX_TRIES = 20;
 let signedIn = null;
 let server = '', stun = null, library = [], current = null;      // current: { game, meeting, session, table, wire, over }
 
@@ -87,6 +88,7 @@ function leave(text) {
   was?.meeting?.cancel();
   was?.session?.close();
   was?.wire?.close();
+  if (was?.nearby) nearby.end();
   desk.closeGame();
   drawLibrary();
   screen('library');
@@ -143,6 +145,71 @@ $('find').onclick = () => instead((game, terms) => begin(game, { t: 'find' }, te
 $('joinForm').onsubmit = (e) => { e.preventDefault(); const code = $('joinCode').value.trim(); if (code) instead((game) => begin(game, { t: 'join', code })); };
 $('roomBack').onclick = () => leave();
 
+/* Phones next to each other, without internet. Only the app on a phone can search for them. Both have this screen
+   open; the one who taps the other's name is the host, and the other reads the rules before anything starts. */
+const NEEDS = {
+  permission: ['OpenGames may not look for nearby phones yet.', 'Allow it'],
+  bluetooth: ['Bluetooth is off. It also works in airplane mode.', 'Turn on Bluetooth'],
+  location: ['This phone only searches while Location is on. OpenGames does not use where you are.', 'Open the settings'],
+  unsupported: ['This phone cannot be found by other phones. Its Bluetooth is too old for that.', ''],
+};
+const LOOKING = 'Looking for phones. Your friend opens OpenGames and taps “Find nearby phones” too.';
+const nearby = desk.nearby ? createNearby({ line: desk.nearby, on: {
+  state({ isOn, needs }) {
+    if ($('nearby').hidden) return;
+    const [text, button] = NEEDS[needs] ?? [isOn ? LOOKING : 'Starting', ''];
+    $('nearbyText').textContent = text;
+    $('nearby').classList.toggle('is-looking', isOn && !needs);
+    $('nearbyFix').hidden = !button;
+    $('nearbyFix').textContent = button;
+    if (needs) drawPhones([]);
+  },
+  phones: (phones) => drawPhones(phones),
+  asked({ name, key }) {
+    const game = library.find((g) => `${g.id}@${g.hash}` === key);
+    if (!game || current) return null;
+    return (Socket) => { notice(`${name} wants to play ${game.name}.`); begin(game, { t: 'nearby' }, {}, null, 0, Socket); };
+  },
+  refused(why) {
+    if ($('nearby').hidden) return;
+    notice(why === 'version' ? 'That phone has another version of this game. Update OpenGames on both phones.' : 'That phone did not answer. Move closer and try again.');
+    nearby.look(settings.name);
+  },
+} }) : null;
+function drawPhones(phones) {
+  if (nearby?.isBusy) return;
+  $('phones').replaceChildren(...phones.map(({ id, name }) => el('li', {}, el('button', { type: 'button', className: 'go big', textContent: `Play with ${name}`, onclick: () => call(id, name) }))));
+}
+/* The rules chosen last, or the usual ones. Nothing counts for the leaderboard without the server. */
+const nearbyTerms = (game) => rulesOf(game, { ...lastTerms(game.id), ranked: false }) ?? cleanTerms(game.options, {});
+function call(id, name) {
+  const game = library.find((g) => g.id === $('nearbyGame').value), terms = nearbyTerms(game);
+  $('nearbyText').textContent = `Connecting to ${name}`;
+  $('phones').replaceChildren();
+  nearby.ask({ id, key: `${game.id}@${game.hash}`, begin: (Socket) => begin(game, { t: 'nearby' }, terms, null, 0, Socket) });
+}
+function openNearby(game = null) {
+  if (current) return;
+  const choice = $('nearbyGame');
+  if (!choice.options.length) choice.append(...library.map((g) => el('option', { value: g.id, textContent: g.name })));
+  if (game) choice.value = game.id;
+  choice.onchange();
+  $('phones').replaceChildren();
+  $('nearbyFix').hidden = true;
+  $('nearbyText').textContent = 'Starting';
+  screen('nearby');
+  $('nearbyTitle').focus();
+  nearby.look(settings.name);
+}
+if (nearby) {
+  $('nearbyOpen').hidden = $('nearbyRoom').hidden = false;
+  $('nearbyOpen').onclick = () => openNearby();
+  $('nearbyRoom').onclick = () => instead((game) => openNearby(game));
+  $('nearbyFix').onclick = () => nearby.fix();
+  $('nearbyGame').onchange = () => { const game = library.find((g) => g.id === $('nearbyGame').value); $('nearbyTerms').textContent = `Rules: ${describe(game, nearbyTerms(game))}`; };
+  $('nearbyBack').onclick = () => { nearby.end(); nearby.rest(); screen('library'); };
+}
+
 /* The same rules again, or the rules of the link, need no second question. */
 const sameRules = (a, b) => !!a && a.rounds === b.rounds && Object.keys(b.options).every((k) => a.options[k] === b.options[k]) && (a.ranked || !b.ranked);
 /* Asked on the side of the one who joins, before anything about the board is known. */
@@ -183,16 +250,16 @@ async function showLeaderboard(game) {
   }
 }
 $('boardBack').onclick = () => screen('library');
-async function begin(game, ask, terms = {}, accepted = null, matchNo = 0) {
+async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket = undefined) {
   if (current) return;
-  const mine = { game, terms, accepted, matchNo, tries: 0 };
+  const mine = { game, terms, accepted, matchNo, tries: 0, nearby: !!Socket };
   current = mine;
   const still = () => current === mine;
   if (ask.t !== 'create') waiting('Connecting', game.name);
   const { pub } = await identity();
   if (!still()) return;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
-  const meeting = mine.meeting = meet({ url: server, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, on: {
+  const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, on: {
     seat: when(({ back, met }) => {
       mine.hasRoom = true;
       mine.back = back;
@@ -219,12 +286,13 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0) {
   } });
 }
 /* For a page that a phone throws away: the room, and which of its matches this page had begun. */
-const keep = (mine) => { myRoom.value = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo }; };
+const keep = (mine) => { if (mine.nearby) return; myRoom.value = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo }; };
 const theirName = (mine) => mine.them ?? 'The other player';
 /* The room is gone: the other player left it, or it waited too long. */
 function closed(mine, reason) {
   mine.hasRoom = false;
   myRoom.value = null;
+  if (mine.nearby) nearby.end();
   $('again').hidden = true;
   if (mine.code && !mine.met && reason === 'offline') { $('roomText').textContent = TEXT.offline; $('share').hidden = true; return; }
   if (!mine.met && !$('room').hidden && reason === 'offline') { $('roomText').textContent = desk.canShare && canShare(mine.game) ? 'You are offline. You can play alone, or two on this phone.' : 'You are offline. You can play alone.'; return; }
@@ -362,11 +430,11 @@ async function play(mine, met, still) {
   const turn = mine.turn = {}, isNow = () => still() && mine.turn === turn;
   const isSame = met.match === mine.matchNo, have = isSame ? mine.session?.match ?? null : null;
   try {
-    const [wire, me] = await Promise.all([link(met, { have, hideAddress: settings.hideAddress, iceServers: stun ? [{ urls: stun }] : [] }), identity()]);
+    const [wire, me] = await Promise.all([link(met, { have, hideAddress: mine.nearby || settings.hideAddress, iceServers: stun ? [{ urls: stun }] : [] }), identity()]);
     if (!isNow()) { wire.close(); return; }
     mine.wire = wire;
     mine.tries = 0;
-    const mode = wire.mode === 'direct' ? 'Direct connection' : 'Through the server';
+    const mode = mine.nearby ? 'Phone to phone' : wire.mode === 'direct' ? 'Direct connection' : 'Through the server';
     if (have && wire.theirs === have) { $('mode').textContent = mode; await mine.session.resume(wire); }
     else if (isSame || wire.theirs) pageGone(mine, isMidMatch);
     else { await playNew(mine, met, { wire, me, mode, still, isNow }); return; }
