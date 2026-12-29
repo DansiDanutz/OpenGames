@@ -1,5 +1,6 @@
 import { Session, cleanName } from './session.js';
 import { Solo } from './solo.js';
+import { Together, canShare, isSecret } from './together.js';
 import { createTable } from './table.js';
 import { meet, link } from './wire.js';
 import { createAccount } from './account.js';
@@ -105,6 +106,7 @@ function drawRoom(game) {
   $('joinCode').value = $('shared').textContent = '';
   $('share').hidden = true;
   drawGroup(game);
+  if ($('together')) $('together').hidden = !canShare(game);
   $('roomRules').open = false;
   const last = lastTerms(game.id);
   drawChoices($('choices'), game, last);
@@ -136,6 +138,7 @@ function instead(then) {
 $('choicesForm').onchange = () => { if (current) current.terms = readRules(current.game); };
 $('choicesForm').onsubmit = (e) => e.preventDefault();
 $('solo').onclick = () => instead((game, terms) => playAlone(game, terms));
+if ($('together')) $('together').onclick = () => instead((game, terms) => playTogether(game, terms));
 $('find').onclick = () => instead((game, terms) => begin(game, { t: 'find' }, terms));
 $('joinForm').onsubmit = (e) => { e.preventDefault(); const code = $('joinCode').value.trim(); if (code) instead((game) => begin(game, { t: 'join', code })); };
 $('roomBack').onclick = () => leave();
@@ -224,7 +227,7 @@ function closed(mine, reason) {
   myRoom.value = null;
   $('again').hidden = true;
   if (mine.code && !mine.met && reason === 'offline') { $('roomText').textContent = TEXT.offline; $('share').hidden = true; return; }
-  if (!mine.met && !$('room').hidden && reason === 'offline') { $('roomText').textContent = 'You are offline. You can play alone.'; return; }
+  if (!mine.met && !$('room').hidden && reason === 'offline') { $('roomText').textContent = desk.canShare && canShare(mine.game) ? 'You are offline. You can play alone, or two on this phone.' : 'You are offline. You can play alone.'; return; }
   if (!mine.started) { leave(TEXT[reason] ?? TEXT.offline); return; }
   if (mine.over) { if (reason === 'left') $('status').textContent += ` ${theirName(mine)} left.`; return; }
   if (reason === 'expired' && mine.isLive) return;       // a direct match does not need the server
@@ -234,16 +237,20 @@ function closed(mine, reason) {
   report(mine, session.transcript());
 }
 /* Opens the game's page and waits until it answers. False when the player left in the meantime. */
-async function openTable(mine, mode, still) {
+async function openTable(mine, mode, still, beside = false) {
   mine.token = crypto.randomUUID();                    // messages of an earlier game are ignored
-  mine.table = createTable({ send: (msg) => desk.toGame(mine.token, msg) });
+  const { token } = mine;
+  mine.table = createTable({ send: (msg) => desk.toGame(token, msg) });
+  if (!beside) mine.tables = new Map();
+  mine.tables.set(token, mine.table);
   screen('match');
   $('mode').textContent = mode;
   say('Starting the game');
   $('leave').textContent = 'Leave';
   $('again').hidden = true;
   for (const id of ['p0', 'p1', 'score', 'rules']) $(id).textContent = '';
-  await desk.openGame(mine.game.id, mine.token);
+  $('cover').hidden = true;
+  await desk.openGame(mine.game.id, token, { beside });
   if (!still()) return false;
   await placeGame();
   await Promise.race([mine.table.ready, new Promise((_, no) => setTimeout(() => no(new Error('The game did not open.')), 10000))]);
@@ -290,6 +297,60 @@ async function playAlone(game, terms) {
     mine.session = new Solo({ table: mine.table, game, terms, name: settings.name || 'Player', sound: settings.sound, on: during(mine, still) });
     mine.table.onMove = (move) => mine.session.play(move);
     await mine.session.open();
+  } catch (error) { if (still()) leave(error.message); }
+}
+/* Two people and one phone, also without a server. */
+async function playTogether(game, terms) {
+  if (current) return;
+  const mine = { game, terms, together: true }, names = [settings.name || 'Player 1', 'Player 2'];
+  current = mine;
+  const still = () => current === mine;
+  const show = (player) => {
+    $('cover').hidden = true;
+    mine.shown = player;
+    [...mine.tables].forEach(([token, table], i) => { if (i === player) desk.showGame(token); table.sound(i === player && settings.sound); });
+  };
+  try {
+    for (const beside of [false, true]) {
+      if (!(await openTable(mine, 'On one phone', still, beside))) return;
+      desk.showGame(null);
+    }
+    const tables = [...mine.tables.values()];
+    const session = mine.session = new Together({ tables, game, terms, names, on: {
+      started: ({ players, terms: agreed }) => {
+        if (!still()) return;
+        mine.rounds = agreed.rounds;
+        $('rules').textContent = describe(game, agreed, true);
+        players.forEach((p, i) => { names[i] = p.name; $(`p${i}`).textContent = p.name; });
+        drawScore(mine, [0, 0]);
+        $('leave').textContent = 'Give up';
+        mine.started = true;
+      },
+      turn: ({ player }) => {
+        if (!still()) return;
+        say(`${names[player]}, it is your turn.`);
+        if (!isSecret(game)) { show(player); return; }
+        desk.showGame(null);
+        $('coverTitle').textContent = `Pass the phone to ${names[player]}`;
+        $('coverGo').onclick = () => show(player);
+        $('cover').hidden = false;
+        $('coverGo').focus();
+      },
+      ended: ({ score }) => drawScore(mine, score),
+      over: ({ result }) => {
+        if (!still()) return;
+        mine.over = true;
+        if (!$('cover').hidden) show(result.winner ?? 0);
+        const { winner } = result;
+        say(winner === null ? 'It is a draw.' : `${names[winner]} wins.${result.reason === 'resigned' ? ` ${names[1 - winner]} gave up.` : ''}`);
+        drawScore(mine, result.score);
+        offerAgain(mine);
+        $('again').focus();
+      },
+      failed: (reason) => { if (still()) { if (mine.started) stop(mine, reason); else leave(reason); } },
+    } });
+    tables.forEach((table, player) => { table.onMove = (move) => session.play(player, move); });
+    await session.open();
   } catch (error) { if (still()) leave(error.message); }
 }
 /* The server introduced the two again and again: for the first match, after a lost line, and for another match. */
@@ -355,13 +416,14 @@ async function playNew(mine, met, { wire, me, mode, still, isNow }) {
 }
 function offerAgain(mine) {
   $('leave').textContent = 'Back to games';
-  $('again').hidden = !(mine.solo || mine.hasRoom);
+  $('again').hidden = !(mine.solo || mine.together || mine.hasRoom);
   if (mine.theyAsk) say(`${theirName(mine)} wants to play again.`);
 }
 $('again').onclick = () => {
   const mine = current;
   if (!mine?.over) return;
   if (mine.solo) { leave(); playAlone(mine.game, mine.terms); return; }
+  if (mine.together) { leave(); playTogether(mine.game, mine.terms); return; }
   mine.iAsk = true;
   $('again').hidden = true;
   say(`Waiting for ${theirName(mine)}`);
@@ -406,6 +468,7 @@ async function placeGame() {
 $('leave').onclick = () => {
   if (!current) return;
   if (current.over || !current.started) leave();
+  else if (current.together) current.session.giveUp();
   else if (!current.solo && (!current.isLive || Date.now() - current.heard > IDLE_MS)) { const mine = current; mine.session.close(); mine.meeting.cancel(); mine.hasRoom = false; stop(mine, current.isLive ? 'The other player stopped playing.' : 'You left while the connection was lost.'); report(mine, mine.session.transcript()); }
   else current.session.play({ $: 'resign' });
 };
@@ -415,7 +478,7 @@ $('name').onchange = () => { settings.name = $('name').value; $('name').value = 
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
 addEventListener('resize', placeGame);
 new ResizeObserver(placeGame).observe($('stage'));
-desk.onGame((token, msg) => { if (current?.token && current.token === token) current.table.receive(msg); });
+desk.onGame((token, msg) => { current?.tables?.get(token)?.receive(msg); });
 desk.onGameGone(() => { if (current && !current.over) { current.session?.close(); current.wire?.close(); current.meeting?.cancel(); current.hasRoom = false; stop(current, 'The game stopped working.'); } });
 
 if (!settings.name) settings.name = cleanName(`Player ${Math.floor(1000 + Math.random() * 9000)}`);

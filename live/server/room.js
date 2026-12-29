@@ -1,8 +1,8 @@
 /* One party: up to six seats, one game at a time. The first person in leads: chooses the game, its options,
    how many people and bots there are, and stops a round. */
 import { SLOTS, DT } from '../shared/config.js';
-import { DEFAULT_GAME, usualOptions } from './games.js';
-import { choosePair } from './duel.js';
+import { DEFAULT_GAME, usualOptions } from './arena.js';
+import { choosePair } from './pair.js';
 
 const RESULT_TIME = 7;
 const AWAY_LIMIT_MS = 45_000;

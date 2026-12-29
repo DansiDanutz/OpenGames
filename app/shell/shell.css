@@ -109,3 +109,5 @@ dl.tiles div{padding:10px 12px;border:1px solid var(--line);border-radius:14px;b
 .scroll{overflow-x:auto}.scroll table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .scroll th,.scroll td{padding:8px 10px 8px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.scroll thead th{color:var(--soft);font-weight:500;font-size:14px}
 .scroll meter{width:100%;min-width:60px;height:12px}.report a{color:var(--go)}
+/* Two people on one phone: nobody sees a board while it changes hands. */
+#cover{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:100%;padding:24px;text-align:center}#cover h2{margin:0;font-size:28px}#cover p{color:var(--soft)}

@@ -6,7 +6,7 @@ import * as avioane from '../games/avioane/rules.js';
 import * as shikaku from '../games/shikaku/rules.js';
 import { DT } from '../live/shared/config.js';
 import { createCatalogue } from '../live/server/games.js';
-import { choosePair } from '../live/server/duel.js';
+import { choosePair } from '../live/server/pair.js';
 import { cleanName, isRoomCode, makeRoomCode, parseMessage } from '../live/server/protocol.js';
 import { Room } from '../live/server/room.js';
 
