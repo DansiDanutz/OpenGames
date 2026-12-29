@@ -31,6 +31,19 @@ jobs:
       - name: Packed app (Windows)
         if: runner.os == 'Windows'
         run: node test/packed.e2e.js "$PWD/dist/win-unpacked/OpenGames.exe"
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with: { version: 10.32.1 }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 26 }
+      - run: pnpm install --frozen-lockfile
+      - name: The app for Android phones builds, with a key that is thrown away
+        run: node tools/pack-android.js --server wss://play.example.org
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15

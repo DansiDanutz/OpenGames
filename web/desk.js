@@ -110,7 +110,7 @@ navigator.storage?.persist?.().catch(() => {});
 
 /* Back on a phone presses the button that goes back on this screen. In the middle of a match it only says how to stop. */
 const byId = (id) => document.getElementById(id), screenNow = () => document.body.dataset.screen;
-const GO_BACK = { room: 'roomBack', terms: 'termsNo', board: 'boardBack', signin: 'signinBack', admin: 'adminBack', invited: 'invitedNo', wait: 'cancel' };
+const GO_BACK = { room: 'roomBack', nearby: 'nearbyBack', terms: 'termsNo', board: 'boardBack', signin: 'signinBack', admin: 'adminBack', invited: 'invitedNo', wait: 'cancel' };
 let hush;
 const screenChanged = guardBack({
   isInside: () => screenNow() !== 'library',
@@ -137,7 +137,7 @@ const saved = document.getElementById('saved');
 function sayOffline() { document.body.classList.toggle('is-offline', navigator.onLine === false); }
 for (const type of ['online', 'offline']) addEventListener(type, sayOffline);
 sayOffline();
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   // the app on a phone has every file in it
   navigator.serviceWorker.register('/sw.js').then((worker) => {
     saved.hidden = false;
     if (!worker.active) saved.textContent = 'Saving the games on this device\u2026';
