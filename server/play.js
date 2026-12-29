@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
+import { isHosted } from '../live/server/games.js';
 import { previewOf } from './pictures.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -22,10 +23,15 @@ export function swap(text, from, to) {
   if (text.split(from).length !== 2) throw new Error(`expected once: ${from}`);
   return text.replace(from, () => to);
 }
+/* The one game that is only for groups. It has no files in games/, so the app does not list it. */
+const ARENA = '<ul class="games"><li><img class="art" src="/icons/chestnuts" alt=""><div class="about"><h3>POC! Hot Chestnuts</h3><p>A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</p><p class="facts">Up to 6 people, about 3 min.</p></div><div class="actions"><a class="go wide" href="/live?game=chestnuts" aria-label="Play POC! Hot Chestnuts">Play</a></div></li></ul>';
 function shellPage() {
   let html = read('app/shell/index.html').toString();
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
-  html = swap(html, '<div class="right">', '<div class="right"><a class="go" href="/live">Live rooms</a><button id="install" type="button" class="go" hidden>Install the app</button>');
+  html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
+  html = swap(html, '<ul id="games" class="games"></ul>', `${ARENA}<ul id="games" class="games"></ul>`);
+  html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
+  html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
   html = swap(html, '<main id="library">', '<p id="installHelp" hidden>Tap the Share button of your browser, then “Add to Home Screen”.</p>\n<main id="library">');
   return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
 }
@@ -53,11 +59,12 @@ function collect(games, kit, stunPort) {
   const OPEN = { 'access-control-allow-origin': '*' };       // a game's frame has no origin, so its own files count as foreign
   const all = new Map([
     ['/web/manifest.json', asset('manifest.json', JSON.stringify(MANIFEST))],
-    ['/web/games.json', asset('games.json', JSON.stringify({ stunPort, games: games.map(({ dir, icon, rules, files, ...rest }) => rest) }))],
+    ['/web/games.json', asset('games.json', JSON.stringify({ stunPort, games: games.map(({ dir, icon, rules, files, ...rest }) => ({ ...rest, isGroup: isHosted(rest.id) })) }))],
     ['/web/game.js', asset('game.js', read('web/game.js'), null, OPEN)],
   ]);
   for (const f of ['desk.js', 'web.css', 'icon-192.png', 'icon-512.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
+  all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
   for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));
   for (const g of games) {
     all.set(`/icons/${g.id}`, asset(g.icon, g.files.get(g.icon), FILE_POLICY, { 'cache-control': 'max-age=3600' }));

@@ -104,12 +104,21 @@ function drawRoom(game) {
   $('roomArt').src = `/icons/${game.id}`;
   $('joinCode').value = $('shared').textContent = '';
   $('share').hidden = true;
+  drawGroup(game);
   $('roomRules').open = false;
   const last = lastTerms(game.id);
   drawChoices($('choices'), game, last);
   $('ranked').checked = last.ranked !== false;
   screen('room');
   $('roomTitle').focus();
+}
+/* Only the page in a browser has rooms for a group. */
+function drawGroup(game) {
+  const link = $('group');
+  if (!link) return;
+  link.hidden = !game.isGroup;
+  link.href = `/live?game=${game.id}`;
+  link.onclick = () => leave();
 }
 function enter(game, ask = { t: 'create' }) {
   if (current) return;
@@ -425,7 +434,8 @@ function rulesOf(game, terms) {
 const ticket = /^#google=([0-9a-f]{64}|failed)$/.exec(location.hash)?.[1];   // back from Google, perhaps to an invite
 const inviteHash = ticket ? myInvite.value : location.hash, invite = readInvite(inviteHash, library);
 myInvite.value = null;
-if (location.hash) history.replaceState(null, '', location.pathname);
+const asked = /^\/play\/([a-z0-9-]+)$/.exec(location.pathname)?.[1], askedGame = library.find((g) => g.id === asked);
+if (location.hash || asked) history.replaceState(null, '', asked ? '/play' : location.pathname);
 const saved = myRoom.value, savedGame = saved && library.find((g) => g.id === saved.game && g.hash === saved.hash);
 myRoom.value = null;
 let isInvited = !!invite;
@@ -440,7 +450,8 @@ if (invite) {
   $('invitedNo').onclick = () => { isInvited = false; screen('library'); };
   screen('invited');
   $('invitedTitle').focus();
-} else if (savedGame && !ticket) begin(savedGame, { t: 'back', back: saved.back }, rulesOf(savedGame, saved.terms) ?? lastTerms(savedGame.id), rulesOf(savedGame, saved.accepted), saved.matchNo);
+} else if (savedGame && !ticket && (!askedGame || askedGame === savedGame)) begin(savedGame, { t: 'back', back: saved.back }, rulesOf(savedGame, saved.terms) ?? lastTerms(savedGame.id), rulesOf(savedGame, saved.accepted), saved.matchNo);
+else if (askedGame && !ticket) enter(askedGame);
 /* Optional, and only where the server offers it. */
 desk.accountOn().then((ways) => {
   if (!ways) return undefined;

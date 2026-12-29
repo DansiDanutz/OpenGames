@@ -59,6 +59,7 @@ const table = new TableFrame({ place: document.getElementById('table'), onMove(m
 
 /** The arena is large, so it is fetched the first time somebody wants it. Then it asks for the round as it is by now. */
 async function loadArena() {
+  document.fonts.load('800 40px "Baloo 2 Variable"').catch((error) => console.info('The names use another font:', error.message));
   try {
     const { ChestnutView } = await import('./chestnuts.js');
     arena = new ChestnutView({ ui, audio, send, onEmote: emote, isTouch });

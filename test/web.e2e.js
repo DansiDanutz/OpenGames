@@ -33,7 +33,7 @@ at = `http://127.0.0.1:${server.port}`;
 const PHONE = isWebkit ? devices['iPhone 13'] : { ...devices['Pixel 7'], deviceScaleFactor: 1 };
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] }));
 const errors = [];
-async function open(hash = '') {
+async function open(hash = '', where = '/play') {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   // So that the test can cut every line of this phone, as another app does.
@@ -46,7 +46,7 @@ async function open(hash = '') {
   });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${at}/play${hash}`);
+  await page.goto(`${at}${where}${hash}`);
   await page.waitForSelector('#games li', { state: 'attached' });
   return page;
 }
@@ -106,6 +106,13 @@ try {
   assert.equal(await ann.locator('#install').isVisible(), isWebkit);
   if (isWebkit) { await ann.click('#install'); await ann.waitForSelector('text=Add to Home Screen'); }
   await shot(ann, 'library');
+  // The page of a game leads here: its game is open at once, for one friend, for a group or alone.
+  const direct = await open('', '/play/checkers');
+  await direct.waitForSelector('#share:not([hidden])');
+  assert.deepEqual([await direct.textContent('#roomTitle'), await direct.getAttribute('#group', 'href'), new URL(direct.url()).pathname], ['Checkers', '/live?game=checkers', '/play']);
+  await shot(direct, 'direct');
+  await direct.click('#roomBack');
+  await direct.context().close();
   // The same player after a reload: nothing to sign in to.
   const me = () => ann.evaluate(async () => { const { identity } = await import('/app/shell/store.js'); return [(await identity()).pub, localStorage.getItem('name')]; });
   await ann.fill('#name', 'Ann');
