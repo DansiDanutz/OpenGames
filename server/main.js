@@ -42,7 +42,7 @@ if (DATA_DIR) {
   leaderboard = createLeaderboard({ file: path.join(DATA_DIR, 'leaderboard.db'), library, ...(accounts ? { owner: accounts.owner } : {}) });
   stats = createStats({ file: path.join(DATA_DIR, 'stats.db'), library });
 }
-const live = await createLive({ games });
+const live = await createLive({ games, ranks: leaderboard?.live });
 const play = createPlay({ games, stunPort: STUN_PORT ? number('STUN_PORT', STUN_PORT, 65535) : null });
 const pages = joinPages(live.pages, createSite({ games, stats, ranked: leaderboard?.players, contact: accounts ? PRIVACY_CONTACT : null, ways: accounts?.ways }), play, createOffline({ play, live: live.pages }));
 const site = stats ? counted(pages, stats) : pages;

@@ -46,10 +46,11 @@ export class Net {
     this.connect();
   }
 
-  join({ name, room, game }) {
+  join({ name, room, game, ranked = false }) {
     this.name = name;
     this.room = room;
     this.game = game;
+    this.ranked = ranked;
     this.isStopped = false;
     this.connect();
   }
@@ -63,7 +64,7 @@ export class Net {
       this.attempt = 0;
       this.heardAt = performance.now();
       this.onStatus(true);
-      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, token: playerToken() });
+      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, ranked: this.ranked, token: playerToken() });
     };
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;

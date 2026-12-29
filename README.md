@@ -24,7 +24,16 @@ A game runs in a sandboxed frame with an origin of its own and no network. The t
 | Shikaku | up to six solve the same board |
 | All other games | two play, the winner stays, the others take turns |
 
-Here the server runs the game and everybody trusts it: it knows both hidden fleets, moves are not signed, and nothing counts for the leaderboards. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
+Here the server runs the game and everybody trusts it: it knows both hidden fleets, and moves are not signed. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
+
+**Leaderboards.** A round counts on the same leaderboard as a match on `/play`; Hot Chestnuts has one of its own. Everybody chooses it when they enter (ticked at first, as on `/play`), and the menu says before a round whose results count.
+
+- **Who:** at least two people who chose it and were there when the round began. Their device proves its key, the one from `/play`, so an account has one rating everywhere and nobody needs one. Bots and late arrivals play along and never count.
+- **Groups:** the winner has beaten each of the others; nothing is said about the others among themselves. The whole round moves about as much rating as one match for two, so a bigger group is not a faster way up. When a bot wins, nothing changes. Who does nothing in a round still loses it, but only once in a row, so a page left open does not keep losing.
+- **Not against yourself:** two devices of one account or two people on one internet connection do not count against each other, and two people count five times a day per game, rounds and matches together.
+- **Leaving:** a round somebody leaves, or the host stops, costs no rating. It counts as unfinished for that person, and for one who stayed away or kept the host waiting for a minute. Whoever leaves more than one in five is not shown.
+
+`live/server/stake.js` holds these rules and `server/leaderboard.js` the numbers. The table `live` in `leaderboard.db` says what every round changed: `node server/undo-live.js <leaderboard.db>` makes a copy of the file and takes all of it back. Run it with the server stopped. An older server simply ignores that table.
 
 ## Try it
 ```sh
@@ -103,6 +112,7 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **Choosing a board by leaving:** the host learns the board a moment before the guest does. A changed host could leave before the first move until it likes the board; that is not counted against it. The server only limits how many players one address meets in a minute.
 - **Matchmaking:** somebody with many addresses can still get in the way of random matches. Invite codes are not affected.
 - **Leaving:** a lost connection costs nobody any rating. It is counted for both players of a ranked match, because the server cannot know who left.
+- **A friend as host:** the host of a live room who only watches can stop a round for somebody who is losing. That costs the other player the win, but no rating.
 - **Several computers:** somebody with two internet connections can play against themselves. The daily limit and the rating keep that slow, not impossible.
 - **Gemhold 5 × 5 and 6 × 6, hard:** the player who goes second wins about 60% of bot matches. Seats change in a best of three or five.
 - **Flipside 8 × 8:** the player who goes second wins about 59% of bot matches. Seats change here too.
@@ -110,7 +120,7 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, live rooms, nearby phones, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, and two nearby phones with a Bluetooth of the test's own; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms and their leaderboards, nearby phones, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, and two nearby phones with a Bluetooth of the test's own; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.

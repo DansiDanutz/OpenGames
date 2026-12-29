@@ -4,6 +4,7 @@ import path from 'node:path';
 import { chromium, webkit, devices } from 'playwright-core';
 import { readLibrary } from '../app/library.js';
 import { createLive } from '../live/server/index.js';
+import { createLeaderboard } from '../server/leaderboard.js';
 import { startMatchServer } from '../server/match-server.js';
 import { createPlay, joinPages } from '../server/play.js';
 import { createSite } from '../server/site.js';
@@ -11,8 +12,10 @@ import * as shikaku from '../games/shikaku/rules.js';
 
 const ROOT = path.join(import.meta.dirname, '..'), isWebkit = process.argv[2] === 'webkit';
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
-const live = await createLive({ games });
-const server = await startMatchServer({ live, site: joinPages(live.pages, createSite({ games }), createPlay({ games })) });
+// Both browsers are on this computer, so here the same address counts.
+const leaderboard = createLeaderboard({ file: ':memory:', library: [], limits: { rankSameAddress: true } });
+const live = await createLive({ games, ranks: leaderboard.live });
+const server = await startMatchServer({ live, leaderboard, site: joinPages(live.pages, createSite({ games }), createPlay({ games })) });
 const at = `http://127.0.0.1:${server.port}`;
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--use-angle=metal', '--ignore-gpu-blocklist'] }));
 const PHONE = { ...devices[isWebkit ? 'iPhone 13' : 'Pixel 7'], deviceScaleFactor: 1 }, DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -55,7 +58,9 @@ try {
   await enter(bob, 'Bob');
   step('a link opens the room of its game');
 
-  await menu(ann); await less(ann, 'bots', 1); await shot(ann, 'menu'); await shot(bob, 'phone-menu');
+  await menu(ann); await less(ann, 'bots', 1);
+  await ann.waitForFunction(() => /Counts for the leaderboard: Ann, Bob/.test(document.getElementById('rank-note').textContent));
+  await shot(ann, 'menu'); await shot(bob, 'phone-menu');
   await begin(ann);
   const annSolves = await frameOf(ann, 'shikaku'), bobSolves = await frameOf(bob, 'shikaku');
   await isInside(bob, bobSolves, '#board'); await isInside(ann, annSolves, '#board');
@@ -76,6 +81,8 @@ try {
   assert.equal(await bob.textContent('#result-title'), 'You win!');
   assert.equal(await ann.textContent('#result-title'), 'Bob wins');
   await shot(ann, 'shikaku-end');
+  assert.equal(await bob.textContent('#rated'), '🏆 Rating +16, now 1216');
+  assert.equal(await ann.textContent('#rated'), '🏆 Rating −16, now 1184');
   step('Shikaku: the same board for everybody, solved on a phone');
 
   await choose(ann, 'avioane');

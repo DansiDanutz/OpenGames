@@ -9,6 +9,7 @@ const ROOM_LENGTH = 6;
 const MAX_NAME = 12;
 const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 const EMOTES = 6;
+const isHex = (value, length) => typeof value === 'string' && value.length === length && /^[0-9a-f]+$/.test(value);
 
 export const isRoomCode = (value) => typeof value === 'string' && ROOM_PATTERN.test(value);
 
@@ -33,7 +34,9 @@ const PARSERS = {
     room: isRoomCode(m.room) ? m.room : null,
     game: isId(m.game) ? m.game : null,
     token: typeof m.token === 'string' && TOKEN_PATTERN.test(m.token) ? m.token : null,
+    isRanked: m.ranked === true,
   }),
+  me: (m) => (isHex(m.pub, 64) && isHex(m.sig, 128) ? { t: 'me', pub: m.pub, sig: m.sig } : null),
   i: (m) => (isInt(m.q, 0, 1e9) && isInt(m.d, 0, 4) ? { t: 'i', q: m.q, d: m.d, b: m.b === 1 } : null),
   start: () => ({ t: 'start' }),
   humans: (m) => (isInt(m.n, 1, SLOTS) ? { t: 'humans', n: m.n } : null),
