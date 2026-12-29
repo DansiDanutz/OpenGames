@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { readLibrary } from '../app/library.js';
 import { Together, canShare } from '../app/shell/together.js';
 import { createComputer } from '../kit/computer.js';
@@ -26,7 +27,7 @@ function page(rules) {
   return t;
 }
 async function open(game, terms = {}) {
-  const rules = await import(path.join(game.dir, game.rules)), tables = [page(rules), page(rules)], m = { rules, tables, turns: [], scores: [], over: null, failed: null };
+  const rules = await import(pathToFileURL(path.join(game.dir, game.rules)).href), tables = [page(rules), page(rules)], m = { rules, tables, turns: [], scores: [], over: null, failed: null };
   m.session = new Together({ tables, game, names: ['Ann', 'Bob'], terms, lookMs: 1, pauseMs: 1, on: {
     started: (x) => { m.started = x; }, turn: ({ player }) => m.turns.push(player), ended: ({ score }) => m.scores.push(score), over: ({ result }) => { m.over = result; }, failed: (r) => { m.failed = r; } } });
   await m.session.open();
