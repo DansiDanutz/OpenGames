@@ -82,6 +82,16 @@ try {
     assert.deepEqual([await page.isVisible('#earned'), await total()], [false, first], 'the same board brings points once');
     await page.click('#onward'); assert.match(await page.textContent('#name'), /^Zen Garden 2/);
     await page.click('#leave'); await page.click('.level >> nth=40'); await page.click('#hint'); await page.click('#hint'); await page.waitForTimeout(400); await shot(page, 'quest-board');
+    // Back goes to the boards and not off the page. The board waits as it was left, also after the page was closed.
+    await page.goBack(); await page.waitForSelector('#map:not([hidden])');
+    assert.match(await page.getAttribute('.level >> nth=40', 'class'), /is-open/);
+    await page.goto(`${at}/quest`); await page.click('.level >> nth=40');
+    assert.equal(await page.evaluate(() => document.getElementById('board').inspect().rects.length), 2);
+    // The number of cells is shown while the finger covers them.
+    const [a, b] = await page.evaluate(() => { const el = document.getElementById('board'); return [el.pointOf(0, 0), el.pointOf(1, 1)]; });
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 3 });
+    assert.equal(await page.textContent('#board .preview b'), '4'); await shot(page, 'quest-drag');
+    await page.mouse.up();
     await page.click('#leave'); await page.click('#day'); await solveBy(false);
     assert.match(await page.textContent('#wonTitle'), /streak/);
     assert.ok(await total() >= first + 10);
@@ -116,6 +126,23 @@ try {
     await shot(page, `alone-${g.id}`);
     await giveUp(page);
     console.log(g.id, 'alone', Date.now() - from, 'ms');
+  }
+
+  // Back in the middle of a game stays in it and says how to stop. After the game it goes to the list, and only then away.
+  if (has('alone')) {
+    await enter(page, 'checkers', '#solo');
+    await status(page, /^Playing$/);
+    for (let i = 0; i < 2; i++) {
+      await page.waitForFunction(() => history.state?.guard);
+      await page.goBack();
+      await page.waitForSelector('text=Tap Give up to stop');
+      assert.equal(await page.evaluate(() => document.body.dataset.screen), 'match');
+    }
+    await page.waitForFunction(() => history.state?.guard);
+    await giveUp(page);
+    await page.goBack();
+    await page.waitForFunction(() => document.body.dataset.screen !== 'match');
+    console.log('back: ok');
   }
 
   // Two people, one phone.
