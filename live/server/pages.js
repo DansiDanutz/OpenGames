@@ -62,8 +62,8 @@ export function createLivePages({ games, catalogue, gameOf = () => null }) {
     const known = catalogue.get(code && gameOf(code)) ?? catalogue.get(asked), name = known?.name ?? 'OpenGames';
     const { picture, width, height } = previewOf(known?.id);
     const parts = {
-      __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'OpenGames live rooms', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
-      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play together', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
+      __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'Play as a group on OpenGames', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
+      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
     };
     const html = Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
     return serve(new Map([['/', asset('live.html', html, SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});

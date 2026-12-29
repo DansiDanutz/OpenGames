@@ -25,7 +25,7 @@ const icon = (g, size) => `<img src="${gameUrl(g)}/icon" alt="" width="${size}" 
 function page(title, about, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
 <meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head>
-<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/live">Live rooms</a><a href="/#games">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
+<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
 <footer>Open-source games for two players. No payments, nothing of value to win.</footer></body></html>`;
 }
 
@@ -68,19 +68,19 @@ const card = ({ id, url, name, summary, note, fallback }) => `<li><a href="${url
 <b>${escape(name)}</b><span>${escape(summary)}</span><small>${note}</small></span></a></li>`;
 
 /* The one game that is only in live rooms, so it has no files in games/. */
-const CHESTNUTS = card({ id: 'chestnuts', url: '/live', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
+const CHESTNUTS = card({ id: 'chestnuts', url: '/live?game=chestnuts', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const FAN = ['thin-ice', 'avioane', 'chestnuts'];
 
 const home = (games) => page('OpenGames', 'Free games to play with a friend. Send a link, tap it, and you are both in.', `<div class="hero"><div><h1>${COUNT[games.length + 1] ?? games.length + 1} games.<br>One link.<br>You\u2019re in.</h1><p class="lead">Pick a game, send the link on WhatsApp, and play together in seconds. Made for your phone.</p>
-<p class="ways"><a class="go" href="/live">Play with friends</a><a class="go quiet" href="/play">Play now, alone or online</a></p><p class="soft">Free. Nothing to install and no account.</p></div>
+<p class="ways"><a class="go" href="#games">Play</a></p><p class="soft">With a friend, a group or alone. Free, nothing to install and no account.</p></div>
 <div class="fan" aria-hidden="true">${FAN.filter((id) => covers.has(id) && (id === 'chestnuts' || games.some((g) => g.id === id))).map((id) => `<img src="/covers/${id}" alt="" width="720" height="480">`).join('')}</div></div>
 <h2 id="games">Pick a game</h2><ul class="games">${CHESTNUTS}${games.map((g) => card({ ...g, url: gameUrl(g), note: `2 players, ${g.minutes} min`, fallback: `${gameUrl(g)}/icon` })).join('')}</ul>
-<h2>How it works</h2><ol class="how"><li><b>Open a room</b><span>Pick the game and type your name.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Bots keep empty places warm.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
+<h2>How it works</h2><ol class="how"><li><b>Pick a game</b><span>Tap Play. Your game is open at once.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Or play alone against the computer.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
 <section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="game"><div>${cover(g.id, `${gameUrl(g)}/icon`)}</div><div><div class="title">${icon(g, 64)}<div><h1>${escape(g.name)}</h1><p class="soft">by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
-<p class="ways">${isHosted(g.id) ? `<a class="go" href="/live?game=${g.id}">Play with friends</a>` : ''}<a class="go${isHosted(g.id) ? ' quiet' : ''}" href="/play">Play alone or online</a></p></div></div>
+<p class="ways"><a class="go" href="/play/${g.id}">Play</a></p><p class="soft">With a friend, ${isHosted(g.id) ? 'a group of up to six, ' : ''}anybody online, or alone.</p></div></div>
 <h2>How to play</h2><ol class="rules">${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ol><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
 ${g.support ? `<h2>Support the creator</h2><p>${out(g.support, g.support.replace('https://', ''))}</p><p class="soft">This goes to the creator on their own page. OpenGames takes nothing.</p>` : ''}
 ${g.sponsor ? `<aside><small>Sponsor, paid to the creator</small><p><b>${escape(g.sponsor.name)}</b> ${escape(g.sponsor.text)}</p><p>${out(g.sponsor.url, new URL(g.sponsor.url).hostname, ' sponsored')}</p></aside>` : ''}`);

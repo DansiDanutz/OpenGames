@@ -21,6 +21,14 @@ function fillSelect(select, choices, value) {
   select.value = value;
 }
 
+/** The name somebody typed on /play, but not the one that was made up for them. */
+function nameFromPlay() {
+  try {
+    const name = JSON.parse(localStorage.getItem('name'));
+    return typeof name === 'string' && !/^Player \d+$/.test(name) ? name.slice(0, 12) : '';
+  } catch { return ''; }
+}
+
 export class Interface {
   constructor(actions) {
     this.actions = actions;
@@ -28,7 +36,7 @@ export class Interface {
     this.games = [];
     this.scores = [];
     this.shown = new Map();
-    $('name').value = localStorage.getItem('og-live-name') ?? '';
+    $('name').value = localStorage.getItem('og-live-name') ?? nameFromPlay();
     $('enter').addEventListener('submit', (event) => {
       event.preventDefault();
       const name = $('name').value.trim() || 'Player';
@@ -90,7 +98,10 @@ export class Interface {
   /** A link such as /live?game=checkers has the game chosen already. */
   pickFromLink(id) {
     const radio = [...document.querySelectorAll('[name=pick]')].find((r) => r.value === id);
-    if (radio) radio.checked = true;
+    if (!radio) return;
+    radio.checked = true;
+    document.body.classList.add('is-picked');           // the game was chosen on the page before
+    document.querySelector('#home h1').textContent = radio.closest('label').textContent.trim();
   }
 
   pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }

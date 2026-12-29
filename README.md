@@ -10,7 +10,7 @@ The match server also serves the app at `/play`: the same games, against the sam
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
 
 ## Live rooms
-`/live` on the server's address: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds. A room waits an hour for people who are in a chat, and whoever opened it is the host again when they come back. The link names the game as well, so it opens the right one even when the room is gone, and WhatsApp shows that game's picture under it.
+`/live` on the server's address, or **Play as a group** in a game's room at `/play`: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds. A room waits an hour for people who are in a chat, and whoever opened it is the host again when they come back. The link names the game as well, so it opens the right one even when the room is gone, and WhatsApp shows that game's picture under it.
 
 | Game | In a live room |
 | --- | --- |
