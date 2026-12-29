@@ -7,7 +7,7 @@ const game = { id: 'avioane', name: 'Avioane & Bărcuțe', options }, code = 'AB
 const terms = { options: { size: '8', level: 'hard' }, rounds: 3, ranked: true };
 test('an invite names the game and the code, and its link carries the rules and the name', () => {
   const text = inviteText({ game, code, server, terms, name: 'Ann & <Bo>' });
-  for (const part of ['Avioane & Bărcuțe', code, 'https://play.example.org/play#avioane=ABCD2345&size=8&level=hard&games=3&ranked=1&by=Ann']) assert.ok(text.includes(part), part);
+  for (const part of ['Avioane & Bărcuțe', code, 'https://play.example.org/play/avioane#avioane=ABCD2345&size=8&level=hard&games=3&ranked=1&by=Ann']) assert.ok(text.includes(part), part);
   const read = readInvite(new URL(inviteLink({ game, code, server, terms, name: 'Ann & <Bo>' })).hash, [game]);
   assert.deepEqual([read.game.id, read.code, read.by, read.terms.options, read.terms.rounds, read.terms.ranked], ['avioane', code, 'Ann Bo', terms.options, 3, true]);
 });

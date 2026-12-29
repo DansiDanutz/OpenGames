@@ -5,14 +5,15 @@ import { cleanName } from './session.js';
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/;                       // what the match server gives out
 export const isCode = (v) => typeof v === 'string' && CODE.test(v);
 
-/* The rules and the name travel in the link, so the friend reads them before joining. */
+/* The rules and the name travel in the link, so the friend reads them before joining. The game is in the path as well:
+   that is all a chat sees when it makes the preview. */
 export function inviteLink({ game, code, server, terms = {}, name = '' }) {
   if (!isCode(code)) throw new Error('not a code');
   const url = new URL(server);
   if (!['wss:', 'https:'].includes(url.protocol)) return null;
   const { options, rounds } = cleanTerms(game.options ?? [], { options: terms.options, rounds: terms.rounds });
   const says = new URLSearchParams([[game.id, code], ...Object.entries(options), ['games', rounds], ...(terms.ranked ? [['ranked', 1]] : []), ['by', cleanName(name)]]);
-  return `https://${url.host}/play#${says}`;
+  return `https://${url.host}/play/${game.id}#${says}`;
 }
 /* null when this is not an invite to a game of the library. The text in a link can be anything. */
 export function readInvite(hash, library) {

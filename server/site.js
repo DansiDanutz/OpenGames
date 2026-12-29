@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TYPES } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
+import { covers } from './pictures.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
 const CSS = fs.readFileSync(path.join(import.meta.dirname, 'site.css'));
@@ -61,9 +62,7 @@ const STAR = `<section><h2>Star OpenGames on GitHub</h2><p>Stars help new player
 
 const ROOM = `<h2>The Creators room</h2><p>Every creator whose game is accepted is invited to a private room on GitHub. There we plan together how to bring players first, and then how creators and OpenGames can earn together. It is a place to plan, not a promise of money.</p>`;
 
-/* Pictures of real matches, by game: node tools/make-covers.js takes them. A game without one shows its icon. */
-const COVERS = path.join(import.meta.dirname, 'covers');
-const covers = new Map(fs.readdirSync(COVERS).filter((f) => f.endsWith('.jpg')).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(COVERS, f))]));
+/* A game without a picture shows its icon. */
 const cover = (id, fallback) => (covers.has(id) ? `<img class="cover" src="/covers/${id}" alt="" width="720" height="480">` : `<span class="cover plain"><img src="${fallback}" alt="" width="96" height="96"></span>`);
 const card = ({ id, url, name, summary, note, fallback }) => `<li><a href="${url}">${cover(id, fallback)}<span class="about">
 <b>${escape(name)}</b><span>${escape(summary)}</span><small>${note}</small></span></a></li>`;

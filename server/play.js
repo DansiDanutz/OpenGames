@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
+import { previewOf } from './pictures.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -28,6 +29,13 @@ function shellPage() {
   html = swap(html, '<main id="library">', '<p id="installHelp" hidden>Tap the Share button of your browser, then “Add to Home Screen”.</p>\n<main id="library">');
   return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
 }
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/* What WhatsApp and other chats show under a link. They want a whole address for the picture. */
+function preview({ id, name, summary }, host) {
+  const { picture, width, height } = previewOf(id), title = name ? `Play ${name} with me` : 'OpenGames';
+  const says = { type: 'website', title, description: summary ?? 'Free games to play with a friend. Nothing to install and no account.', ...(host ? { image: `https://${host}${picture}`, 'image:width': width, 'image:height': height } : {}) };
+  return `<title>${escape(name ? `${name} on OpenGames` : 'OpenGames')}</title><meta name="description" content="${escape(says.description)}">${Object.entries(says).map(([k, v]) => `<meta property="og:${k}" content="${escape(v)}">`).join('')}<meta name="twitter:card" content="summary_large_image">`;
+}
 /* Before anything of the game: what is first in the page runs first. */
 export function gamePage(data) {
   const html = data.toString(), doctype = /^\s*<!doctype html>/i.exec(html)?.[0] ?? '';
@@ -44,7 +52,6 @@ export function asset(name, data, policy = null, headers = {}) {
 function collect(games, kit, stunPort) {
   const OPEN = { 'access-control-allow-origin': '*' };       // a game's frame has no origin, so its own files count as foreign
   const all = new Map([
-    ['/play', asset('play.html', shellPage(), SHELL_POLICY)],
     ['/web/manifest.json', asset('manifest.json', JSON.stringify(MANIFEST))],
     ['/web/games.json', asset('games.json', JSON.stringify({ stunPort, games: games.map(({ dir, icon, rules, files, ...rest }) => rest) }))],
     ['/web/game.js', asset('game.js', read('web/game.js'), null, OPEN)],
@@ -81,7 +88,19 @@ export function serve(all) {
   return play;
 }
 /* games: from readLibrary. */
-export const createPlay = ({ games, stunPort = null }) => serve(collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort));
+export function createPlay({ games, stunPort = null }) {
+  const files = serve(collect(games, readKit(path.join(ROOT, 'kit')).files, stunPort)), shell = shellPage();
+  /* /play, and /play/<game> for an invite: the same page, but a chat shows the name and the picture of the game. */
+  const asked = (pathname) => { const id = /^\/play(?:\/([a-z0-9-]{1,40}))?$/.exec(pathname); return id && (id[1] ? games.find((g) => g.id === id[1]) : {}); };
+  const play = (pathname, headers = {}) => {
+    const game = asked(pathname);
+    if (!game) return files(pathname, headers);
+    const html = swap(shell, '<title>OpenGames</title>', preview(game, HOST.test(headers.host ?? '') ? headers.host : ''));
+    return serve(new Map([[pathname, asset('play.html', html, SHELL_POLICY)]]))(pathname, headers);
+  };
+  play.has = (pathname) => Boolean(asked(pathname)) || files.has(pathname);
+  return play;
+}
 /* Several sets of pages as one. */
 export function joinPages(...sets) {
   const pages = (pathname, headers) => sets.find((s) => s.has(pathname))?.(pathname, headers) ?? null;

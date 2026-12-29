@@ -46,7 +46,7 @@ try {
   await ann.click('#picks label:has([value=shikaku])');
   await shot(ann, 'home');
   await enter(ann, 'Ann');
-  await ann.waitForFunction(() => /\/live\/[A-Z0-9]{6}$/.test(location.pathname));
+  await ann.waitForFunction(() => /\/live\/[A-Z0-9]{6}\/shikaku$/.test(location.pathname));
   const link = new URL(ann.url()).pathname;
   assert.match(decodeURIComponent(await ann.getAttribute('#whatsapp', 'href')), new RegExp(`^https://wa.me/\\?text=Play Shikaku with me.*${link}$`));
   const bob = await open(PHONE, link);

@@ -71,3 +71,13 @@ test('sets of pages are joined, and a missing piece stops the start', () => {
   assert.deepEqual([pages('/a'), pages('/b'), pages('/c'), pages.has('/b'), pages.has('/c')], ['a', 'b', null, true, false]);
   assert.throws(() => swap('abab', 'a', ''), /expected once/);
 });
+test('an invite shows the name and the picture of its game in a chat', () => {
+  const site = createPlay({ games }), read = (p, host = 'play.example.org') => site(p, { host })?.body.toString();
+  const page = read('/play/checkers');
+  assert.match(page, /og:title" content="Play Checkers with me"/);
+  assert.match(page, /og:image" content="https:\/\/play\.example\.org\/covers\/checkers"/);
+  assert.match(site('/play/checkers', { host: 'play.example.org' }).headers['content-security-policy'], /script-src 'self';/);
+  assert.match(read('/play'), /og:image" content="https:\/\/play\.example\.org\/live\/og\.jpg"/);
+  assert.doesNotMatch(read('/play', '"><script>'), /og:image"|"><script>/);
+  for (const p of ['/play/nothing', '/play/', '/play/checkers/x']) assert.equal(site.has(p), false, p);
+});

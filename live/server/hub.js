@@ -6,7 +6,10 @@ import { parseMessage, makeRoomCode, MAX_MESSAGE_BYTES } from './protocol.js';
 
 const MAX_ROOMS = 60;
 const MAX_CLIENTS = 240;
-const EMPTY_ROOM_MS = 120_000;
+/* A room waits while its people are in a chat. A round nobody came back to ends sooner, and then the room gives way
+   when every place is taken. */
+const EMPTY_ROOM_MS = 60 * 60_000;
+const EMPTY_ROUND_MS = 120_000;
 const MESSAGES_PER_SECOND = 90;
 const MAX_BUFFERED = 256 * 1024;
 const HEARTBEAT_MS = 15_000;
@@ -18,10 +21,11 @@ const JOIN_MS = 20_000;
 
 /** Owns every room, the shared 30 Hz clock and the WebSocket edge. */
 export class Hub {
-  constructor({ log = console, catalogue, roomOptions = {}, joinMs = JOIN_MS }) {
+  constructor({ log = console, catalogue, roomOptions = {}, joinMs = JOIN_MS, now = Date.now }) {
+    this.now = now;
     this.joinMs = joinMs;
     this.catalogue = catalogue;
-    this.roomOptions = { ...roomOptions, catalogue };
+    this.roomOptions = { now, ...roomOptions, catalogue };
     this.visitors = new Map();
     this.rooms = new Map();
     this.log = log;
@@ -85,7 +89,10 @@ export class Hub {
         for (const seat of room.connected) seat.send({ t: 'error', text: 'The round broke off. Please open the room again.' });
         continue;
       }
-      if (!room.connected.length && Date.now() - room.emptySince > EMPTY_ROOM_MS) this.rooms.delete(code);
+      if (room.connected.length) continue;
+      const emptyMs = this.now() - room.emptySince;
+      if (emptyMs > EMPTY_ROOM_MS) this.rooms.delete(code);
+      else if (emptyMs > EMPTY_ROUND_MS && room.phase !== 'lobby') room.toLobby();
     }
   }
 
@@ -110,12 +117,14 @@ export class Hub {
     return room;
   }
 
-  /** Whoever tries one game after another gives up the own room that has been empty longest. Rooms with people stay. */
+  /** Whoever tries one game after another gives up the own room that has been empty longest. When every room is taken,
+      one of somebody else that nobody came back to gives way as well. Rooms with people stay. */
   makePlace(address) {
-    const own = [...this.rooms].filter(([, room]) => room.openedBy === address);
-    if (this.rooms.size < MAX_ROOMS && own.length < ROOMS_PER_ADDRESS) return true;
-    const empty = own.filter(([, room]) => !room.connected.length).sort(([, a], [, b]) => a.emptySince - b.emptySince);
-    return empty.length > 0 && this.rooms.delete(empty[0][0]);
+    const all = [...this.rooms], own = all.filter(([, room]) => room.openedBy === address);
+    if (all.length < MAX_ROOMS && own.length < ROOMS_PER_ADDRESS) return true;
+    const longest = (rooms) => rooms.filter(([, room]) => !room.connected.length).sort(([, a], [, b]) => a.emptySince - b.emptySince)[0];
+    const left = longest(own) ?? (own.length < ROOMS_PER_ADDRESS ? longest(all.filter(([, room]) => this.now() - room.emptySince > EMPTY_ROUND_MS)) : null);
+    return Boolean(left) && this.rooms.delete(left[0]);
   }
 
   freeCode() {
