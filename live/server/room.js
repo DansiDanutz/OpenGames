@@ -15,6 +15,7 @@ export class Room {
     this.wins = Array(SLOTS).fill(0);
     this.lastPlayed = Array(SLOTS).fill(0);
     this.arrivals = 0;
+    this.host = null;
     this.round = 0;
     this.left = 0;
     this.phase = 'lobby';
@@ -39,8 +40,10 @@ export class Room {
   isConnected(slot) { return Boolean(this.seats[slot]?.send); }
   nameOf(slot) { return this.seats[slot]?.name ?? BOT_NAMES[slot]; }
 
-  /** The earliest connected player. */
+  /** Whoever opened the room, also after a while away in a chat. Until then the earliest connected player. */
   get leader() {
+    const host = this.seats.findIndex((seat) => seat?.send && seat.token === this.host);
+    if (host >= 0) return host;
     const here = this.seats.flatMap((seat, slot) => (seat?.send ? [{ slot, order: seat.order }] : []));
     return here.sort((a, b) => a.order - b.order)[0]?.slot ?? -1;
   }
@@ -57,6 +60,7 @@ export class Room {
       this.lastPlayed[slot] = 0;
     }
     this.arrivals += 1;
+    this.host ??= token;
     this.seats[slot] = { token, name, send, order: previous?.order ?? this.arrivals, awaySince: 0 };
     this.setHumans(this.maxHumans);
     this.game?.arrive(slot, { isNew: known < 0 });
@@ -90,6 +94,7 @@ export class Room {
   /** Leaving on purpose frees the seat at once; a bot finishes the round. */
   quitSeat(slot, send) {
     if (this.seats[slot]?.send !== send) return;
+    if (this.seats[slot].token === this.host) this.host = null;
     this.seats[slot] = null;
     this.wins[slot] = 0;
     this.goneAway();

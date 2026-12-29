@@ -45,6 +45,58 @@ test('two people meet in a room by its link, and each gets the game of the room'
   assert.equal((await ann.until('round')).game, 'shikaku');
   bob.ws.close(); ann.ws.close();
 });
+test('a room waits for its people while they are in a chat, and the one who opened it is the host again', async (t) => {
+  const clock = { ms: 1e6 }, { port, live } = await start(t, { now: () => clock.ms });
+  const ticks = () => new Promise((r) => setTimeout(r, 100));
+  const ann = await connect(port);
+  ann.send(join(1, null, 'checkers'));
+  const { room } = await ann.until('hi');
+  ann.ws.close();
+  while (live.hub.rooms.get(room).connected.length) await ticks();
+  clock.ms += 50 * 60_000;
+  await ticks();
+  const bob = await connect(port);
+  bob.send(join(2, room));
+  assert.equal((await bob.until('lobby')).game, 'checkers');
+  const back = await connect(port);
+  back.send(join(1, room));
+  const { slot } = await back.until('hi');
+  assert.equal(live.hub.rooms.get(room).leader, slot);
+  bob.ws.close(); back.ws.close();
+  while (live.hub.rooms.get(room).connected.length) await ticks();
+  clock.ms += 61 * 60_000;
+  await ticks();
+  assert.equal(live.hub.rooms.size, 0);
+});
+test('a round nobody came back to ends, and its room gives way when every place is taken', async (t) => {
+  const clock = { ms: 1e6 }, { port, live } = await start(t, { now: () => clock.ms });
+  const ann = await connect(port);
+  ann.send(join(1, null, 'checkers'));
+  const { room } = await ann.until('hi'), { rooms } = live.hub;
+  ann.send({ t: 'start' });
+  await ann.until('round');
+  ann.ws.close();
+  while (rooms.get(room).connected.length) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; rooms.size < 60; i++) assert.ok(live.hub.findRoom(null, 'shikaku', `10.0.0.${Math.floor(i / 6)}`));
+  assert.equal(live.hub.findRoom(null, 'shikaku', '10.0.1.1'), null, 'nobody loses a room they just left');
+  clock.ms += 121_000;
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(rooms.get(room).phase, 'lobby');
+  assert.ok(live.hub.findRoom(null, 'shikaku', '10.0.1.1'));
+  assert.equal(rooms.size, 60);
+});
+test('a link still opens its game when the room is gone, and shows the picture of that game', async (t) => {
+  const { port, at } = await start(t), read = async (p) => (await fetch(at + p)).text();
+  const gone = await read('/live/ABCDEF/checkers');
+  assert.match(gone, /<title>Play Checkers with me<\/title>/);
+  assert.match(gone, /data-game="checkers"/);
+  assert.match(gone, /og:image" content="https:\/\/127\.0\.0\.1:\d+\/covers\/checkers"/);
+  assert.match(await read('/live/ABCDEF/nothing'), /og:image" content="[^"]*\/live\/og\.jpg"/);
+  const ann = await connect(port);
+  ann.send(join(1, null, 'shikaku'));
+  assert.match(await read(`/live/${(await ann.until('hi')).room}/checkers`), /Play Shikaku with me/, 'the room knows better than the link');
+  ann.ws.close();
+});
 test('the first line of the match server still works beside the live rooms', async (t) => {
   const { port } = await start(t);
   const ws = new WebSocket(`ws://127.0.0.1:${port}/`);

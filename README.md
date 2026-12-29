@@ -10,7 +10,7 @@ The match server also serves the app at `/play`: the same games, against the sam
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
 
 ## Live rooms
-`/live` on the server's address: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds.
+`/live` on the server's address: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds. A room waits an hour for people who are in a chat, and whoever opened it is the host again when they come back. The link names the game as well, so it opens the right one even when the room is gone, and WhatsApp shows that game's picture under it.
 
 | Game | In a live room |
 | --- | --- |
@@ -36,7 +36,7 @@ The player who starts a match chooses the rules: the board, easy or hard, heads-
 | Gemhold | 5, 6, 7, 10 | open field | rocks on the field |
 | Avioane & Bărcuțe | 8, 10, 12 | a miss beside a piece is "near" | a miss is only a miss |
 
-1. The match server pairs two players who have the same version of a game. A player opens a game first; its room is open at once, and one tap puts the invite into WhatsApp. The link carries the code, the rules and the host's name, so the friend reads them and starts with one tap. A room lasts for as many matches as the two like (12 hours at most) and outlives a lost connection: the two are introduced again, the host sends what the guest missed, and the match goes on. Only a page that was closed in the middle loses its match; then the room stays and they can play again.
+1. The match server pairs two players who have the same version of a game. A player opens a game first; its room is open at once, and one tap puts the invite into WhatsApp. WhatsApp shows the game's picture under it. The link carries the code, the rules and the host's name, so the friend reads them and starts with one tap. A room lasts for as many matches as the two like (12 hours at most) and outlives a lost connection: the two are introduced again, the host sends what the guest missed, and the match goes on. Only a page that was closed in the middle loses its match; then the room stays and they can play again.
 2. The two computers try a direct connection. If that fails, or a player hides their address, the server passes the messages on.
 3. Each player commits to a secret, then both reveal it. Together the secrets make the seed, so neither player can choose the board.
 4. Every move is signed by its player and checked by the game's rules on both computers. The rules the players agreed on are part of what they sign. The moves form a signed chain, so a referee can replay the match.

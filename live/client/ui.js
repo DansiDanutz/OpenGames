@@ -109,8 +109,17 @@ export class Interface {
 
   setRoom(code) {
     $('room').textContent = code;
-    this.link = `${location.origin}/live/${code}`;
+    this.code = code;
+    this.setLink();
+  }
+
+  /** The link names the game too: it still opens the right one when the room is gone. */
+  setLink(game = this.lobby?.game) {
+    const link = `${location.origin}/live/${this.code}${game ? `/${game}` : ''}`;
+    if (link === this.link) return;
+    this.link = link;
     $('link').textContent = this.link;
+    history.replaceState(null, '', this.link);
   }
 
   async copyLink() {
@@ -131,6 +140,7 @@ export class Interface {
     this.lobby = lobby;
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
+    this.setLink();
     $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);

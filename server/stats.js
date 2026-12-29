@@ -12,6 +12,8 @@ const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const lastDays = (now) => Array.from({ length: DAYS }, (_, i) => dayOf(now - (DAYS - 1 - i) * DAY_MS));
 /* The pages a person opens: the games, the app, the live rooms, the creators' start and each game's page. */
 const VISITED = /^\/(?:play|live|creators|games\/[a-z0-9-]{1,40})?$/;
+/* An invite to a game opens the app, so it counts as the app. */
+const INVITE = /^\/play\/[a-z0-9-]{1,40}$/;
 const WEEK = 7;
 
 /* Rows of { page, day, n } as per-day totals and per-page sums for today, the last 7 and the last 30 days. */
@@ -68,7 +70,8 @@ export function createStats({ file, library, limits = {}, clock = Date.now }) {
       return { total: q.total.get(game).n, days: all.map((day) => ({ day, matches: day < since ? null : counted.get(day) ?? 0 })) };
     },
     /* One more visit to a public page today. Any other path is not counted. */
-    visited(page) {
+    visited(path) {
+      const page = INVITE.test(path) ? '/play' : path;
       if (typeof page !== 'string' || !VISITED.test(page)) return false;
       q.visit.run(page, dayOf(clock()));
       return true;
@@ -83,7 +86,7 @@ export function createStats({ file, library, limits = {}, clock = Date.now }) {
 }
 
 /* Robots, link previews and command-line tools that fetch pages without a person. */
-const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|go-http|node-fetch|headless/i;
+const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|wget|python|go-http|node-fetch|headless/i;
 /* A visit is a page a person's browser loaded in full: not a 304 check again, not a robot. */
 const isVisit = (answer, headers) => answer?.status === 200 && !ROBOT.test(String(headers?.['user-agent'] ?? ''));
 

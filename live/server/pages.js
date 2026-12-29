@@ -2,11 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { FILE_POLICY, GAME_POLICY, asset, gamePage, serve, swap } from '../../server/play.js';
+import { previewOf } from '../../server/pictures.js';
 import { DEFAULT_GAME } from './games.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})$/i;
+/* The link of a room also names its game, so the invite is still right when the room is gone. */
+const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})(?:\/([a-z0-9-]{1,40}))?$/i;
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
 const OPEN = { 'access-control-allow-origin': '*' };
 const ABOUT = 'Tap and you are in the game, with nothing to install. Up to six people in a room, and bots for the empty places.';
@@ -56,19 +58,20 @@ function collect(games, catalogue) {
 export function createLivePages({ games, catalogue, gameOf = () => null }) {
   const template = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
   const files = serve(collect(games, catalogue));
-  const shell = ({ code = null, host }) => {
-    const known = catalogue.get(code && gameOf(code)), name = known?.name ?? 'OpenGames';
+  const shell = ({ code = null, asked = null, host }) => {
+    const known = catalogue.get(code && gameOf(code)) ?? catalogue.get(asked), name = known?.name ?? 'OpenGames';
+    const { picture, width, height } = previewOf(known?.id);
     const parts = {
       __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'OpenGames live rooms', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
-      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play together', __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
+      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play together', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
     };
     const html = Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
     return serve(new Map([['/', asset('live.html', html, SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
   };
   const pages = (pathname, headers = {}) => {
     const host = HOST.test(headers.host ?? '') ? headers.host : '';
-    const code = ROOM.exec(pathname)?.[1].toUpperCase();
-    return pathname === '/live' || code ? shell({ code, host }) : files(pathname, headers);
+    const [, room, asked] = ROOM.exec(pathname) ?? [], code = room?.toUpperCase();
+    return pathname === '/live' || code ? shell({ code, asked, host }) : files(pathname, headers);
   };
   pages.has = (pathname) => pathname === '/live' || ROOM.test(pathname) || files.has(pathname);
   return pages;

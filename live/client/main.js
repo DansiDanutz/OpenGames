@@ -11,7 +11,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', isTouch);
 
 const audio = new Audio();
-const roomInLink = location.pathname.match(/^\/live\/([a-z0-9]{6})$/i)?.[1].toUpperCase() ?? null;
+const roomInLink = location.pathname.match(/^\/live\/([a-z0-9]{6})(?:\/[a-z0-9-]+)?$/i)?.[1].toUpperCase() ?? null;
 let slot = -1;
 let round = 0;
 let lobby = null;
@@ -120,11 +120,11 @@ const onMessage = {
     slot = message.slot;
     arena?.setSlot(slot);
     net.room = message.room;
-    history.replaceState(null, '', `/live/${message.room}`);
     ui.setRoom(message.room);
   },
   lobby(message) {
     lobby = message;
+    net.game = message.game;                             // what to open again when the room is gone
     if (document.body.dataset.game !== message.game) setTable(message.game);
     if (message.phase === 'lobby') clearTable();
     ui.setLobby(message, slot);

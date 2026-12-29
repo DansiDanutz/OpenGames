@@ -17,16 +17,16 @@ const stats = (extra = {}) => createStats({ file: ':memory:', library: games, cl
 test('a visit is one number per page and day', () => {
   let now = NOW;
   const s = stats({ clock: () => now });
-  for (const p of ['/', '/', '/play', '/games/shikaku']) assert.equal(s.visited(p), true, p);
+  for (const p of ['/', '/', '/play', '/play/shikaku', '/games/shikaku']) assert.equal(s.visited(p), true, p);
   now += DAY;
   s.visited('/');
   const { days, pages } = s.visits();
   assert.equal(days.length, 30);
-  assert.deepEqual(days.slice(-2), [{ day: '2026-11-25', total: 4 }, { day: '2026-11-26', total: 1 }]);
+  assert.deepEqual(days.slice(-2), [{ day: '2026-11-25', total: 5 }, { day: '2026-11-26', total: 1 }]);
   assert.deepEqual(pages, [
     { page: '/', today: 1, week: 3, month: 3 },
+    { page: '/play', today: 0, week: 2, month: 2 },
     { page: '/games/shikaku', today: 0, week: 1, month: 1 },
-    { page: '/play', today: 0, week: 1, month: 1 },
   ]);
 });
 test('only the public pages are counted', () => {
@@ -74,6 +74,7 @@ test('a page that was only checked again, or fetched by a bot, is not a visit', 
   pages('/', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
   pages('/', { 'user-agent': 'facebookexternalhit/1.1' });
   pages('/', { 'user-agent': 'curl/8.7.1' });
+  pages('/', { 'user-agent': 'WhatsApp/2.24.1 i' });
   pages('/', { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1' });
   pages('/', {});
   assert.deepEqual(seen, ['/', '/']);
