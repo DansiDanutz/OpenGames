@@ -54,7 +54,7 @@ export class Interface {
     if ($('ranked')) $('ranked').checked = localStorage.getItem('og-live-ranked') !== 'no';
     $('board-open').addEventListener('click', actions.board);
     $('board-close').addEventListener('click', () => this.closeBoard());
-    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => actions.pick(radio.value));
+    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => { this.showRules(radio.value); actions.pick(radio.value); });
     $('start').addEventListener('click', actions.start);
     $('mute').addEventListener('click', actions.mute);
     $('menu').addEventListener('click', () => this.togglePanel());
@@ -113,7 +113,10 @@ export class Interface {
     radio.checked = true;
     document.body.classList.add('is-picked');           // the game was chosen on the page before
     document.querySelector('#home h1').textContent = radio.closest('label').textContent.trim();
+    this.showRules(id);
   }
+  /** On the page before the room: the rules of the game that is chosen. */
+  showRules(id) { for (const rules of document.querySelectorAll('.rules')) rules.hidden = rules.dataset.of !== id; }
 
   pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }
   gameName(id) { return this.games.find((g) => g.id === id)?.name ?? id; }
@@ -201,6 +204,7 @@ export class Interface {
 
   setOptions({ game, options, leader }, mySlot) {
     const isLeader = leader === mySlot;
+    this.setRules(game);
     if ($('game').value !== game) $('game').value = game;
     $('game').disabled = !isLeader;
     const offered = this.games.find((g) => g.id === game)?.options ?? [];
@@ -214,6 +218,15 @@ export class Interface {
       label.append(make('span', '', option.label), select);
       return label;
     }));
+  }
+
+  setRules(game) {
+    if (this.rulesOf === game) return;
+    this.rulesOf = game;
+    const { howto = [] } = this.games.find((g) => g.id === game) ?? {};
+    $('howto').hidden = !howto.length;
+    $('howto').open = false;
+    $('howto-lines').replaceChildren(...howto.map((line) => make('li', '', line)));
   }
 
   /** What counts for the leaderboard, said before anybody plays. */
