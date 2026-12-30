@@ -1,6 +1,6 @@
 /* Signing in with Google or with an email code. Every request is signed with the key of this device, which is what keeps it signed in. */
-import { sign } from './session.js';
-import { identity, account, settings } from './store.js';
+import { part, sync } from './points.js';
+import { account, settings, signed } from './store.js';
 
 const TEXT = {
   bad_email: 'That does not look like an email address.',
@@ -20,22 +20,23 @@ const $ = (id) => document.getElementById(id);
 export function createAccount({ desk, host, ways, changed, close, beforeGoogle = () => {}, openAdmin = () => {} }) {
   let email = '', isBusy = false;
   async function ask(action, extra = {}) {
-    const me = await identity(), said = { ...extra, pub: me.pub, at: Date.now() };
-    const { ok, body } = await desk.account(action, { ...said, sig: await sign(me, { opengames: 'account', host, action, ...said }) });
+    const { ok, body } = await desk.account(action, await signed(host, action, extra));
     if (body?.error === 'not_signed_in') { keep({ signedIn: false }); throw ours('This device is not signed in any more.'); }
     if (!ok) throw ours(TEXT[body?.error] ?? 'That did not work. Please try again.');
     return body;
   }
-  function keep(answer) {
+  /* isDeleted: the person has just deleted the account here. */
+  function keep(answer, isDeleted = false) {
     account.value = answer.signedIn ? { id: answer.id, email: answer.email, admin: answer.admin === true } : null;
-    if (answer.signedIn) settings.name = answer.name;
+    if (answer.signedIn) settings.name = answer.name; else part({ isDeleted });
     changed();
+    if (answer.signedIn) sync().then(changed);
     draw();
   }
   function draw(step = account.value ? 'in' : 'email') {
     for (const id of ['email', 'code', 'in']) $(`step-${id}`).hidden = id !== step || (id === 'email' && !ways.email);
     $('step-google').hidden = step !== 'email' || !ways.google;
-    $('signinText').textContent = { email: 'Optional. With an account you keep the same name and rating on every device.', code: `We sent six numbers to ${email}. They work for 10 minutes.`, in: `Signed in as ${account.value?.email}.` }[step];
+    $('signinText').textContent = { email: 'Optional. With an account you keep the same name, rating and points on every device.', code: `We sent six numbers to ${email}. They work for 10 minutes.`, in: `Signed in as ${account.value?.email}.` }[step];
     $('signinNote').textContent = '';
     $('accountRemove').textContent = 'Delete my account';
     $('account').textContent = account.value ? 'Account' : 'Sign in';
@@ -65,11 +66,15 @@ export function createAccount({ desk, host, ways, changed, close, beforeGoogle =
     $('signinNote').textContent = 'This device stays signed in.';
   });
   $('codeAgain').onclick = () => draw('email');
-  $('accountLeave').onclick = run(async () => keep(await ask('leave')));
+  $('accountLeave').onclick = run(async () => {
+    await sync();
+    keep(await ask('leave'));
+    $('signinNote').textContent = 'Signed out. Your points are safe in your account.';
+  });
   $('accountRemove').onclick = run(async () => {
-    if ($('accountRemove').textContent === 'Delete my account') { $('accountRemove').textContent = 'Delete it and my rating for good'; return; }
-    keep(await ask('remove'));
-    $('signinNote').textContent = 'Your account is deleted.';
+    if ($('accountRemove').textContent === 'Delete my account') { $('accountRemove').textContent = 'Delete it, my rating and my points for good'; return; }
+    keep(await ask('remove'), true);
+    $('signinNote').textContent = 'Your account is deleted. Only this device still has your points.';
   });
   $('signinBack').onclick = close;
   $('adminOpen').onclick = () => openAdmin(() => ask('admin'));

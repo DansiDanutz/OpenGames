@@ -1,5 +1,5 @@
 /* What this computer remembers: the player's name, settings, results and keys. */
-import { createIdentity, cleanName } from './session.js';
+import { createIdentity, cleanName, sign } from './session.js';
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
@@ -50,4 +50,9 @@ export async function identity() {
   const made = await createIdentity();
   await done(db.transaction('keys', 'readwrite').objectStore('keys').put(made, 'me'));
   return made;
+}
+/* What this device asks about its account, signed for one server, one action and this moment. */
+export async function signed(host, action, extra = {}) {
+  const me = await identity(), said = { ...extra, pub: me.pub, at: Date.now() };
+  return { ...said, sig: await sign(me, { opengames: 'account', host, action, ...said }) };
 }
