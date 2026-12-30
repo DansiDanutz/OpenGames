@@ -9,6 +9,12 @@ const RANK_NOTES = {
   same: 'Not for the leaderboard: you are signed in to the same account.',
   often: 'Not for the leaderboard: you have played enough rounds of this game together for today.',
 };
+const ALERTS = {
+  on: ['You get a notification when somebody comes.', 'Turn it off'],
+  off: ['', 'Tell me when somebody comes'],
+  blocked: ['Notifications are blocked for this site. You can allow them in the settings of your browser.', ''],
+  install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.', ''],
+};
 const $ = (id) => document.getElementById(id);
 
 /** Small helper: text always goes through textContent, so names cannot inject markup. */
@@ -43,6 +49,7 @@ export class Interface {
     this.scores = [];
     this.shown = new Map();
     $('name').value = localStorage.getItem('og-live-name') ?? nameFromPlay();
+    $('alerts-go').addEventListener('click', () => { $('alerts-go').disabled = true; actions.alerts(this.alerts === 'on').finally(() => { $('alerts-go').disabled = false; }); });
     $('enter').addEventListener('submit', (event) => {
       event.preventDefault();
       const name = $('name').value.trim() || 'Player';
@@ -54,7 +61,7 @@ export class Interface {
     if ($('ranked')) $('ranked').checked = localStorage.getItem('og-live-ranked') !== 'no';
     $('board-open').addEventListener('click', actions.board);
     $('board-close').addEventListener('click', () => this.closeBoard());
-    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => actions.pick(radio.value));
+    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => { this.showRules(radio.value); actions.pick(radio.value); });
     $('start').addEventListener('click', actions.start);
     $('mute').addEventListener('click', actions.mute);
     $('menu').addEventListener('click', () => this.togglePanel());
@@ -106,6 +113,20 @@ export class Interface {
     });
   }
 
+  /** As if this person had tapped the button, with the name from last time. */
+  enter() { $('enter').requestSubmit(); }
+
+  setAlerts(state, note = null) {
+    this.alerts = state;
+    const [text, button] = ALERTS[state] ?? ['', ''];
+    $('alerts-text').textContent = note ?? text;
+    $('alerts-go').textContent = button;
+    $('alerts-go').hidden = !button;
+    this.showAlerts();
+  }
+  /** Only the host is told, so only the host is asked. */
+  showAlerts() { $('alerts').hidden = this.isAlone || !this.isHost || !ALERTS[this.alerts]; }
+
   /** A link such as /live?game=checkers has the game chosen already. */
   pickFromLink(id) {
     const radio = [...document.querySelectorAll('[name=pick]')].find((r) => r.value === id);
@@ -113,7 +134,10 @@ export class Interface {
     radio.checked = true;
     document.body.classList.add('is-picked');           // the game was chosen on the page before
     document.querySelector('#home h1').textContent = radio.closest('label').textContent.trim();
+    this.showRules(id);
   }
+  /** On the page before the room: the rules of the game that is chosen. */
+  showRules(id) { for (const rules of document.querySelectorAll('.rules')) rules.hidden = rules.dataset.of !== id; }
 
   pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }
   gameName(id) { return this.games.find((g) => g.id === id)?.name ?? id; }
@@ -167,6 +191,8 @@ export class Interface {
   setLobby(lobby, mySlot) {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
+    this.isHost = lobby.leader === mySlot;
+    this.showAlerts();
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
     this.setLink();
@@ -201,6 +227,7 @@ export class Interface {
 
   setOptions({ game, options, leader }, mySlot) {
     const isLeader = leader === mySlot;
+    this.setRules(game);
     if ($('game').value !== game) $('game').value = game;
     $('game').disabled = !isLeader;
     const offered = this.games.find((g) => g.id === game)?.options ?? [];
@@ -214,6 +241,15 @@ export class Interface {
       label.append(make('span', '', option.label), select);
       return label;
     }));
+  }
+
+  setRules(game) {
+    if (this.rulesOf === game) return;
+    this.rulesOf = game;
+    const { howto = [] } = this.games.find((g) => g.id === game) ?? {};
+    $('howto').hidden = !howto.length;
+    $('howto').open = false;
+    $('howto-lines').replaceChildren(...howto.map((line) => make('li', '', line)));
   }
 
   /** What counts for the leaderboard, said before anybody plays. */
@@ -316,6 +352,8 @@ export class Interface {
   }
 
   showResult({ w, columns, wins, rank }, mySlot, earned = null) {
+    const did = w < 0 ? 'It was a draw' : w === mySlot ? 'I just won' : 'I just lost';
+    $('tell').href = `https://wa.me/?text=${encodeURIComponent(`${did} at ${this.gameName(this.lobby.game)}. Your turn! Tap and you are in the room: ${this.link}`)}`;
     $('earned').hidden = !earned;
     $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
     $('rated').hidden = !rank;

@@ -113,8 +113,9 @@ function dashboard(name, games, { stats, ranked }) {
 ${games.map((g) => dashboardGame(g, stats, ranked)).join('')}<h2>What you earn</h2><p>Support and sponsors pay you on your own pages, so your income is only shown there. OpenGames takes 0%. Views of a sponsor line are not counted; show a sponsor the matches above.</p>`);
 }
 
-const privacy = (contact, ways) => page('Privacy on OpenGames', 'What OpenGames keeps and why.', `<h1>Privacy</h1><p class="lead">You can play without an account. This page says what is kept, and why.</p>
-<h2>Without an account</h2><ul><li>Your name, your results, your points and a key are kept on your own device.</li><li>A ranked match, or a round in a live room when you chose to count it, keeps the name you chose, a public key and the result on our server, to show the leaderboard.</li><li>We count how often each game is played, as one number per day.</li><li>We count visits to each page, as one number per day.</li><li>Your internet address is used to connect you and to stop abuse. It is not written to our database. In a direct match the other player's device sees it; you can turn that off under “Hide my internet address”.</li></ul>
+const ALERTS = '<li>If you ask to be told when your friend arrives, your browser gives us an address for notifications. It stays in the memory of our server for as long as that game is open, and is not written to our database. The notification travels encrypted through the service of the maker of your browser, such as Google, Apple, Mozilla or Microsoft. You can turn it off with the same button.</li><li>What you send on WhatsApp goes from your own phone. We do not see who you send it to.</li>';
+const privacy = (contact, ways, isAlerting) => page('Privacy on OpenGames', 'What OpenGames keeps and why.', `<h1>Privacy</h1><p class="lead">You can play without an account. This page says what is kept, and why.</p>
+<h2>Without an account</h2><ul><li>Your name, your results, your points and a key are kept on your own device.</li><li>A ranked match, or a round in a live room when you chose to count it, keeps the name you chose, a public key and the result on our server, to show the leaderboard.</li><li>We count how often each game is played, as one number per day.</li><li>We count visits to each page, as one number per day.</li><li>Your internet address is used to connect you and to stop abuse. It is not written to our database. In a direct match the other player's device sees it; you can turn that off under “Hide my internet address”.</li>${isAlerting ? ALERTS : ''}</ul>
 <h2>With an account</h2><ul><li>We keep your email address, the name you chose and the public keys of your devices, and when each was added, so your name and rating follow you.</li><li>We keep your points, so they follow you too: the total and your days in a row and, for the last two weeks, how many games you played and won each day, which games, and which missions were done. For the last 30 rounds in live rooms we keep their random numbers, and for each device how much of this it has told us, so that nothing counts twice. Before you sign in, all of this is only on your device.</li><li>We keep nothing else for an account.</li><li>We use the address only to sign you in. No newsletters and no advertising.</li>${ways.email ? '<li>Codes are sent by Resend, which receives your address for that.</li>' : ''}${ways.google ? '<li>If you sign in with Google, Google tells us your email address and learns that you use OpenGames. We ask Google for nothing else and keep no access to your Google account.</li>' : ''}<li>It is kept until you delete the account. “Delete my account” in the app removes the address, the devices, your rating and your points from our server at once. The device you do it on keeps its own copy of the points.</li></ul>
 <h2>Ask or complain</h2><p>${escape(contact)}. You can ask what we keep about you, correct it or have it removed, and you can complain to your data protection authority.</p>`);
 const CONTENT = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', connection: 'close' };
@@ -122,10 +123,11 @@ const html = (status, body) => ({ status, headers: { ...CONTENT, 'content-type':
 const part = (text) => { try { return decodeURIComponent(text); } catch { return null; } };
 
 /* games: [{ id, name, author, files, ... }] from readLibrary. Returns the answer to a path, or null. */
-export function createSite({ games, stats = null, ranked = null, contact = null, ways = { email: true, google: false } }) {
+export function createSite({ games, stats = null, ranked = null, contact = null, ways = { email: true, google: false }, isAlerting = false }) {
   const find = (id) => games.find((g) => g.id === id);
   const routes = [
     [/^\/$/, () => html(200, home(games))],
+    [/^\/404$/, () => missing],                         // also what http.js shows a person who followed a wrong link
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],
     [/^\/covers\/([a-z0-9-]{1,40})$/, (id) => covers.has(id) && { status: 200, headers: { ...CONTENT, 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }, body: covers.get(id) }],
@@ -134,7 +136,7 @@ export function createSite({ games, stats = null, ranked = null, contact = null,
       const g = find(id);
       return g && { status: 200, headers: { ...CONTENT, 'content-type': TYPES[path.extname(g.icon)], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: g.files.get(g.icon) };
     }],
-    ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways))]] : []),
+    ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways, isAlerting))]] : []),
     [/^\/android$/, () => html(200, android)],
     // The app has its own games inside. This is how it learns that the ones here are newer (web/phone.js).
     [/^\/android\/games\.json$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(Object.fromEntries(games.map((g) => [g.id, g.hash]))) })],

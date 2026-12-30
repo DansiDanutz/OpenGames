@@ -34,7 +34,7 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 .mark { font-size: 22px; color: var(--snow); text-decoration: none; padding: 8px; }
 .mark b { color: var(--ember); }
 .is-picked #picks { display: none; }
-.is-alone :is(#rank-note, #board-open, #whatsapp, #copy, #panel h2, #setup > .fill:has(#game), #setup > .fill:has(#humans)) { display: none; }
+.is-alone :is(#rank-note, #board-open, #whatsapp, #copy, #tell, #panel h2, #setup > .fill:has(#game), #setup > .fill:has(#humans)) { display: none; }
 .is-alone #seats { margin-top: 30px; }
 /* The arena keeps its own letters. */
 [data-screen=game][data-game=chestnuts] :is(#hud, #stats, #banner) { font-family: 'Baloo 2 Variable', system-ui, sans-serif; }
@@ -98,7 +98,7 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #panel h2 { font-size: 22px; line-height: 1.2; }
 #room { color: var(--ember); letter-spacing: .06em; }
 #close-panel { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; font-size: 17px; }
-#whatsapp { background: #2fd06b; color: #06230f; box-shadow: 0 4px 0 #15803d; }
+#whatsapp, #tell { background: #2fd06b; color: #06230f; box-shadow: 0 4px 0 #15803d; }
 #whatsapp[inert] { opacity: .5; }
 #copy { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 13px; border-radius: 12px; border: 2px solid var(--line); font-size: 15px; }
 #copy span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--mist); }
@@ -107,8 +107,20 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #seats b { flex: 1; font-weight: 600; }
 #seats span { color: var(--mist); font-size: 15px; }
 #seats .is-away { opacity: .5; }
-#panel, #home { touch-action: pan-y; }
+#panel, #home { touch-action: pan-y pinch-zoom; }
+/* On a small phone the panel is longer than the screen, and nobody may have to look for the button that starts. */
+#start { position: sticky; bottom: 4px; z-index: 1; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 4px 0 #8a5200, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
+#start:active { box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 1px 0 #8a5200, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
+:is(.rules, #howto) summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ember); font-weight: 700; cursor: pointer; }
+:is(.rules, #howto) summary::before { content: '?'; width: 24px; line-height: 24px; border-radius: 50%; background: var(--line); color: var(--snow); font-size: 15px; text-align: center; }
+:is(.rules, #howto) ol { display: grid; gap: 8px; padding: 0 0 6px 22px; font-size: 16px; line-height: 1.4; }
+.rules { width: min(340px, 100%); }
+.rules summary { justify-content: center; }
 #setup { display: grid; gap: 7px; }
+#alerts { display: grid; gap: 6px; }
+#alerts-go { min-height: 44px; padding: 8px 12px; border-radius: 12px; background: var(--line); font-size: 16px; font-weight: 700; }
+#alerts-text { color: var(--mist); font-size: 14px; line-height: 1.35; }
+#alerts-text:empty { display: none; }
 #rank-note { color: var(--mist); font-size: 14px; line-height: 1.35; }
 #setup p { color: var(--mist); font-size: 14px; line-height: 1.3; }
 .exits { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -121,6 +133,7 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 .fill button:disabled { opacity: .35; cursor: default; }
 #result { left: 50%; top: 50%; width: min(420px, calc(100vw - 32px)); visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(.9); transition: opacity .2s, transform .3s cubic-bezier(.2, 1.5, .4, 1), visibility .2s; text-align: center; pointer-events: none; }
 [data-screen=game] #result.is-on { visibility: visible; opacity: 1; transform: translate(-50%, -50%); }
+[data-screen=game] #result.is-on #tell { pointer-events: auto; margin: 4px 0 14px; font-size: 17px; }
 #result h2 { font-size: 36px; line-height: 1.1; color: var(--c); }
 #result table { width: 100%; margin: 14px 0 10px; border-collapse: collapse; font-size: 17px; font-variant-numeric: tabular-nums; }
 #result thead { color: var(--mist); font-size: 14px; }
@@ -163,7 +176,8 @@ body:not([data-game=chestnuts]) :is(#view, #pad, #stick, #drop, #stats, #watchin
 .chip.is-away { opacity: .55; }
 .chip em { position: absolute; left: 50%; top: 30px; font-size: 38px; font-style: normal; animation: bubble 1.6s ease-out both; pointer-events: none; }
 @keyframes bubble { 0% { transform: translate(-50%, 0) scale(.3); } 20% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30px); } }
-select { min-width: 0; max-width: 200px; height: 42px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--night); font-size: 16px; font-weight: 600; }
+select { min-width: 0; max-width: 200px; height: 42px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--line); appearance: none; -webkit-appearance: none; padding-right: 32px; text-overflow: ellipsis; background: var(--night) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c3b6dc' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center; font-size: 16px; font-weight: 600; }
+select option { background: var(--night); color: var(--snow); }
 select:disabled { opacity: .6; }
 #options { display: grid; gap: 7px; }
 #options:empty { display: none; }

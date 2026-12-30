@@ -130,11 +130,29 @@ async function play(id) {
   await page.context().close();
   console.log(`ok  ${id}: ${n} moves by touch, then the other seat`);
 }
+/* On these phones the place of the board is about square, and the words under it change which way it is longer. The
+   board is drawn again for that, also while it still turns into place at the start: it has to end up straight. */
+async function level(id, width, height) {
+  const page = await (await browser.newContext({ ...PHONE, viewport: { width, height } })).newPage();
+  await page.goto(`http://127.0.0.1:${server.port}/play/${id}`);
+  await page.click('#solo');
+  await page.waitForSelector('#termsYes:visible, iframe:visible');
+  if (await page.isVisible('#termsYes')) await page.click('#termsYes');
+  const frame = await (await page.waitForSelector('iframe:visible')).contentFrame();
+  await frame.waitForFunction(() => document.getElementById('board')?.inspect?.().view);
+  await page.waitForTimeout(3000);
+  assert.ok((await state(frame)).isLevel, `${id} is crooked at ${width}x${height}`);
+  const cut = await frame.evaluate(() => [...document.querySelectorAll('#sides b')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+  assert.deepEqual(cut, [], `${id}: names are cut off at ${width}x${height}`);
+  await page.context().close();
+  console.log(`ok  ${id}: straight, with whole names, at ${width}x${height}`);
+}
 let failed = 0;
 for (let i = 0; i < ids.length; i += AT_ONCE) {
   const part = ids.slice(i, i + AT_ONCE);
   (await Promise.allSettled(part.map(play))).forEach((r, k) => { if (r.status === 'rejected') { failed += 1; console.error(`${part[k]}: ${r.reason.stack.slice(0, 900)}`); } });
 }
+for (const id of ids) for (const [w, h] of [[320, 568], [393, 659]]) await level(id, w, h).catch((error) => { failed += 1; console.error(`${id}: ${error.stack.slice(0, 600)}`); });
 await browser.close();
 console.log(failed ? `${failed} games failed.` : 'All games for taking turns work.');
 process.exit(failed ? 1 : 0);

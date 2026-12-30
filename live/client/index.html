@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>__TITLE__</title>
 <meta name="description" content="__ABOUT__">
 <meta name="theme-color" content="#100a20">
@@ -59,6 +59,7 @@
     <button class="main" type="submit">__ENTER__</button>
     <p id="home-error" role="alert"></p>
   </form>
+  __HOWTO__
   <p class="soft">Up to six people, bots for the empty places. Nothing to install.</p>
 </section>
 
@@ -67,6 +68,7 @@
   <h2>Room <span id="room"></span></h2>
   <a id="whatsapp" class="main" target="_blank" rel="noopener">Invite on WhatsApp</a>
   <button id="copy" type="button"><span id="link"></span><b>Copy</b></button>
+  <div id="alerts" hidden><button id="alerts-go" type="button" hidden></button><p id="alerts-text" role="status"></p></div>
   <ul id="seats"></ul>
   <div id="setup">
     <label class="fill"><span>Game</span><select id="game"></select></label>
@@ -76,6 +78,7 @@
     <p id="setup-note"></p>
   </div>
   <p id="rank-note" hidden></p>
+  <details id="howto"><summary>How to play</summary><ol id="howto-lines"></ol></details>
   <button id="start" class="main" type="button">Start</button>
   <div class="exits">
     <button id="board-open" type="button" hidden>Leaderboard</button>
@@ -89,6 +92,7 @@
   <table><thead id="result-head"></thead><tbody id="result-rows"></tbody></table>
   <p id="earned" hidden></p>
   <p id="rated" hidden></p>
+  <a id="tell" class="main" target="_blank" rel="noopener">Tell a friend on WhatsApp</a>
   <p>The next round starts in a moment.</p>
 </section>
 <section id="board" hidden aria-labelledby="board-title">

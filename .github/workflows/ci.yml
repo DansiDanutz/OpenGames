@@ -53,7 +53,9 @@ jobs:
       - run: docker build -f deploy/Dockerfile -t opengames-server .
       - name: The server answers, through Caddy and without rights
         run: |
-          PLAY_DOMAIN=localhost docker compose -f deploy/compose.yml up -d --build
+          # GitHub's machines sometimes hold 127.0.0.2:443 themselves, so the test takes the ports on 127.0.0.1 alone.
+          printf 'services:\n  caddy:\n    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]\n' > "$RUNNER_TEMP/ports.yml"
+          docker compose -f deploy/compose.yml -f "$RUNNER_TEMP/ports.yml" up -d --build
           for i in $(seq 1 30); do curl -ksf https://localhost/health && break; sleep 2; done
           curl -ksf https://localhost/health
           curl -ksf "https://localhost/leaderboard?game=shikaku"
@@ -64,7 +66,7 @@ jobs:
       - name: The same behind a Traefik that is already there
         run: |
           docker network create elsewhere
-          docker run -d --name traefik --network elsewhere -p 80:80 -p 443:443 -v /var/run/docker.sock:/var/run/docker.sock:ro traefik:v3 \
+          docker run -d --name traefik --network elsewhere -p 127.0.0.1:80:80 -p 127.0.0.1:443:443 -v /var/run/docker.sock:/var/run/docker.sock:ro traefik:v3 \
             --providers.docker=true --providers.docker.exposedByDefault=false --entrypoints.web.address=:80 --entrypoints.websecure.address=:443
           export PLAY_DOMAIN=play.test RELEASE=ci TRAEFIK=traefik CURL_OPTIONS=-k
           bash deploy/install-traefik.sh
