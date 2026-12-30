@@ -9,7 +9,8 @@ import { showAdmin } from './admin.js';
 import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom, calledRoom } from './store.js';
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
-import { earn, tell } from './progress.js';
+import { earn, sync, useServer } from './points.js';
+import { tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
 import { describe, drawChoices, readChoices, drawTerms, drawLeaderboard } from './rules.js';
 
@@ -95,6 +96,7 @@ function leave(text) {
   desk.closeGame();
   drawLibrary();
   screen('library');
+  syncPoints();
   if (text) notice(text);
 }
 /* A player is in the game first. The room is open at once, so that one tap sends the invite; whoever opened it chooses
@@ -655,7 +657,10 @@ $('name').onchange = () => { settings.name = $('name').value; $('name').value = 
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
 addEventListener('resize', placeGame);
 // A page that comes back may be a day older, or points came in from a live room.
-for (const [where, what] of [[document, 'visibilitychange'], [globalThis, 'pageshow']]) where.addEventListener(what, () => { if (!document.hidden && library.length && !$('library').hidden) drawLibrary(); });
+for (const [where, what] of [[document, 'visibilitychange'], [globalThis, 'pageshow']]) where.addEventListener(what, () => { if (document.hidden || !library.length || $('library').hidden) return; drawLibrary(); syncPoints(); });
+addEventListener('online', () => syncPoints());
+/* What other devices of the account did in the meantime. */
+function syncPoints() { if (signedIn && account.value) sync().then(() => { if (!$('library').hidden) drawLibrary(); }); }
 new ResizeObserver(placeGame).observe($('stage'));
 desk.onGame((token, msg) => { current?.tables?.get(token)?.receive(msg); });
 desk.onGameGone(() => { if (current && !current.over) { current.session?.close(); current.wire?.close(); current.meeting?.cancel(); current.hasRoom = false; stop(current, 'The game stopped working.'); } });
@@ -708,12 +713,14 @@ desk.alerts?.onCalled((url) => {
 desk.accountOn().then((ways) => {
   if (!ways) return undefined;
   const { host } = new URL(server);
+  useServer(host, library);
   for (const note of document.querySelectorAll('.privacyAt')) note.textContent = `More: https://${host}/privacy`;
-  signedIn = createAccount({ desk, host, ways, changed: () => { $('name').value = settings.name; }, close: () => screen(isInvited ? 'invited' : 'library'), beforeGoogle: () => { myInvite.value = isInvited ? inviteHash : ''; },
+  signedIn = createAccount({ desk, host, ways, changed: () => { $('name').value = settings.name; if (!$('library').hidden) drawLibrary(); }, close: () => { drawLibrary(); screen(isInvited ? 'invited' : 'library'); }, beforeGoogle: () => { myInvite.value = isInvited ? inviteHash : ''; },
     openAdmin: (load) => showAdmin({ load, show: () => { screen('admin'); $('adminTitle').focus(); } }) });
   $('adminBack').onclick = () => { signedIn.draw(); screen('signin'); $('signinTitle').focus(); };
   $('account').onclick = () => { if (current) return; signedIn.draw(); screen('signin'); $('signinTitle').focus(); };
   $('account').hidden = false;
+  if (!$('library').hidden) drawLibrary();
   if (!ticket) return signedIn.refresh();
   screen('signin');
   return signedIn.fromGoogle(ticket);

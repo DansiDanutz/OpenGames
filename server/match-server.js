@@ -10,7 +10,7 @@ import { cleanAlert } from './push.js';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LIMITS = { maxBytes: 26 * 1024, perSecond: 80, bytesPerSecond: 64 * 1024, buffered: 256 * 1024, perAddress: 20, opensPerMinute: 60,
   waitMs: 60 * 60 * 1000, findMs: 10 * 60 * 1000, awayMs: 10 * 60 * 1000, seatMs: 60 * 1000, againMs: 5000, roomMs: 12 * 60 * 60 * 1000, pairMs: 4 * 60 * 60 * 1000, joinTries: 10, invitesPerAddress: 20, pingMs: 30 * 1000, minuteMs: 60 * 1000,
-  ringMs: 60 * 1000, rings: 10, quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 1500, accountsPerMinute: 20, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
+  ringMs: 60 * 1000, rings: 10, quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 1500, accountsPerMinute: 20, pointsPerMinute: 60, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
 const CODE_LENGTH = 8;
 const BACK = /^[A-Z2-9]{8}\.[0-9a-f-]{36}$/;          // the code of a room and the secret of a seat
 const PUB = /^[0-9a-f]{64}$/;
@@ -46,8 +46,8 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   const addressOf = (req) => addressKey((proxies > 0 && String(req.headers['x-forwarded-for'] || '').split(',').at(-proxies)?.trim()) || req.socket.remoteAddress);
   const seen = (address) => {
     const now = Date.now(), old = addresses.get(address);
-    const a = old ?? { address, count: 0, invites: 0, opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, finds: 0, since: now };
-    if (now - a.since > L.minuteMs) Object.assign(a, { opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, finds: 0, since: now });
+    const a = old ?? { address, count: 0, invites: 0, opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, points: 0, finds: 0, since: now };
+    if (now - a.since > L.minuteMs) Object.assign(a, { opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, points: 0, finds: 0, since: now });
     addresses.set(address, a);
     return a;
   };
@@ -138,7 +138,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   }
   /* Rooms that wait for hours without their host must not keep the people of one address from opening another. */
   function closeOldest(address) {
-    for (const room of rooms.values()) if (room.address === address && !room.epoch && room.seats.every((s) => !s.ws)) { closeRoom(room, 'expired'); return; }
+    for (const room of rooms.values()) if (room.address === address && !room.epoch && room.seats[0].alert && room.seats.every((s) => !s.ws)) { closeRoom(room, 'expired'); return; }
   }
   /* Tells both players to connect to each other: for a new match, or again for the one they are playing. */
   function introduce(room, isNew) {
