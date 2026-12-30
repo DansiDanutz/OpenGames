@@ -30,3 +30,21 @@ if (document.documentElement.dataset.app === 'ios') {
   Object.assign(link, { href: '/privacy', textContent: 'Privacy' });
   document.querySelector('.prefs').append(link);
 }
+
+/* Only equal versions of a game can meet online. An app that is older than the website says so, and where the new one is.
+   Nearby and alone it plays on. Without internet there is nothing to compare. */
+const newer = document.getElementById('androidApp');
+async function compare() {
+  const answers = await Promise.all(['/web/games.json', '/android/games.json'].map((where) => fetch(where, { cache: 'no-store', credentials: 'omit' })));
+  if (!answers.every((r) => r.ok)) return;
+  const [{ games }, there] = await Promise.all(answers.map((r) => r.json()));
+  const old = games.filter((g) => there[g.id] !== g.hash);
+  newer.hidden = !old.length;
+  newer.textContent = `This app is too old to play ${old.length === games.length ? 'any game' : old.length === 1 ? old[0].name : `${old.length} of the games`} online. Get the new one`;
+}
+const look = () => compare().catch(() => {});
+if (document.documentElement.dataset.app === 'android') {   // the iPhone's app is renewed by its store
+  addEventListener('online', look);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+  look();
+}

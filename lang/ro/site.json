@@ -124,5 +124,27 @@
   "See the games": "Vezi jocurile",
 
   "If you ask to be told when your friend arrives, your browser gives us an address for notifications. It stays in the memory of our server for as long as that game is open, and is not written to our database. The notification travels encrypted through the service of the maker of your browser, such as Google, Apple, Mozilla or Microsoft. You can turn it off with the same button.": "Dacă ceri să fii anunțat când vine prietenul tău, browserul ne dă o adresă pentru notificări. Ea rămâne în memoria serverului nostru cât timp jocul acela e deschis și nu este scrisă în baza noastră de date. Notificarea circulă criptată prin serviciul producătorului browserului tău, cum ar fi Google, Apple, Mozilla sau Microsoft. O poți opri de la același buton.",
-  "What you send on WhatsApp goes from your own phone. We do not see who you send it to.": "Ce trimiți pe WhatsApp pleacă de pe telefonul tău. Noi nu vedem cui trimiți."
+  "What you send on WhatsApp goes from your own phone. We do not see who you send it to.": "Ce trimiți pe WhatsApp pleacă de pe telefonul tău. Noi nu vedem cui trimiți.",
+  "Get the Android app": "Ia aplicația Android",
+  "OpenGames for Android": "OpenGames pentru Android",
+  "Find a phone next to you and play without internet, also in an airplane.": "Găsește un telefon de lângă tine și joacă fără internet, chiar și în avion.",
+  "Play without internet.": "Joacă fără internet.",
+  "The Android app finds a friend’s phone next to you by Bluetooth. No internet and no account, also in an airplane.": "Aplicația Android găsește prin Bluetooth telefonul unui prieten de lângă tine. Fără internet și fără cont, chiar și în avion.",
+  "Download the Android app": "Descarcă aplicația Android",
+  "Free, about 2 MB, for Android 10 or newer. The file comes from our page on GitHub.": "Gratuită, cam 2 MB, pentru Android 10 sau mai nou. Fișierul vine de pe pagina noastră de GitHub.",
+  "Install it": "Instalează aplicația",
+  "Tap the button above and open the downloaded file.": "Apasă pe butonul de mai sus și deschide fișierul descărcat.",
+  "Android asks whether your browser may install apps. Allow it for this one, then tap Install.": "Android întreabă dacă browserul tău poate instala aplicații. Permite-i pentru aceasta, apoi apasă pe Instalați.",
+  "If Android offers to check the app first, let it.": "Dacă Android propune să verifice întâi aplicația, lasă-l.",
+  "Play with a friend next to you": "Joacă cu un prieten de lângă tine",
+  "Both install the app and turn Bluetooth on. Airplane mode is fine.": "Amândoi instalați aplicația și porniți Bluetooth. Merge și în modul Avion.",
+  "Both open OpenGames and tap": "Amândoi deschideți OpenGames și apăsați pe",
+  "One picks a game and taps the other’s name. The other taps": "Unul alege un joc și apasă pe numele celuilalt. Celălalt apasă pe",
+  "Good to know": "Bine de știut",
+  "A phone is found only while that screen is open. Anybody near can then read the name you play under.": "Un telefon este găsit doar cât timp ecranul acela e deschis. Oricine e aproape poate vedea atunci numele cu care joci.",
+  "Both phones need the same version. The app does not update by itself: for a newer one, download it here again. Your name and results stay.": "Ambele telefoane au nevoie de aceeași versiune. Aplicația nu se actualizează singură: pentru una mai nouă, descarc-o din nou de aici. Numele și rezultatele tale rămân.",
+  "Install it only from this page.": "Instaleaz-o doar de pe această pagină.",
+  "There is no app for the iPhone yet.": "Încă nu există aplicație pentru iPhone.",
+  "Play in the browser": "Joacă în browser",
+  "works there, with a link to your friend.": "merge acolo, cu un link trimis prietenului."
 }

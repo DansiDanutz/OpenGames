@@ -51,7 +51,7 @@ const gameIn = async (page) => { for (;;) { const frame = page.frames().find((f)
 
 /* ---- the pages without scripts */
 const ana = await phone('ro-RO');
-for (const [where, name] of [['/', 'home'], ['/games/tintar', 'game'], ['/creators', 'creators'], ['/creators/DansiDanutz', 'dashboard'], ['/privacy', 'privacy']]) {
+for (const [where, name] of [['/', 'home'], ['/games/tintar', 'game'], ['/creators', 'creators'], ['/creators/DansiDanutz', 'dashboard'], ['/privacy', 'privacy'], ['/android', 'android']]) {
   await ana.goto(at + where);
   assert.equal(await ana.getAttribute('html', 'lang'), 'ro');
   await look(ana, name);
