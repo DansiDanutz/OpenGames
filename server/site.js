@@ -5,10 +5,11 @@ import path from 'node:path';
 import { TYPES } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
 import { covers } from './pictures.js';
+import { letIn } from './embed.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
 const CSS = fs.readFileSync(path.join(import.meta.dirname, 'site.css'));
-const PAGE_POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const PAGE_POLICY = letIn("default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 const ICON_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1e1535"/><circle cx="11" cy="16" r="6" fill="#ff9a08"/><circle cx="21" cy="16" r="6" fill="#19d3ad"/></svg>';
 
