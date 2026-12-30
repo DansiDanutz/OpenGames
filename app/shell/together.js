@@ -8,7 +8,7 @@ const LOOK_MS = 1700, PAUSE_MS = 4500;                  // to see what a move di
 /* Both solve at the same time, so there is no phone to pass. */
 const RACES = ['shikaku'];
 /* The page shows something the other player must not see, so the phone is handed over face down. */
-const SECRET = ['avioane'];
+const SECRET = ['avioane', 'frog-bluff'];
 export const canShare = (game) => !RACES.includes(game.id);
 export const isSecret = (game) => SECRET.includes(game.id);
 const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');

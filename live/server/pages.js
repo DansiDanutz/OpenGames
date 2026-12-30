@@ -9,7 +9,7 @@ import { letIn } from '../../server/embed.js';
 import { DEFAULT_GAME } from './games.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const SHELL_POLICY = letIn("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+const SHELL_POLICY = letIn("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 /* The link of a room also names its game, so the invite is still right when the room is gone. */
 const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})(?:\/([a-z0-9-]{1,40}))?$/i;
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
@@ -26,6 +26,7 @@ const PATCHES = {
   gemhold: [FROM_KIT, FROM_SOUND],
   shikaku: [FROM_KIT, FROM_SOUND, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
   ...Object.fromEntries(['thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'].map((id) => [id, [FROM_KIT, FROM_SOUND, FROM_TURNS]])),
+  'frog-bluff': [FROM_KIT, FROM_SOUND, FROM_TURNS, ["return { type: 'seal', hash };", "return { type: 'seal', hash, ...choice };"]],
   avioane: [
     FROM_KIT,
     FROM_SOUND,

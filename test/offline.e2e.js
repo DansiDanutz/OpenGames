@@ -152,7 +152,7 @@ try {
     await page.waitForSelector('#solo');
     assert.equal(await page.isVisible('#together'), false);
   }
-  for (const { id } of games.filter((g) => has('together') && !['shikaku', 'avioane'].includes(g.id))) {
+  for (const { id } of games.filter((g) => has('together') && !['shikaku', 'avioane', 'frog-bluff'].includes(g.id))) {
     await enter(page, id, '#together');
     await status(page, new RegExp(`^${me}, it is your turn`));
     assert.equal(await page.locator('iframe.game:not(.away)').count(), 1);

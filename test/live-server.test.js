@@ -33,7 +33,7 @@ test('two people meet in a room by its link, and each gets the game of the room'
   const ann = await connect(port);
   ann.send(join(1, null, 'shikaku'));
   const { room } = await ann.until('hi');
-  assert.deepEqual((await ann.until('games')).games.map((g) => g.id), ['chestnuts', 'avioane', 'checkers', 'flipside', 'gemhold', 'shikaku', 'starfall', 'supernova', 'thin-ice', 'tintar']);
+  assert.deepEqual((await ann.until('games')).games.map((g) => g.id), ['chestnuts', 'avioane', 'checkers', 'flipside', 'frog-bluff', 'gemhold', 'shikaku', 'starfall', 'supernova', 'thin-ice', 'tintar']);
   const page = await (await fetch(`${at}/live/${room}`)).text();
   assert.match(page, /<title>Play Shikaku with me<\/title>/);
   assert.match(page, /data-game="shikaku"/);

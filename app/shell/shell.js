@@ -10,7 +10,7 @@ import { account, settings, identity, record, soloKey, addResult, lastTerms, sav
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
 import { earn, sync, useServer } from './points.js';
-import { tell } from './progress.js';
+import { dayOf, tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
 import { describe, drawChoices, readChoices, drawTerms, drawLeaderboard } from './rules.js';
 
@@ -35,6 +35,7 @@ function say(text) { $('status').textContent = text; $('status').classList.toggl
 function screen(name) {
   document.body.dataset.screen = name;
   for (const id of SCREENS) $(id).hidden = id !== name;
+  if (name !== 'match' && name !== 'library') desk.install?.hide();
 }
 let noticeTimer;
 function notice(text) {
@@ -67,7 +68,7 @@ function drawLibrary() {
         el('p', { className: 'facts', textContent: `1 or 2 players, about ${game.minutes} min. By ${game.author}, ${game.license} license.` }),
         el('p', { className: 'facts', textContent: history || 'Not played yet.' }), ...creatorLines(game)),
       el('div', { className: 'actions' }, el('button', { className: 'go', type: 'button', textContent: 'Play', ariaLabel: `Play ${game.name}`, onclick: () => enter(game) })),
-      el('button', { type: 'button', className: 'ranks', onclick: () => showLeaderboard(game) }, podium(), 'Leaderboard'));
+      el('button', { type: 'button', className: 'ranks', onclick: () => showLeaderboard('game', game) }, podium(), 'Leaderboard'));
   }));
 }
 const SHARED = { whatsapp: 'WhatsApp is opening. Choose your friend there and send it.', message: 'The invite is copied.', code: 'The code is copied.' };
@@ -286,23 +287,43 @@ function askRules(mine, { terms, name }) {
     $('termsTitle').focus();
   });
 }
-async function showLeaderboard(game) {
-  $('boardTitle').textContent = `${game.name} leaderboard`;
+/* Of one game, of all games together, or of the daily missions. */
+const LEAVERS = 'Players who leave more than one match in five are not shown.';
+const BOARDS = {
+  game: { note: `Everyone starts with a rating of 1200. Beating a stronger player is worth more. ${LEAVERS}`, empty: 'Nobody has finished a ranked match yet.' },
+  all: { note: `Matches with other people in all games count, when you choose it. A win gives 3, a draw gives 1. A loss costs nothing. ${LEAVERS}`, empty: 'Nobody has finished a ranked match yet.', join: () => 'You are not on it yet. Play a match with another person to get on it.' },
+  missions: { note: 'Who did the most missions in the last seven days. There are new ones every day.', empty: 'Nobody has done a mission this week.', join: () => (account.value ? 'You are not on it yet. Do a mission of today to get on it.' : 'Only signed-in players are on it.') },
+};
+let boardAsked = 0;
+async function showLeaderboard(kind, game = null) {
+  const mark = ++boardAsked, { note, empty, join } = BOARDS[kind];
+  $('boardTitle').textContent = game ? `${game.name} leaderboard` : 'All players';
+  $('boardTabs').hidden = !!game;
+  $('tabGames').ariaPressed = String(kind === 'all');
+  $('tabMissions').ariaPressed = String(kind === 'missions');
+  $('boardNote').textContent = note;
   $('boardRows').replaceChildren();
   $('boardText').textContent = 'Loading';
-  $('boardTable').hidden = true;
-  screen('board');
-  $('boardTitle').focus();
+  $('boardTable').hidden = $('boardMe').hidden = true;
+  if ($('board').hidden) { screen('board'); $('boardTitle').focus(); }
   try {
-    const [{ players }, me] = await Promise.all([desk.leaderboard(game.id), identity()]);
-    if ($('boardTitle').textContent !== `${game.name} leaderboard`) return;
-    $('boardText').textContent = players.length ? '' : 'Nobody has finished a ranked match yet.';
+    if (kind === 'missions' && account.value) await sync();        // what was done just now counts too
+    const mine = account.value?.id ?? (await identity()).pub;
+    const { players, total, me } = await desk.leaderboard(game ? { game: game.id } : { me: mine, ...(kind === 'missions' ? { day: dayOf() } : {}) });
+    if (mark !== boardAsked) return;
+    $('boardText').textContent = players.length ? '' : empty;
     $('boardTable').hidden = !players.length;
-    drawLeaderboard($('boardRows'), players, account.value?.id ?? me.pub);
+    drawLeaderboard($('boardHead'), $('boardRows'), kind, players, mine);
+    $('boardMe').textContent = game ? '' : me ? `You are number ${me.place} of ${total}.` : join();
+    $('boardMe').hidden = !!game;
   } catch {
-    $('boardText').textContent = 'The leaderboard cannot be reached. Check your internet connection and try again.';
+    if (mark === boardAsked) $('boardText').textContent = 'The leaderboard cannot be reached. Check your internet connection and try again.';
   }
 }
+$('tabGames').onclick = () => showLeaderboard('all');
+$('tabMissions').onclick = $('missionRanks').onclick = () => showLeaderboard('missions');
+$('everyoneArt').append(podium());
+$('everyone').onclick = () => showLeaderboard('all');
 $('boardBack').onclick = () => screen('library');
 async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket = undefined, kept = null) {
   if (current) return;
@@ -313,6 +334,7 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
   const { pub } = await identity();
   if (!still()) return;
   const { isInvite } = ask;
+  if (ask.t === 'join') desk.install?.invited();
   if (kept && !(await takeUp(mine, kept, still))) return;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
   const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
@@ -379,6 +401,7 @@ function closed(mine, reason) {
   session.close();
   stop(mine, reason === 'left' ? `${theirName(mine)} left.` : reason === 'taken' ? TEXT.taken : 'The connection was lost.');
   report(mine, session.transcript());
+  if (reason === 'left' && mine.hasMoved) offerInstall();
 }
 /* Opens the game's page and waits until it answers. False when the player left in the meantime. */
 async function openTable(mine, mode, still, beside = false) {
@@ -388,6 +411,7 @@ async function openTable(mine, mode, still, beside = false) {
   if (!beside) mine.tables = new Map();
   mine.tables.set(token, mine.table);
   screen('match');
+  desk.install?.hide();
   $('mode').textContent = mode;
   say('Starting the game');
   $('leave').textContent = 'Leave';
@@ -404,6 +428,14 @@ async function openTable(mine, mode, still, beside = false) {
   try { await Promise.race([mine.table.ready, new Promise((_, no) => { late = setTimeout(() => no(new Error('The game did not load. Check your internet connection and try again.')), OPEN_MS); })]); }
   finally { clearTimeout(slow); clearTimeout(late); }
   return still();
+}
+/* So that the match goes on when the phone throws this page away. Its notes, such as a hidden fleet, stay in this tab.
+   Without them a game with a secret cannot go on. */
+function keepMatch(mine) {
+  const { session, table: { notes } } = mine;
+  if (!session || mine.nearby || (isSecret(mine.game) && !notes)) return;
+  const saved = session.saved();
+  myMatch.value = saved && { ...saved, matchNo: mine.matchNo, ...(notes ? { notes } : {}), ...(mine.solo ? { alone: mine.game.id, hash: mine.game.hash } : {}) };
 }
 /* What happens during a match, the same with a person and with the computer. */
 const during = (mine, still) => ({
@@ -428,8 +460,7 @@ const during = (mine, still) => ({
     mine.said = null;
     keep(mine);
   },
-  // What only the game's page knows, such as a hidden fleet, is gone with the page. Such a match cannot go on.
-  changed: () => { if (still() && !mine.nearby && !isSecret(mine.game)) { const saved = mine.session.saved(); myMatch.value = saved && { ...saved, matchNo: mine.matchNo, ...(mine.solo ? { alone: mine.game.id, hash: mine.game.hash } : {}) }; } },
+  changed: () => { if (still()) keepMatch(mine); },
   entry: ({ player }) => { if (player !== mine.seat) mine.heard = Date.now(); else mine.hasMoved = true; },
   ended: ({ score }) => drawScore(mine, score),
   over: ({ result, me: seat, transcript }) => finish(mine, result, seat, transcript),
@@ -453,6 +484,8 @@ async function playAlone(game, terms, kept = null) {
     if (!(await openTable(mine, 'Against the computer', still))) return;
     mine.session = new Solo({ table: mine.table, game, terms, name: settings.name || 'Player', sound: settings.sound, on: during(mine, still) });
     mine.table.onMove = (move) => mine.session.play(move);
+    mine.table.notes = kept?.notes;
+    mine.table.onNotes = () => { if (still() && mine.started) keepMatch(mine); };
     await mine.session.open(kept);
   } catch (error) { if (still()) leave(error.message); }
 }
@@ -504,6 +537,7 @@ async function playTogether(game, terms) {
         // The phone keeps the points of its owner, who is the first player.
         if (!(winner === 1 && result.reason === 'resigned')) showEarned(mine, winner === null ? 'draws' : winner === 0 ? 'wins' : 'losses');
         offerAgain(mine);
+        offerInstall();
         $('again').focus();
       },
       failed: (reason) => { if (still()) { if (mine.started) stop(mine, reason); else leave(reason); } },
@@ -566,6 +600,7 @@ async function takeUp(mine, kept, still) {
   const me = await identity(), isHost = kept.players[0].pub === me.pub;
   try {
     if (!(await openTable(mine, 'Connecting again', still))) return false;
+    mine.table.notes = kept.notes;
     if (await newSession(mine, { host: isHost, still, me }).goOn(kept)) { if (still()) say('Connecting again'); return still(); }
   } catch (error) { console.info('The match could not go on:', error.message); }
   if (!still()) return false;
@@ -582,6 +617,7 @@ function newSession(mine, { still, me, ...how }) {
     ...during(mine, isMine),
   } });
   mine.table.onMove = (move) => session.play(move);
+  mine.table.onNotes = () => { if (isMine() && mine.started) keepMatch(mine); };
   return session;
 }
 async function playNew(mine, met, { wire, me, mode, still, isNow }) {
@@ -605,6 +641,9 @@ function showAsked(mine) {
   say(`${theirName(mine)} wants to play again.`);
   $('again').textContent = 'Yes, play again';
 }
+/* Whoever came by an invite may want the app now. The result is read first. */
+const INSTALL_MS = 1800;
+const offerInstall = () => desk.install?.offer({ delay: INSTALL_MS });
 /* While both are here a rematch is one tap for each. Once the other one has left, or after a match against the computer,
    one tap opens a new game with the same rules and WhatsApp to send it. */
 function offerTell(mine) {
@@ -666,6 +705,7 @@ function finish(mine, result, seat, transcript) {
   if (!(outcome === 'losses' && result.reason === 'resigned')) showEarned(mine, outcome);
   report(mine, transcript);
   offerAgain(mine);
+  offerInstall();
   ($('again').hidden ? $('leave') : $('again')).focus();
 }
 /* A lost match stays on the screen, so the player can read why. It does not count. */

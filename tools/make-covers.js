@@ -11,7 +11,7 @@ const ROOT = path.join(import.meta.dirname, '..'), OUT = path.join(ROOT, 'server
 const WIDTH = 720, HEIGHT = 480, SETTLE_MS = 1100, WAIT_MS = 15_000, AT_ONCE = 5;
 /* How many moves to make before the picture, and which board it shows. */
 const PLAN = { chestnuts: {}, gemhold: { moves: 5 }, avioane: { moves: 5, board: '#mine' }, shikaku: { moves: 6, board: '.fit' },
-  'thin-ice': { moves: 4 }, supernova: { moves: 11 }, flipside: { moves: 7 }, starfall: { moves: 9 }, tintar: { moves: 8 }, checkers: { moves: 9 } };
+  'thin-ice': { moves: 4 }, supernova: { moves: 11 }, flipside: { moves: 7 }, starfall: { moves: 9 }, tintar: { moves: 8 }, checkers: { moves: 9 }, 'frog-bluff': { moves: 4 } };
 
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
 const live = await createLive({ games });
@@ -21,8 +21,8 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsa
 /* The game's own bot chooses, so the board looks like a real match. */
 const botMove = (frame) => frame.evaluate(() => import('./rules.js').then((rules) => {
   const { view, me } = document.getElementById('board').inspect();
-  const move = view.turn === me ? rules.bot(view, me, Math.random, { options: { level: 'hard' }, notes: {} }) : null;
-  if (move) globalThis.opengames.send({ t: 'move', move });
+  const notes = {}, move = view.turn === me ? rules.bot(view, me, Math.random, { options: { level: 'hard' }, notes }) : null;
+  if (move) globalThis.opengames.send({ t: 'move', move: { ...move, ...notes.sealed?.[move.hash] } });
 }));
 async function drawBlocks(page, frame, count) {
   const { x, y } = await (await page.$('#table iframe')).boundingBox();

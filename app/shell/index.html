@@ -20,12 +20,14 @@
     <svg class="thread" viewBox="0 0 600 90" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="18"/><circle class="p1" cx="570" cy="45" r="18"/></svg>
   </section>
   <button type="button" id="nearbyOpen" class="go big" hidden>Find nearby phones<small>Play with a friend next to you, without internet</small></button>
+  <button type="button" id="everyone"><span id="everyoneArt"></span><span><b>All players</b><small>Leaderboards of all games and of daily missions</small></span></button>
   <section id="today" aria-labelledby="todayTitle">
     <div class="rank"><b id="level" aria-hidden="true"></b><div><h2 id="levelName"></h2><progress id="levelBar" aria-labelledby="levelName"></progress><p id="levelText"></p></div></div>
     <h2 id="todayTitle">Missions of today</h2>
     <p id="streak"></p>
     <ul id="missions"></ul>
     <p id="allDone" class="small"></p>
+    <button type="button" id="missionRanks" class="link">Leaderboard of daily missions</button>
     <p class="small"><span id="pointsWhere"></span> A day off once a week keeps your days in a row.</p>
   </section>
   <section aria-labelledby="gamesTitle">
@@ -86,9 +88,11 @@
 <main id="board" hidden>
   <div class="sheet wide">
     <h1 id="boardTitle" tabindex="-1"></h1>
+    <div id="boardTabs" class="row even" hidden><button type="button" id="tabGames">All games</button><button type="button" id="tabMissions">Daily missions</button></div>
     <p id="boardText" role="status"></p>
-    <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
-    <p class="small">Everyone starts with a rating of 1200. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
+    <table id="boardTable"><thead><tr id="boardHead"></tr></thead><tbody id="boardRows"></tbody></table>
+    <p id="boardMe" hidden></p>
+    <p class="small"><span id="boardNote"></span></p>
     <div class="row"><button type="button" id="boardBack">Back to games</button></div>
   </div>
 </main>
@@ -97,9 +101,9 @@
   <div class="sheet">
     <h1 id="signinTitle" tabindex="-1">Account</h1>
     <p id="signinText"></p>
-    <div id="step-google" hidden><button type="button" class="go big" id="googleGo">Continue with Google</button><p class="small" id="googleNote">We keep your email address, your name and your points, only for this. <span class="privacyAt"></span></p></div>
+    <div id="step-google" hidden><button type="button" class="go big" id="googleGo">Continue with Google</button><p class="small" id="googleNote">We keep your email address, your name and your points, only for this. Your name and how many missions you do are shown on the leaderboard of daily missions. <span class="privacyAt"></span></p></div>
     <form id="step-email"><label for="emailInput">Your email</label><input id="emailInput" type="email" autocomplete="email" maxlength="200" required><button class="go">Send me a code</button>
-      <p class="small">We keep your email address, your name and your points, only for this. No passwords, no newsletters. <span class="privacyAt"></span></p></form>
+      <p class="small">We keep your email address, your name and your points, only for this. No passwords, no newsletters. Your name and how many missions you do are shown on the leaderboard of daily missions. <span class="privacyAt"></span></p></form>
     <form id="step-code" hidden><label for="codeInput">Code</label><input id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required><button class="go">Sign in</button><button type="button" id="codeAgain">Another address</button></form>
     <div id="step-in" hidden><div class="row"><button type="button" id="accountLeave">Sign out</button><button type="button" id="accountRemove">Delete my account</button><button type="button" id="adminOpen" hidden>Admin</button></div></div>
     <p id="signinNote" role="status"></p>

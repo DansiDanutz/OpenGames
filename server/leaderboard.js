@@ -1,4 +1,4 @@
-/* One leaderboard per game. A match between two computers counts only when a referee has replayed the whole signed match;
+/* One leaderboard per game, and one of all games together. A match between two computers counts only when a referee has replayed the whole signed match;
    a round of a live room was run by this server, so its result is known (live, below).
    There is no money here: a place on the board is all there is to win. */
 import { DatabaseSync } from 'node:sqlite';
@@ -9,6 +9,7 @@ import { cleanName } from '../app/shell/session.js';
 const START = 1200, K = 32, DAY_MS = 24 * 60 * 60 * 1000;
 const LIMITS = { perPairPerDay: 5, top: 50, queue: 40, refereeMs: 60_000, minFinished: 0.8, newPlayer: 5, rankSameAddress: false };
 const MAX_ENTRIES = 6000;
+const WIN = 3, DRAW = 1;                               // on the leaderboard of all games: a loss costs nothing
 const isHex64 = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x);
 
 /* How many points the first player gains. `score` is 1 for a win, 0.5 for a draw, 0 for a loss. */
@@ -65,6 +66,14 @@ export function createLeaderboard({ file, library, limits = {}, referee = askRef
     top: db.prepare(`SELECT pub, name, rating, wins, losses, draws, unfinished FROM players WHERE game = ? AND wins + losses + draws > 0
       AND (wins + losses + draws + unfinished < ? OR wins + losses + draws >= ? * (wins + losses + draws + unfinished)) ORDER BY rating DESC, wins DESC, pub LIMIT ?`),
   };
+  /* Everybody once, with the results of all games together. The name is the one of the game somebody played most. */
+  const EVERYBODY = `WITH one AS (SELECT pub, name, max(wins + losses + draws) AS most, sum(wins) AS wins, sum(losses) AS losses, sum(draws) AS draws,
+      sum(wins + losses + draws) AS played, sum(unfinished) AS unfinished, sum(wins + losses + draws > 0) AS games FROM players GROUP BY pub),
+    ranked AS (SELECT row_number() OVER (ORDER BY ${WIN} * wins + ${DRAW} * draws DESC, wins DESC, played, pub) AS place, count(*) OVER () AS total,
+      pub, name, ${WIN} * wins + ${DRAW} * draws AS score, wins, losses, draws, games FROM one
+      WHERE played > 0 AND (played + unfinished < ? OR played >= ? * (played + unfinished)))`;
+  q.all = db.prepare(`${EVERYBODY} SELECT * FROM ranked WHERE place <= ? ORDER BY place`);
+  q.place = db.prepare(`${EVERYBODY} SELECT * FROM ranked WHERE pub = ?`);
   let waiting = 0, chain = Promise.resolve();
 
   /* Why this is not a ranked match of this ticket, or '' when it is. */
@@ -178,6 +187,11 @@ export function createLeaderboard({ file, library, limits = {}, referee = askRef
       return out;
     },
     top: (game) => q.top.all(game, L.newPlayer, L.minFinished, L.top).map((p) => ({ ...p })),
+    /* The best of all games together: { players, total, me }. me is the row of that player, also far down, or null. */
+    overall(pub = null) {
+      const clean = ({ total, ...p }) => p, players = q.all.all(L.newPlayer, L.minFinished, L.top), me = pub && q.place.get(L.newPlayer, L.minFinished, pub);
+      return { players: players.map(clean), total: players[0]?.total ?? 0, me: me ? clean(me) : null };
+    },
     /* A device that signs in brings its points. Where the account already has some, its rating stays and the numbers are added. */
     move({ from, to }) {
       if (from === to) return;

@@ -1,6 +1,7 @@
 /* What the app's main process does on a computer, done by the browser: opens games in a locked frame, asks the
    match server, copies invites, and offers to install the app. */
 import * as alerts from '/web/alerts.js';
+import * as install from '/web/install.js';
 import { inviteText, resultText, whatsappUrl } from '/app/shell/invite.js';
 import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
@@ -96,7 +97,8 @@ globalThis.desk = {
   },
   /* The admin view opens in a browser only. */
   canAdmin: true,
-  leaderboard: (id) => ask(`/leaderboard?game=${find(id).id}`),
+  /* { game } for one game, { me } for all games together with the place of this player, { me, day } for the daily missions. */
+  leaderboard: ({ game, me, day }) => ask(`/leaderboard?${new URLSearchParams(game ? { game: find(game).id } : day ? { of: 'missions', me, day } : { me })}`),
   async openLink(id, kind) {
     const game = find(id), url = kind === 'support' ? game.support : game.sponsor?.url;
     if (!url) throw new Error('unknown link');
@@ -111,6 +113,8 @@ globalThis.desk = {
   async tell(id, result) { open(whatsappUrl(resultText({ game: find(id), server: location.origin, result })), '_blank', 'noopener,noreferrer'); },
   /* A notification when the friend arrives. The app on a phone (web/phone.js) has none. */
   alerts: document.documentElement.dataset.app ? null : alerts,
+  /* Offers the app to somebody who came by an invite and has played. */
+  install,
   onGame(fn) { onGame = fn; },
   onGameGone(fn) { onGone = fn; },
 };
@@ -166,19 +170,4 @@ if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   /
   }).then(() => { saved.textContent = 'Saved on this device. You can also play without internet.'; }).catch(() => { saved.hidden = true; });
 }
 
-/* Chrome and Android offer to install the app; on an iPhone the person does it from the Share menu. */
-const isInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const install = document.getElementById('install');
-const help = document.getElementById('installHelp');
-let offer = null;
-addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); offer = event; install.hidden = isInstalled; });
-addEventListener('appinstalled', () => { install.hidden = help.hidden = true; });
-install.hidden = isInstalled || !isApple;
-install.onclick = async () => {
-  if (!offer) { help.hidden = !help.hidden; return; }
-  const asked = offer;
-  offer = null;
-  await asked.prompt();
-  install.hidden = (await asked.userChoice).outcome === 'accepted';
-};
+install.useButton(document.getElementById('install'));
