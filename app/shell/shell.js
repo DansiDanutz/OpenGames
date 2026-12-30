@@ -237,7 +237,7 @@ const nearby = desk.nearby ? createNearby({ line: desk.nearby, on: {
     $('nearbyFix').textContent = button;
     if (needs) drawPhones([]);
   },
-  phones: (phones) => drawPhones(phones),
+  phones: (phones) => drawPhones(phones.map((p) => ({ ...p, name: shownName(p.name) }))),
   asked({ key }) {
     const game = library.find((g) => `${g.id}@${g.hash}` === key);
     if (!game || current) return null;
@@ -467,7 +467,7 @@ const during = (mine, still) => ({
     mine.agreed = agreed; mine.result = null;
     mine.ranked = agreed.ranked; mine.rounds = agreed.rounds; mine.seat = seat; mine.heard = Date.now();
     drawScore(mine, score);
-    players.forEach((p, i) => { $(`p${i}`).textContent = `${shownName(p.name)}${i === seat ? ' (you)' : ''}`; });
+    players.forEach((p, i) => { $(`p${i}`).className = mine.solo && i !== seat ? '' : 'person'; $(`p${i}`).textContent = `${shownName(p.name)}${i === seat ? ' (you)' : ''}`; });
     say('Playing');
     $('leave').textContent = 'Give up';
     mine.isHard = agreed.options?.level === 'hard';
@@ -533,7 +533,7 @@ async function playTogether(game, terms) {
         if (!still()) return;
         mine.rounds = agreed.rounds;
         $('rules').textContent = describe(game, agreed, true);
-        players.forEach((p, i) => { names[i] = p.name; $(`p${i}`).textContent = p.name; });
+        players.forEach((p, i) => { names[i] = p.name; $(`p${i}`).className = ''; $(`p${i}`).textContent = p.name; });
         drawScore(mine, [0, 0]);
         $('leave').textContent = 'Give up';
         mine.started = true;
@@ -689,7 +689,9 @@ function showAsked(mine) {
 }
 /* Whoever came by an invite may want the app now. The result is read first. */
 const INSTALL_MS = 1800;
-const offerInstall = () => desk.install?.offer({ delay: INSTALL_MS });
+/* On a low screen the steps would lie over the board and over "Report or block this player", so there they come when asked for. */
+const LOW_PX = 760;
+const offerInstall = () => desk.install?.offer({ delay: INSTALL_MS, brief: innerHeight < LOW_PX });
 /* While both are here a rematch is one tap for each. Once the other one has left, or after a match against the computer,
    one tap opens a new game with the same rules and WhatsApp to send it. */
 function offerTell(mine) {
@@ -836,7 +838,7 @@ let isInvited = !!invite;
 if (invite) {
   const { game, code, terms, by } = invite;
   $('invitedTitle').textContent = game.name;
-  $('invitedText').textContent = `${by || 'A friend'} invites you to play.`;
+  $('invitedText').textContent = `${shownName(by) || 'A friend'} invites you to play.`;
   showGame('invited', game);
   $('invitedTerms').hidden = !terms;
   drawTerms($('invitedTerms'), $('invitedRules'), game, terms ?? cleanTerms(game.options, {}));
