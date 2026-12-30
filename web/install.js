@@ -63,7 +63,7 @@ function show({ brief = false } = {}) {
   document.body.append(card);
 }
 /* This visit began with an invite. The tab remembers it, also when a phone throws the page away. */
-export const invited = () => sessionStorage.setItem(INVITED, 'yes');
+export const invited = () => { if (!isApp) sessionStorage.setItem(INVITED, 'yes'); };
 /* After a match. brief: the steps come only when asked for, where the next round starts by itself. */
 export function offer({ brief = false, delay = 0 } = {}) {
   hide();

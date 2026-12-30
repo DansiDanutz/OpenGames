@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "OpenGames folosește Bluetooth ca să găsească telefonul unui prieten de lângă tine, ca să puteți juca fără internet.";
+"NSLocalNetworkUsageDescription" = "Când prietenul tău e în aceeași rețea Wi-Fi, OpenGames leagă telefoanele direct, ca mutările să ajungă mai repede.";

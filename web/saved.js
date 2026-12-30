@@ -32,7 +32,8 @@ async function styleOf(path) {
   return withFiles(whole, path);
 }
 
-export async function isSaved(game) { return 'caches' in globalThis && Boolean(await saved(`/table/${game.id}/${game.page}`)); }
+/* The app on a phone has every file inside it and saves none. On an iPhone the question alone once never got an answer. */
+export async function isSaved(game) { return !document.documentElement.dataset.app && 'caches' in globalThis && Boolean(await saved(`/table/${game.id}/${game.page}`)); }
 
 export async function wholePage(game) {
   const home = `/table/${game.id}/${game.page}`, page = new DOMParser().parseFromString(await textOf(home), 'text/html');
