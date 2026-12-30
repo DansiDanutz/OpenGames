@@ -91,7 +91,7 @@ test('every game, and every text that stands in a page, has Romanian', () => {
     for (const [, text] of html.matchAll(/ (?:aria-label|placeholder|title|alt)="([^"]+)"/g)) need(text);
   }
   const site = createSite({ games, contact: 'us@example.org', isAlerting: true, ways: { email: true, google: true } });
-  for (const at of ['/', '/privacy', ...games.map((g) => `/games/${g.id}`)]) for (const [, text] of (site(at)?.body ?? '').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)</g)) need(text.replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)));
+  for (const at of ['/', '/privacy', '/android', ...games.map((g) => `/games/${g.id}`)]) for (const [, text] of (site(at)?.body ?? '').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)</g)) need(text.replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)));
   assert.deepEqual([...missing].filter((t) => !names.has(t)), [], 'add these to lang/ro (English is shown until then)');
 });
 test('the lists are written with the right letters and use only what their key has', () => {
