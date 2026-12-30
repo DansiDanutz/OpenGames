@@ -20,6 +20,14 @@
     <svg class="thread" viewBox="0 0 600 90" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="18"/><circle class="p1" cx="570" cy="45" r="18"/></svg>
   </section>
   <button type="button" id="nearbyOpen" class="go big" hidden>Find nearby phones<small>Play with a friend next to you, without internet</small></button>
+  <section id="today" aria-labelledby="todayTitle">
+    <div class="rank"><b id="level" aria-hidden="true"></b><div><h2 id="levelName"></h2><progress id="levelBar" aria-labelledby="levelName"></progress><p id="levelText"></p></div></div>
+    <h2 id="todayTitle">Missions of today</h2>
+    <p id="streak"></p>
+    <ul id="missions"></ul>
+    <p id="allDone" class="small"></p>
+    <p class="small">Points are for fun and stay on this device. A day off once a week keeps your days in a row.</p>
+  </section>
   <section aria-labelledby="gamesTitle">
     <h2 id="gamesTitle">Games</h2>
     <ul id="games" class="games"></ul>
@@ -78,8 +86,8 @@
   <div class="sheet wide">
     <h1 id="boardTitle" tabindex="-1"></h1>
     <p id="boardText" role="status"></p>
-    <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
-    <p class="small">Everyone starts at 1200 points. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
+    <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
+    <p class="small">Everyone starts with a rating of 1200. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
     <div class="row"><button type="button" id="boardBack">Back to games</button></div>
   </div>
 </main>
@@ -131,6 +139,7 @@
     <p class="player p1"><span id="p1"></span></p>
   </div>
   <div class="status"><p id="status" role="status"></p><p id="rules" class="small"></p><button id="again" class="go" type="button" hidden>Play again</button><button id="leave" type="button">Give up</button></div>
+  <p id="earned" role="status" hidden></p>
   <div id="stage"><div id="cover" hidden><h2 id="coverTitle"></h2><p>Only this player may look now.</p><button type="button" id="coverGo" class="go">I have the phone</button></div></div>
 </main>
 <div id="notice" role="alert"></div>

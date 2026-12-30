@@ -35,5 +35,6 @@ dialog .tools button{flex:1 1 40%;padding:8px 10px}dialog #tell{flex-basis:100%;
 #points{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0 0 10px;text-align:left}
 #points dt{color:var(--muted)}#points dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #points .sum{padding-top:6px;color:inherit;font-weight:800;font-size:19px}
+#earned{margin:0 0 8px}#earned b{color:var(--gold)}
 #best{margin:0 0 8px;color:var(--muted)}
 @media (max-width:640px){.levels{grid-template-columns:repeat(5,1fr)}.ways button,.button{padding:8px 6px;font-size:15px}.tools button{padding:8px 13px}}

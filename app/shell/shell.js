@@ -8,6 +8,8 @@ import { createAccount } from './account.js';
 import { showAdmin } from './admin.js';
 import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom } from './store.js';
 import { readInvite } from './invite.js';
+import { drawToday } from './today.js';
+import { earn, tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
 import { describe, drawChoices, readChoices, drawTerms, drawLeaderboard } from './rules.js';
 
@@ -56,6 +58,7 @@ function creatorLines(game) {
   ];
 }
 function drawLibrary() {
+  drawToday(library, (id) => enter(library.find((g) => g.id === id)));
   $('games').replaceChildren(...library.map((game) => {
     const history = [played(record(game.id), 'on this computer'), played(record(soloKey(game.id)), 'against the computer')].filter(Boolean).join(' ');
     return el('li', {}, el('img', { className: 'art', src: `/icons/${game.id}`, alt: '' }),
@@ -320,6 +323,7 @@ async function openTable(mine, mode, still, beside = false) {
   say('Starting the game');
   $('leave').textContent = 'Leave';
   $('again').hidden = true;
+  $('earned').hidden = true;
   for (const id of ['p0', 'p1', 'score', 'rules']) $(id).textContent = '';
   $('cover').hidden = true;
   await desk.openGame(mine.game.id, token, { beside });
@@ -339,13 +343,14 @@ const during = (mine, still) => ({
     players.forEach((p, i) => { $(`p${i}`).textContent = `${p.name}${i === seat ? ' (you)' : ''}`; });
     say('Playing');
     $('leave').textContent = 'Give up';
-    mine.started = true; mine.over = mine.iAsk = mine.theyAsk = false;
+    mine.isHard = agreed.options?.level === 'hard';
+    mine.started = true; mine.hasMoved = mine.over = mine.iAsk = mine.theyAsk = false;
     if (mine.solo) return;
     mine.them = players[1 - seat].name;
     mine.matchNo = mine.nextNo;
     keep(mine);
   },
-  entry: ({ player }) => { if (player !== mine.seat) mine.heard = Date.now(); },
+  entry: ({ player }) => { if (player !== mine.seat) mine.heard = Date.now(); else mine.hasMoved = true; },
   ended: ({ score }) => drawScore(mine, score),
   over: ({ result, me: seat, transcript }) => finish(mine, result, seat, transcript),
   lost: () => { if (!still()) return; mine.isLive = false; say('The connection was lost. Connecting again.'); mine.meeting.link(); },
@@ -416,12 +421,14 @@ async function playTogether(game, terms) {
         const { winner } = result;
         say(winner === null ? 'It is a draw.' : `${names[winner]} wins.${result.reason === 'resigned' ? ` ${names[1 - winner]} gave up.` : ''}`);
         drawScore(mine, result.score);
+        // The phone keeps the points of its owner, who is the first player.
+        if (!(winner === 1 && result.reason === 'resigned')) showEarned(mine, winner === null ? 'draws' : winner === 0 ? 'wins' : 'losses');
         offerAgain(mine);
         $('again').focus();
       },
       failed: (reason) => { if (still()) { if (mine.started) stop(mine, reason); else leave(reason); } },
     } });
-    tables.forEach((table, player) => { table.onMove = (move) => session.play(player, move); });
+    tables.forEach((table, player) => { table.onMove = (move) => { if (player === 0) mine.hasMoved = true; session.play(player, move); }; });
     await session.open();
   } catch (error) { if (still()) leave(error.message); }
 }
@@ -509,9 +516,17 @@ async function report(mine, transcript) {
     const out = await desk.submitResult(transcript);
     if (current !== mine || !out.finished) return;
     const points = out.counted ? out.points?.[mine.seat] : undefined;
-    if (points !== undefined) $('status').textContent += ` ${points >= 0 ? '+' : '\u2212'}${Math.abs(points)} points.`;
-    else if (!out.counted) $('status').textContent += ' You two have played enough ranked matches for today, so it adds no points.';
+    if (points !== undefined) $('status').textContent += ` Rating ${points >= 0 ? '+' : '\u2212'}${Math.abs(points)}.`;
+    else if (!out.counted) $('status').textContent += ' You two have played enough ranked matches for today, so your ratings stay.';
   } catch { if (current === mine) $('status').textContent += ' The leaderboard could not be reached.'; }
+}
+/* Points for a game somebody really played: not for giving up, and not when the other one left before a first move. */
+function showEarned(mine, outcome) {
+  const gain = mine.hasMoved && earn({ game: mine.game.id, outcome: { wins: 'win', draws: 'draw', losses: 'loss' }[outcome], withPeople: !mine.solo, isHard: mine.isHard, rounds: mine.rounds }, library);
+  if (!gain) return;
+  const { points, notes } = tell(gain);
+  $('earned').replaceChildren(el('b', { textContent: points }), ` ${notes}`);
+  $('earned').hidden = false;
 }
 function finish(mine, result, seat, transcript) {
   mine.over = true;
@@ -520,6 +535,7 @@ function finish(mine, result, seat, transcript) {
   const words = { draws: 'It is a draw.', wins: result.reason === 'resigned' ? 'You win. The other player gave up.' : 'You win.', losses: result.reason === 'resigned' ? 'You gave up.' : 'You lose.' };
   say(words[outcome]);
   drawScore(mine, result.score);
+  if (!(outcome === 'losses' && result.reason === 'resigned')) showEarned(mine, outcome);
   report(mine, transcript);
   offerAgain(mine);
   ($('again').hidden ? $('leave') : $('again')).focus();
@@ -549,6 +565,8 @@ $('nameForm').onsubmit = (e) => { e.preventDefault(); $('name').blur(); };
 $('name').onchange = () => { settings.name = $('name').value; $('name').value = settings.name; signedIn?.rename(settings.name); };
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
 addEventListener('resize', placeGame);
+// A page that comes back may be a day older, or points came in from a live room.
+for (const [where, what] of [[document, 'visibilitychange'], [globalThis, 'pageshow']]) where.addEventListener(what, () => { if (!document.hidden && library.length && !$('library').hidden) drawLibrary(); });
 new ResizeObserver(placeGame).observe($('stage'));
 desk.onGame((token, msg) => { current?.tables?.get(token)?.receive(msg); });
 desk.onGameGone(() => { if (current && !current.over) { current.session?.close(); current.wire?.close(); current.meeting?.cancel(); current.hasRoom = false; stop(current, 'The game stopped working.'); } });

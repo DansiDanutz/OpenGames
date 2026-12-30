@@ -267,7 +267,9 @@ export class Interface {
     this.toastTimer = setTimeout(() => $('toast').classList.remove('is-on'), TOAST_MS);
   }
 
-  showResult({ w, columns, wins }, mySlot) {
+  showResult({ w, columns, wins }, mySlot, earned = null) {
+    $('earned').hidden = !earned;
+    $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
     $('result-title').textContent = w < 0 ? 'A draw!' : w === mySlot ? 'You win!' : `${this.names[w]} wins`;
     $('result').style.setProperty('--c', w < 0 ? '#ffffff' : PALETTE[w]);
     const worth = (slot) => parseFloat(columns[0]?.values[slot]) || 0;

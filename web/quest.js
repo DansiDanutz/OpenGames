@@ -3,6 +3,7 @@
 import { cells, generate, isRight, isSolved, solve } from '/table/shikaku/rules.js';
 import * as sound from '/kit/sound.js';
 import { whatsappUrl } from '/app/shell/invite.js';
+import { earn, tell } from '/app/shell/progress.js';
 import { guardBack } from '/web/back.js';
 import { BOARDS } from '/web/quest-boards.js';
 import { LEVELS, TIERS, WORLDS, addDaily, better, daily, dayOf, score, streakOn, unpack } from '/web/quest-levels.js';
@@ -23,13 +24,15 @@ function load() {
   try { const kept = JSON.parse(localStorage.getItem(KEY)); return { levels: {}, daily: {}, isLoud: true, ...kept }; } catch { return { levels: {}, daily: {}, isLoud: true }; }
 }
 const kept = load();
+let library = [];                                       // the games of the site, for the missions of the day
+fetch('/web/games.json').then((r) => r.json()).then(({ games }) => { library = games; }).catch(() => {});
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* a private window: this visit only */ } };
 
 /* ---- the map */
 const nextLevel = (from = 0) => { const open = LEVELS.findIndex((_, i) => i >= from && !kept.levels[i]); return open >= 0 ? open : LEVELS.findIndex((_, i) => !kept.levels[i]); };
 function drawMap() {
   const all = Object.values(kept.levels), next = nextLevel(), day = dayOf(new Date()), streak = streakOn(kept.daily, day), isDone = kept.daily.last === day;
-  $('total').textContent = all.length ? `${all.length} of ${LEVELS.length} boards solved, ${all.reduce((sum, x) => sum + x.stars, 0)} stars, ${all.reduce((sum, x) => sum + x.points, 0).toLocaleString('en')} points` : '';
+  $('total').textContent = all.length ? `${all.length} of ${LEVELS.length} boards solved, ${all.reduce((sum, x) => sum + x.stars, 0)} stars, a score of ${all.reduce((sum, x) => sum + x.points, 0).toLocaleString('en')}` : '';
   $('dayTitle').textContent = streak > 1 ? `Board of the day: ${streak} days in a row` : 'Board of the day';
   $('dayText').textContent = isDone ? 'Solved. A new one comes tomorrow.' : streak ? 'Solve it today to keep your streak.' : 'The same board for everyone, a new one every day.';
   $('day').textContent = isDone ? 'Play again' : 'Play';
@@ -138,6 +141,12 @@ function hint() {
 setInterval(() => { if (isPlaying && !document.hidden) { seconds += 1; $('time').textContent = clock(seconds); } }, 1000);
 
 /* ---- the end of a board */
+/* A board solved for the first time counts for the points and missions of the site: as a win, or with hints as a draw. */
+function showEarned(isNew) {
+  const gain = isNew && earn({ game: 'shikaku', outcome: hints ? 'draw' : 'win' }, library), { points, notes } = gain ? tell(gain) : {};
+  $('earned').hidden = !gain;
+  $('earned').replaceChildren(make('b', '', points), ` ${notes ?? ''}`);
+}
 function sparks() {
   if (isCalm()) return;
   const { left, top, width } = board.getBoundingClientRect();
@@ -150,23 +159,27 @@ function sparks() {
 function win() {
   isPlaying = false; delete kept.open; board.classList.add('is-solved'); draw(); sound.play('win');
   const got = score({ size: now.size, worth: now.worth, seconds, moves, blocks: rects.length, hints });
-  let title = 'Solved', best = `${clock(seconds)}, ${moves} ${moves === 1 ? 'move' : 'moves'}`, onward = 'Next board';
+  let title = 'Solved', best = `${clock(seconds)}, ${moves} ${moves === 1 ? 'move' : 'moves'}`, onward = 'Next board', isFirst = !now.isCounted;        // endless: once for each board
+  now.isCounted = true;
   if (now.kind === 'level') {
     const had = kept.levels[now.i];
+    isFirst = !had;
     kept.levels[now.i] = better(had, { points: got.total, stars: got.stars, seconds });
     if (had) best += seconds < had.seconds ? `. A new best time, it was ${clock(had.seconds)}.` : `. Your best time is ${clock(had.seconds)}.`;
     if (nextLevel() < 0) { title = 'The whole quest is solved!'; onward = 'All boards'; }
   } else if (now.kind === 'daily') {
-    const isNew = kept.daily.last !== now.day;
-    kept.daily = addDaily(kept.daily, now.day);
+    const before = kept.daily, isNew = before.last !== now.day;
+    kept.daily = addDaily(before, now.day);
+    isFirst = kept.daily !== before;
     const { streak } = kept.daily;
     if (isNew) title = streak > 1 ? `${streak} days in a row!` : 'Solved. A streak starts here.';
     onward = 'All boards';
   }
   keep();
+  showEarned(isFirst);
   $('wonTitle').textContent = title; $('best').textContent = best; $('onward').textContent = onward;
   $('stars').textContent = starsOf(got.stars); $('stars').setAttribute('aria-label', `${got.stars} of 3 stars`); $('stars').setAttribute('role', 'img');
-  $('points').replaceChildren(...[['Solved', got.base], ['Fast', got.time], ['No wasted moves', got.care], ...(hints ? [['Hints', -got.hint]] : []), ['Points', got.total]].flatMap(([label, n], i, all) => {
+  $('points').replaceChildren(...[['Solved', got.base], ['Fast', got.time], ['No wasted moves', got.care], ...(hints ? [['Hints', -got.hint]] : []), ['Score', got.total]].flatMap(([label, n], i, all) => {
     const className = i === all.length - 1 ? 'sum' : '';
     return [make('dt', className, label), make('dd', className, n.toLocaleString('en'))];
   }));

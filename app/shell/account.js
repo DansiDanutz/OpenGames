@@ -35,7 +35,7 @@ export function createAccount({ desk, host, ways, changed, close, beforeGoogle =
   function draw(step = account.value ? 'in' : 'email') {
     for (const id of ['email', 'code', 'in']) $(`step-${id}`).hidden = id !== step || (id === 'email' && !ways.email);
     $('step-google').hidden = step !== 'email' || !ways.google;
-    $('signinText').textContent = { email: 'Optional. With an account you keep the same name and points on every device.', code: `We sent six numbers to ${email}. They work for 10 minutes.`, in: `Signed in as ${account.value?.email}.` }[step];
+    $('signinText').textContent = { email: 'Optional. With an account you keep the same name and rating on every device.', code: `We sent six numbers to ${email}. They work for 10 minutes.`, in: `Signed in as ${account.value?.email}.` }[step];
     $('signinNote').textContent = '';
     $('accountRemove').textContent = 'Delete my account';
     $('account').textContent = account.value ? 'Account' : 'Sign in';
@@ -67,7 +67,7 @@ export function createAccount({ desk, host, ways, changed, close, beforeGoogle =
   $('codeAgain').onclick = () => draw('email');
   $('accountLeave').onclick = run(async () => keep(await ask('leave')));
   $('accountRemove').onclick = run(async () => {
-    if ($('accountRemove').textContent === 'Delete my account') { $('accountRemove').textContent = 'Delete it and my points for good'; return; }
+    if ($('accountRemove').textContent === 'Delete my account') { $('accountRemove').textContent = 'Delete it and my rating for good'; return; }
     keep(await ask('remove'));
     $('signinNote').textContent = 'Your account is deleted.';
   });

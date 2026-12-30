@@ -5,6 +5,7 @@ import { Audio } from './audio.js';
 import { Net } from './net.js';
 import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
+import { earn, tell } from '../../app/shell/progress.js';
 
 const ARENA = 'chestnuts';
 const RESULT_AFTER_MS = 1200, REACH_MS = 2500;
@@ -21,6 +22,7 @@ let arenaAsked = null;
 let tableRound = null;
 let lastMove = null;
 let resultTimer = 0;
+let earned = { id: null, text: null };
 
 /** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
 const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
@@ -119,6 +121,15 @@ function startTable(message) {
   if (message.scores) ui.setScores(message.scores);
 }
 
+/** The same points as on /play. The end of a round is told again after a lost line, and counts once. */
+function pointsFor({ id, w, played, people }) {
+  if (!played || id === earned.id) return played ? earned.text : null;
+  const outcome = w < 0 ? 'draw' : w === slot ? 'win' : 'loss';
+  const gain = earn({ game: lobby.game, outcome, withPeople: people > 0, isHard: lobby.options?.level === 'hard', key: id }, ui.games.filter((g) => g.id !== ARENA));
+  earned = { id, text: gain && tell(gain) };
+  return earned.text;
+}
+
 function clearTable() {
   clearTimeout(resultTimer);
   ui.hideResult();
@@ -160,7 +171,9 @@ const onMessage = {
   end(message) {
     if (lobby?.game === ARENA) arena?.end(message);
     else if (message.own.view) table.tell({ t: 'end', view: message.own.view, winner: message.own.winner, reason: message.own.reason });
-    resultTimer = setTimeout(() => ui.showResult(message, slot), RESULT_AFTER_MS);
+    const points = pointsFor(message);
+    clearTimeout(resultTimer);
+    resultTimer = setTimeout(() => ui.showResult(message, slot, points), RESULT_AFTER_MS);
   },
   emote({ p, e }) {
     if (lobby?.game === ARENA) arena?.emote(p, EMOTES[e]);

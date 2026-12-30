@@ -40,7 +40,7 @@ export function addDaily(kept = {}, day) {
   return { last: day, streak, best: Math.max(kept.best ?? 0, streak) };
 }
 
-/* ---- points */
+/* ---- the score of a board, which is not the points of the whole site (app/shell/progress.js) */
 const HINT = 100, TRY = 15, SECONDS_PER_CELL = 6;
 export function score({ size, worth, seconds, moves, blocks, hints }) {
   const base = Math.round(500 * worth), time = Math.round(Math.max(0, 300 * (1 - seconds / (size * size * SECONDS_PER_CELL))) * worth);

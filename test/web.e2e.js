@@ -161,7 +161,7 @@ try {
   await signIn(other);
   assert.equal(await other.inputValue('#name'), 'Ann');
   await other.click('#accountRemove');
-  await other.click('text=Delete it and my points for good');
+  await other.click('text=Delete it and my rating for good');
   await other.waitForSelector('text=Your account is deleted');
   await other.context().close();
   await ann.reload();
