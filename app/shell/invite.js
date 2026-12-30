@@ -29,8 +29,21 @@ export function readInvite(hash, library) {
   } catch { /* rules this version does not know: the player is asked about them later */ }
   return { game, code: first[1], terms, by: says.has('by') ? cleanName(says.get('by')) : '' };
 }
-export function inviteText({ game, code, server, terms, name }) {
+/* What a player says about the match that has just ended. result: { outcome: 'win' | 'draw' | 'loss', score, computer, isHard }. */
+export function boast({ name }, { outcome, score = '', computer = false, isHard = false }) {
+  const did = { win: 'won', draw: 'drew', loss: 'lost' }[outcome];
+  if (!did) return `Let\u2019s play ${name} again!`;
+  const tally = /^\d{1,2} : \d{1,2}$/.test(score) ? ` ${score.replaceAll(' ', '')}` : '';
+  const dare = { win: 'Can you beat me?', draw: 'Can you do better?', loss: 'Can you do better?' }[outcome];
+  return `I just ${did}${tally} at ${name}${computer ? ` against the ${isHard ? 'hard ' : ''}computer` : ''}. ${dare}`;
+}
+/* Without a code: the result of a match, with a link that opens the same game for whoever taps it. */
+export function resultText({ game, server, result }) {
+  const { protocol, host } = new URL(server);
+  return `${boast(game, result)}${['wss:', 'https:'].includes(protocol) ? `\nTap to play: https://${host}/play/${game.id}` : ''}`;
+}
+export function inviteText({ game, code, server, terms, name, result = null }) {
   const link = inviteLink({ game, code, server, terms, name });
-  return `Play ${game.name} with me on OpenGames!\n${link ? `Tap to play: ${link}\n` : ''}Or type this code in the app: ${code}`;
+  return `${result ? boast(game, result) : `Play ${game.name} with me on OpenGames!`}\n${link ? `Tap to play: ${link}\n` : ''}Or type this code in the app: ${code}`;
 }
 export const whatsappUrl = (text) => `https://wa.me/?text=${encodeURIComponent(globalThis.language?.invite(text) ?? text)}`;

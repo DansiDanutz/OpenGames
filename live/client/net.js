@@ -4,9 +4,9 @@ const SILENCE_MS = 6000;
 const WAKE_SILENCE_MS = 2500;
 
 /** Phones discard tabs freely, so they keep the seat key for longer than one tab. */
-const storage = matchMedia('(pointer: coarse)').matches ? localStorage : sessionStorage;
+export const storage = matchMedia('(pointer: coarse)').matches ? localStorage : sessionStorage;
 
-function playerToken() {
+export function playerToken() {
   const saved = storage.getItem('og-live-token');
   if (saved) return saved;
   const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -40,6 +40,7 @@ export class Net {
       if (!document.hidden) this.checkSilence(SILENCE_MS);
     }, 2000);
     document.addEventListener('visibilitychange', () => {
+      this.look();
       if (document.hidden || !this.name || this.isStopped) return;
       if (this.socket?.readyState > 1) this.connect();
       else this.checkSilence(WAKE_SILENCE_MS);
@@ -57,6 +58,9 @@ export class Net {
     this.onStatus(false);
     this.connect();
   }
+
+  /** Whether the person sees this page, so that the server knows when a notification is of use. */
+  look() { this.send({ t: 'look', hidden: document.hidden }); }
 
   join({ name, room, game, ranked = false }) {
     this.name = name;
@@ -76,7 +80,7 @@ export class Net {
       this.attempt = 0;
       this.heardAt = performance.now();
       this.onStatus(true);
-      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, ranked: this.ranked, token: playerToken() });
+      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, ranked: this.ranked, hidden: document.hidden, token: playerToken() });
     };
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;

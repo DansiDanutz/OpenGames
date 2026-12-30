@@ -12,6 +12,8 @@ const MAX_CLIENTS = 240;
    when every place is taken. */
 const EMPTY_ROOM_MS = 60 * 60_000;
 const EMPTY_ROUND_MS = 120_000;
+/* A host who is told when somebody comes may be away for longer. */
+const CALLED_ROOM_MS = 12 * 60 * 60_000;
 const MESSAGES_PER_SECOND = 90;
 const MAX_BUFFERED = 256 * 1024;
 const HEARTBEAT_MS = 15_000;
@@ -23,11 +25,12 @@ const JOIN_MS = 20_000;
 
 /** Owns every room, the shared 30 Hz clock and the WebSocket edge. */
 export class Hub {
-  constructor({ log = console, catalogue, roomOptions = {}, ranks = null, joinMs = JOIN_MS, now = Date.now }) {
+  constructor({ log = console, catalogue, roomOptions = {}, ranks = null, push = null, joinMs = JOIN_MS, now = Date.now }) {
     this.now = now;
     this.joinMs = joinMs;
     this.catalogue = catalogue;
-    this.roomOptions = { now, ranks, ...roomOptions, catalogue };
+    this.push = push;
+    this.roomOptions = { now, ranks, ring: push && ((to, message) => push.send(to, message)), ...roomOptions, catalogue };
     this.visitors = new Map();
     this.rooms = new Map();
     this.log = log;
@@ -93,7 +96,7 @@ export class Hub {
       }
       if (room.connected.length) continue;
       const emptyMs = this.now() - room.emptySince;
-      if (emptyMs > EMPTY_ROOM_MS) this.rooms.delete(code);
+      if (emptyMs > (room.alert ? CALLED_ROOM_MS : EMPTY_ROOM_MS)) this.rooms.delete(code);
       else if (emptyMs > EMPTY_ROUND_MS && room.phase !== 'lobby') room.toLobby();
     }
   }
@@ -205,14 +208,14 @@ export class Hub {
     });
   }
 
-  seatPlayer({ room: code, name, token, game, isRanked }, send, address) {
+  seatPlayer({ room: code, name, token, game, isRanked, isHidden }, send, address) {
     const room = token && this.findRoom(code, game, address);
     if (!room) {
       send({ t: 'error', text: 'Every room is taken. Please try again in a few minutes.' });
       return null;
     }
     send({ t: 'games', games: describe(this.catalogue) });
-    const slot = room.join({ token, name, send, isRanked });
+    const slot = room.join({ token, name, send, isRanked, isHidden });
     if (slot < 0) {
       send({ t: 'error', text: 'The room is full. Ask the host to add a place.' });
       return null;
