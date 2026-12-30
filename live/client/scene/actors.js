@@ -13,7 +13,7 @@ const BODY_SIZE = 1.14;
 function label(text, { size = 40, color = '#ffffff', height = 0.36 } = {}) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
-  const font = `800 ${size}px "Baloo 2 Variable", sans-serif`;
+  const font = `800 ${size}px "Gabarito", sans-serif`;
   context.font = font;
   canvas.width = Math.ceil(context.measureText(text).width) + 20;
   canvas.height = size * 1.5;
