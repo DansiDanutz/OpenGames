@@ -780,6 +780,25 @@ $('leave').onclick = () => {
   else current.session.play({ $: 'resign' });
 };
 $('cancel').onclick = () => leave();
+/* From the list of all games (web/lobby.js) to another one. A match with somebody is given up first, so that they hear it. */
+const GIVE_UP_MS = 2000, HEARD_MS = 300, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const isRunning = (mine) => !!mine?.started && !mine.over;
+desk.lobby?.use({
+  now: () => ({ id: $('library').hidden ? current?.game.id ?? null : null, warning: !isRunning(current) ? null : current.solo || current.together ? 'Your match is not finished, and leaving ends it.' : 'Your match is not finished, and leaving counts as giving up.' }),
+  async leave({ id, isTable }) {
+    const mine = current;
+    if (isRunning(mine) && !mine.solo && !mine.together) {
+      $('leave').click();
+      for (const until = Date.now() + GIVE_UP_MS; !mine.over && Date.now() < until;) await wait(50);
+      await wait(HEARD_MS);
+    }
+    if (current && current !== mine) return true;          // something else began in the meantime
+    isInvited = false;                                    // an invite that was on the screen is put aside
+    leave();
+    if (isTable) enter(library.find((g) => g.id === id));
+    return isTable;
+  },
+});
 $('nameForm').onsubmit = (e) => { e.preventDefault(); $('name').blur(); };
 $('name').onchange = () => { if ($('name').value === inWords(settings.name)) return; settings.name = $('name').value; $('name').value = inWords(settings.name); signedIn?.rename(settings.name); };
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
