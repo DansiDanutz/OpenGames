@@ -156,7 +156,7 @@ import XCTest
     try await ann.until("location.pathname === '/live' && document.querySelector('#picks input:checked')?.value === 'chestnuts'")
     try await shot("live")
     try await ann.js("document.getElementById('enter').requestSubmit()")
-    try await ann.until("document.getElementById('link')?.textContent.startsWith('http')")
+    try await ann.until("document.getElementById('link')?.textContent.startsWith('http')", 120)   // the arena is drawn without a graphics chip here
     try await shot("live-room")
   }
 }
