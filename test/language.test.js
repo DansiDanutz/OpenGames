@@ -69,13 +69,15 @@ test('an invite speaks the language of who sends it, and its preview too', () =>
 test('every game, and every text that stands in a page, has Romanian', () => {
   const missing = new Set();
   const need = (text) => { const t = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); if (/\p{L}{2}/u.test(t) && !/^__\w+__$/.test(t) && allInRomanian(t) === null) missing.add(t); };
-  const names = new Set(['OpenGames', 'POC! Hot Chestnuts', 'Open', ...games.map((g) => g.name)]);
+  const names = new Set(['OpenGames', 'POC! Hot Chestnuts', 'Open', 'DansiDanutz', ...games.map((g) => g.name)]);
   for (const g of games) for (const text of [g.summary, ...g.howto, ...g.options.flatMap((o) => [o.label, ...o.choices.flatMap((c) => [c.label, c.note ?? ''])])]) need(text);
   for (const file of ['app/shell/index.html', 'web/quest.html', 'live/client/index.html', ...games.map((g) => `games/${g.id}/index.html`)]) {
     const html = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
     for (const [, text] of html.matchAll(/>([^<>]+)</g)) need(text);
     for (const [, text] of html.matchAll(/ (?:aria-label|placeholder|title|alt)="([^"]+)"/g)) need(text);
   }
+  const site = createSite({ games, contact: 'us@example.org', ways: { email: true, google: true } });
+  for (const at of ['/', '/privacy', ...games.map((g) => `/games/${g.id}`)]) for (const [, text] of (site(at)?.body ?? '').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)</g)) need(text.replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)));
   assert.deepEqual([...missing].filter((t) => !names.has(t)), [], 'add these to lang/ro (English is shown until then)');
 });
 test('the lists are written with the right letters and use only what their key has', () => {

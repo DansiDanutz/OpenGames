@@ -1,7 +1,7 @@
 /* Over plain HTTP: GET /leaderboard?game=<id>, POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
 import { withLanguage } from './lang.js';
 
-const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096;
+const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096, MAX_POINTS_BYTES = 16_384;
 const MAX_TICKETS = 200_000;
 const GAME = /^[a-z0-9-]{1,40}$/;
 
@@ -65,8 +65,10 @@ async function takeResult({ req, res, url, from, limits, tickets, leaderboard })
   }
 }
 async function takeAccount({ req, res, action, from, limits, accounts }) {
-  if (++from.accounts > limits.accountsPerMinute) return reply(res, 429, { error: 'too_many' });
-  const text = await readBody(req, limits.bodyMs, MAX_ACCOUNT_BYTES);
+  // Points are told after every game, so they have a limit of their own and never keep anybody from signing in.
+  const isPoints = action === 'points';
+  if (isPoints ? ++from.points > limits.pointsPerMinute : ++from.accounts > limits.accountsPerMinute) return reply(res, 429, { error: 'too_many' });
+  const text = await readBody(req, limits.bodyMs, isPoints ? MAX_POINTS_BYTES : MAX_ACCOUNT_BYTES);
   if (text === null) return reply(res, 413, { error: 'too_large' });
   let body;
   try { body = JSON.parse(text); } catch { return reply(res, 400, { error: 'bad_request' }); }

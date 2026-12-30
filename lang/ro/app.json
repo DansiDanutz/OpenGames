@@ -11,7 +11,6 @@
   "Find nearby phones": "Caută telefoane din apropiere",
   "Play with a friend next to you, without internet": "Joacă fără internet cu un prieten de lângă tine",
   "Missions of today": "Misiunile de azi",
-  "Points are for fun and stay on this device. A day off once a week keeps your days in a row.": "Punctele sunt doar pentru distracție și rămân pe acest dispozitiv. O zi liberă pe săptămână nu îți întrerupe seria.",
   "Games": "Jocuri",
   "Hide my internet address from other players": "Ascunde-mi adresa de internet de ceilalți jucători",
   "A direct connection shows your address to the person you play. With this on, your moves go through the server instead.": "La o legătură directă, cel cu care joci îți poate vedea adresa. Dacă bifezi aici, mutările tale trec prin server.",
@@ -159,8 +158,6 @@
   "{name:t} (you)": "{name} (tu)",
 
   "Continue with Google": "Continuă cu Google",
-  "We keep your email address and your name, only for this.": "Păstrăm adresa ta de email și numele, doar pentru asta.",
-  "We keep your email address and your name, only for this. No passwords, no newsletters.": "Păstrăm adresa ta de email și numele, doar pentru asta. Fără parole și fără buletine informative.",
   "More: {link}": "Mai multe: {link}",
   "Your email": "Adresa ta de email",
   "Send me a code": "Trimite-mi un cod",
@@ -168,9 +165,7 @@
   "Another address": "Altă adresă",
   "Sign out": "Deconectare",
   "Delete my account": "Șterge-mi contul",
-  "Delete it and my rating for good": "Șterge definitiv contul și ratingul",
   "Admin": "Administrare",
-  "Optional. With an account you keep the same name and rating on every device.": "Opțional. Cu un cont ai același nume și același rating pe toate dispozitivele.",
   "We sent six numbers to {email}. They work for 10 minutes.": "Am trimis șase cifre la {email}. Sunt valabile 10 minute.",
   "Signed in as {email}.": "Ești conectat ca {email}.",
   "This device stays signed in.": "Acest dispozitiv rămâne conectat.",
@@ -267,5 +262,16 @@
   "Or type this code in the app: {code}": "Sau scrie codul acesta în aplicație: {code}",
   "Play {game} with me": "Hai să jucăm {game}",
   "{game} on OpenGames": "{game} pe OpenGames",
-  "Free games to play with a friend. Nothing to install and no account.": "Jocuri gratuite cu un prieten. Fără instalare și fără cont."
+  "Free games to play with a friend. Nothing to install and no account.": "Jocuri gratuite cu un prieten. Fără instalare și fără cont.",
+
+  "Points are for fun and stay on this device.": "Punctele sunt doar pentru distracție și rămân pe acest dispozitiv.",
+  "Points are for fun and follow your account to all your devices.": "Punctele sunt doar pentru distracție și te urmează, prin cont, pe toate dispozitivele tale.",
+  "Sign in to have them on all your devices.": "Conectează-te ca să le ai pe toate dispozitivele tale.",
+  "A day off once a week keeps your days in a row.": "O zi liberă pe săptămână nu îți întrerupe seria.",
+  "Optional. With an account you keep the same name, rating and points on every device.": "Opțional. Cu un cont ai același nume, același rating și aceleași puncte pe toate dispozitivele.",
+  "Signed out. Your points are safe in your account.": "Te-ai deconectat. Punctele tale sunt în siguranță în cont.",
+  "Delete it, my rating and my points for good": "Șterge definitiv contul, ratingul și punctele",
+  "Your account is deleted. Only this device still has your points.": "Contul tău a fost șters. Doar acest dispozitiv mai are punctele tale.",
+  "We keep your email address, your name and your points, only for this.": "Păstrăm adresa ta de email, numele și punctele, doar pentru asta.",
+  "We keep your email address, your name and your points, only for this. No passwords, no newsletters.": "Păstrăm adresa ta de email, numele și punctele, doar pentru asta. Fără parole și fără buletine informative."
 }

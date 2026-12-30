@@ -36,7 +36,7 @@ if (DATA_DIR) {
   const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? createGoogle({ id: GOOGLE_CLIENT_ID, secret: GOOGLE_CLIENT_SECRET, host }) : null;
   if ((mail || google) && PRIVACY_CONTACT && PLAY_DOMAIN) {
     const github = admins.length ? createGitHub() : null;
-    accounts = createAccounts({ file: path.join(DATA_DIR, 'accounts.db'), host, mail, google, admins,
+    accounts = createAccounts({ file: path.join(DATA_DIR, 'accounts.db'), host, mail, google, admins, games: games.map(({ id, name }) => ({ id, name })),
       report: () => createReport({ games, stats, leaderboard, github })(),
       moved: (m) => leaderboard.move(m), removed: (id) => leaderboard.remove(id) });
   }
