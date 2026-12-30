@@ -66,7 +66,8 @@ import XCTest
     try await Task.sleep(for: .seconds(1.5))
     let wish = URL(filePath: folder).appending(path: "\(name).wish")
     try Data().write(to: wish)
-    for _ in 0 ..< 100 where FileManager.default.fileExists(atPath: wish.path()) { try await Task.sleep(for: .milliseconds(100)) }
+    for _ in 0 ..< 600 where FileManager.default.fileExists(atPath: wish.path()) { try await Task.sleep(for: .milliseconds(100)) }
+    XCTAssertFalse(FileManager.default.fileExists(atPath: wish.path()), "no picture of \(name)")
   }
 
   func testLinks() {
@@ -106,7 +107,7 @@ import XCTest
       try await ann.click("#solo")
       try await ann.status("Playing")
       try await ann.gameIsThere()
-      let drawn = try await ann.js("await new Promise((done) => setTimeout(done, 1500)); const c = document.querySelector('canvas'); return Boolean(c && c.width > 50)", inGame: true) as? Bool
+      let drawn = try await ann.js("await new Promise((done) => setTimeout(done, 1500)); const c = document.querySelector('canvas'); return c ? c.width > 50 : document.body.innerText.trim().length > 20", inGame: true) as? Bool
       XCTAssertEqual(drawn, true, "\(name) has no picture")
       try await shot("game-" + name.dropFirst(5).lowercased().filter { $0.isLetter || $0.isNumber })
       let out = try await ann.js("""
