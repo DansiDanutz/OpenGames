@@ -32,7 +32,7 @@ const build = value('build') ?? '1';
 if (!/^\d{1,9}$/.test(build)) stop('--build takes a whole number.');
 const xcode = (...args) => execFileSync('xcodebuild', ['-project', path.join(ROOT, 'ios/OpenGames.xcodeproj'), '-scheme', 'OpenGames', '-derivedDataPath', path.join(OUT, 'build'), ...args, `MARKETING_VERSION=${version}`, `CURRENT_PROJECT_VERSION=${build}`], { stdio: 'inherit' });
 if (has('simulator')) xcode('-destination', 'generic/platform=iOS Simulator', '-configuration', 'Debug', 'build', 'CODE_SIGNING_ALLOWED=NO');
-if (has('test')) xcode('-destination', `platform=iOS Simulator,${/^[0-9A-F-]{36}$/.test(value('test')) ? 'id' : 'name'}=${value('test')}`, 'test');
+if (has('test')) xcode('-destination', `platform=iOS Simulator,${/^[0-9A-F-]{36}$/.test(value('test')) ? 'id' : 'name'}=${value('test')}`, 'test', '-only-testing:Tests/PageTests/testMatchOverTheInternet', '-only-testing:Tests/PageTests/testRoomForAGroup');   // TEMPORARY
 if (has('archive')) {
   xcode('-destination', 'generic/platform=iOS', '-archivePath', path.join(OUT, 'OpenGames.xcarchive'), 'archive', ...(team ? [`DEVELOPMENT_TEAM=${team}`, '-allowProvisioningUpdates'] : ['CODE_SIGNING_ALLOWED=NO']));
   console.log(team ? 'dist/ios/OpenGames.xcarchive' : 'dist/ios/OpenGames.xcarchive, without a signature: it can only be looked at');

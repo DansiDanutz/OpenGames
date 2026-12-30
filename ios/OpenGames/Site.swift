@@ -75,7 +75,9 @@ final class Site: NSObject, WKURLSchemeHandler {
     running[id] = Task { @MainActor [weak self] in
       guard let self else { return }
       do {
+        let begun = Date(); if path == "/health" { print("CONNECTED BY: app asks") }   // TEMPORARY
         let (data, response) = try await session.data(for: outside(task.request, url))
+        if path == "/health" { print("CONNECTED BY: app heard", Date().timeIntervalSince(begun), running[id] != nil) }   // TEMPORARY
         guard running.removeValue(forKey: id) != nil, let response = response as? HTTPURLResponse else { return }
         finish(task, response.statusCode, kept(response), data)
       } catch {
