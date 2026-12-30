@@ -112,6 +112,20 @@ try {
     await ann.context().close(); await bob.context().close();
     step('the other language keeps the invite');
   }
+  {
+    // The first request for the list of games never comes back, as when a phone changes networks: it is asked for again.
+    const { page: ann, link } = await host(), context = await browser.newContext(PHONE);
+    let requests = 0;
+    await context.route('**/web/games.json', (route) => (++requests === 1 ? undefined : route.continue()));
+    const bob = await open(context, link);
+    await bob.tap('#invitedYes');
+    await bob.waitForSelector('#termsYes', { state: 'visible', timeout: 20_000 });
+    await bob.tap('#termsYes');
+    await playing(ann, bob);
+    assert.equal(requests, 2);
+    await ann.context().close(); await context.close();
+    step('a request that never comes back does not hold the invite');
+  }
   for (const [name, device] of Object.entries(IN_CHAT)) {
     const { page: ann, link } = await host(), bob = await visit(device, link, without('RTCPeerConnection', 'webkitRTCPeerConnection', 'Notification', 'PushManager'));
     await bob.tap('#invitedYes');
