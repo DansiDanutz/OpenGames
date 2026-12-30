@@ -95,9 +95,8 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
   for (const f of ['desk.js', 'alerts.js', 'install.js', 'install.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
-  for (const f of fs.readdirSync(path.join(ROOT, 'app/shell/letters'))) if (f.endsWith('.woff2')) all.set(`/app/shell/letters/${f}`, asset(f, read(`app/shell/letters/${f}`), null, { 'cache-control': 'max-age=604800' }));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
-  for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));
+  for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, f.endsWith('.woff2') ? { ...OPEN, 'cache-control': 'max-age=604800' } : OPEN));
   for (const g of games) {
     const home = `/table/${g.id}/`, read = (address) => (address.startsWith(home) ? g.files.get(address.slice(home.length)) : address.startsWith('/kit/') ? kit.get(address.slice(5)) : null);
     all.set(`/icons/${g.id}`, asset(g.icon, g.files.get(g.icon), FILE_POLICY, { 'cache-control': 'max-age=3600' }));

@@ -86,10 +86,12 @@ export function readLibrary(root, kit, approved = null) {
 const PAGE_KIT = ['board3d.js', 'computer.js', 'engine.js', 'scenery.js', 'sound.js', 'table.css', 'three.js', 'ui.js'];
 /* Only some games use these. They count for those games alone, so the others still meet older apps. */
 const TURNS_KIT = ['turns.css', 'turns.js'];
+/* The letters change nothing in a match, so they do not count for who can meet. */
+const LETTERS = ['figtree-latin-ext', 'figtree-latin', 'gabarito-latin-ext', 'gabarito-latin'].map((f) => `letters/${f}.woff2`);
 const usesTurns = (files) => [...files].some(([f, data]) => /\.(js|css)$/.test(f) && data.includes('/kit/turns.'));
 export function readKit(kit) {
   const read = (names) => new Map(names.map((f) => [f, fs.readFileSync(path.join(kit, f))])), shared = read(PAGE_KIT), turns = read(TURNS_KIT);
-  return { files: new Map([...shared, ...turns]), hash: hashFiles(shared), turns: hashFiles(turns) };
+  return { files: new Map([...shared, ...turns, ...read(LETTERS)]), hash: hashFiles(shared), turns: hashFiles(turns) };
 }
 /* The file behind a URL path, or null. It can never be outside `root`. */
 export function resolveFile(root, urlPath) {

@@ -15,3 +15,9 @@ test('every part of three.js that the kit and the games use is in kit/three.js',
   }
   assert.deepEqual(missing, []);
 });
+test('every sound that a page asks for is in kit/sound.js', () => {
+  const known = [...fs.readFileSync(path.join(ROOT, 'kit/sound.js'), 'utf8').matchAll(/^ {4}(\w+)\((?:pan)?\) \{/gm)].map((m) => m[1]), missing = [];
+  assert.equal(known.length, 15);
+  for (const file of [...files, 'web/quest.js']) for (const [, name] of fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(/\b(?:sound\.)?play\('(\w+)'/g)) if (!known.includes(name)) missing.push(`${file}: ${name}`);
+  assert.deepEqual(missing, []);
+});

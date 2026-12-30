@@ -1,8 +1,8 @@
-/* Gabarito by Naipe Foundry and Figtree by Erik Kennedy, SIL Open Font License 1.1 (app/shell/letters/OFL.txt). */
-@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
-@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
-@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/app/shell/letters/figtree-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
-@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/app/shell/letters/figtree-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
+/* Gabarito by Naipe Foundry and Figtree by Erik Kennedy, SIL Open Font License 1.1 (kit/letters/OFL.txt). */
+@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/kit/letters/gabarito-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
+@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/kit/letters/gabarito-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/kit/letters/figtree-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
+@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/kit/letters/figtree-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
 :root{--round:"Figtree",system-ui,sans-serif;--digits:"Gabarito",var(--round);--gold:#ffc44d}
 h1,h2,.main,#stars{font-family:"Gabarito",var(--round)!important}
 /* Shikaku Quest: the map and the end of a board. The board itself wears the style of games/shikaku. */

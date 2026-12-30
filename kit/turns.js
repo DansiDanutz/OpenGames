@@ -34,6 +34,7 @@ const make = (tag, className, text = '') => Object.assign(document.createElement
 export async function playTurns(connect, rules, game) {
   const field = $('board'), board = createBoard(field, game.look), top = game.look?.top ?? 0.08;
   let names = [], isOn = false, isSent = false, heard = null, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null, wasTall = null;
+  const shownScore = [];
 
   const flip = (cell) => (game.isTurned && t.me === 1 ? t.n * t.n - 1 - cell : cell);
   const isNarrow = () => field.clientWidth <= NARROW;
@@ -78,12 +79,18 @@ export async function playTurns(connect, rules, game) {
 
   /* ---- words and buttons */
   function drawSides() {
-    $('sides').replaceChildren(...[t.me, 1 - t.me].map((seat) => {
-      const li = make('li', `${isOn && t.view.turn === seat ? 'on' : ''}`), token = make('span', `token p${seat}`), score = make('i', '', game.score(t, seat));
-      token.style.setProperty('--color', game.colors[seat]);
-      li.append(token, make('b', '', seat === t.me ? 'You' : t.name(seat)), score);
-      return li;
-    }));
+    const sides = $('sides');
+    if (sides.children.length !== 2) sides.replaceChildren(...[0, 1].map(() => { const li = make('li', ''); li.append(make('span', ''), make('b', ''), make('i', '')); return li; }));
+    [t.me, 1 - t.me].forEach((seat, i) => {
+      const li = sides.children[i], [token, name, score] = li.children, points = String(game.score(t, seat)), isNew = shownScore[seat] !== undefined && shownScore[seat] !== points;
+      shownScore[seat] = points;
+      li.className = isOn && t.view.turn === seat ? 'on' : '';
+      li.style.setProperty('--color', game.colors[seat]);
+      token.className = `token p${seat}`;
+      name.textContent = seat === t.me ? 'You' : t.name(seat);
+      score.textContent = points;
+      if (isNew && !isCalm()) score.animate([{ transform: 'none' }, { transform: 'scale(1.45)', offset: 0.35 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+    });
   }
   function drawButtons() {
     $('tools').replaceChildren(...(game.buttons ?? []).filter((b) => isOn && !isSent && t.view.turn === t.me && b.isShown(t)).map((b) => {
@@ -208,6 +215,7 @@ export async function playTurns(connect, rules, game) {
       Object.assign(t, { view, me, n: game.size?.(view) ?? view.n, isOver: false });
       names = players; isOn = true; isSent = false; wasMine = view.turn === me;
       cursor = flip(Math.floor(t.n / 2) * t.n + Math.floor(t.n / 2));
+      shownScore.length = 0;
       game.reset?.(t);
       build(); refresh();
       board.intro();
