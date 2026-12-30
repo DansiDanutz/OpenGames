@@ -18,7 +18,7 @@ const leaderboard = createLeaderboard({ file: ':memory:', library: [], owner: ac
 const live = await createLive({ games }), play = createPlay({ games });
 const server = await startMatchServer({ live, accounts, leaderboard, limits: { pagesPerMinute: 5000 }, site: joinPages(live.pages, inLanguages(createSite({ games, contact: 'privacy@example.org', ways: accounts.ways, overall: leaderboard.overall, missions: accounts.missions })), play) });
 at = `http://127.0.0.1:${server.port}`;
-const people = ['Ioana', 'Play', 'Radu the Unbeatable 1234', 'Mihai', 'Elena', 'Zoe'].map((name, i) => ({ slot: i, name, pub: String(i).repeat(64), address: '' }));
+const people = ['Ioana', 'Play', 'Radu the Unbeatable 1234', 'fuck you', 'Elena', 'Zoe'].map((name, i) => ({ slot: i, name, pub: String(i).repeat(64), address: '' }));
 let round = 0;
 const beat = (game, a, b) => leaderboard.live.finish({ round: `${++round}`, game, people: [people[a], people[b]], winner: 0 });
 for (const [game, a, b] of [['shikaku', 0, 1], ['tintar', 0, 2], ['chestnuts', 0, 3], ['checkers', 1, 2], ['gemhold', 1, 4], ['flipside', 2, 5], ['shikaku', 3, 4]]) beat(game, a, b);
@@ -96,17 +96,18 @@ try {
   console.log('ok  a mission done just now is on the leaderboard, with the own place');
 
   const ro = await open('/players?lang=ro', phone);
-  assert.match(await ro.innerText('main'), /Toți jucătorii[\s\S]*2\s+Play\s+6[\s\S]*6 jucători[\s\S]*Misiuni zilnice[\s\S]*Ann/);
+  assert.match(await ro.innerText('main'), /Toți jucătorii[\s\S]*2\s+Play\s+6[\s\S]*3\s+Jucător\s+3[\s\S]*6 jucători[\s\S]*Misiuni zilnice[\s\S]*Ann/);
   await shot(ro, 'players-ro');
   const app = await open('/play?lang=ro', small);
   await app.click('#everyone');
   await app.waitForSelector('#boardMe:not([hidden])');
+  assert.match(await text(app, '#boardRows'), /2\s+Play\s+6[\s\S]*3\s+Jucător\s+3/);
   await app.click('#tabMissions');
   await app.waitForSelector('#boardRows tr');
   assert.match(await text(app, '#board'), /Toate jocurile\s+Misiuni zilnice\s+Loc\s+Jucător\s+Săptămâna\s+Azi/);
   assert.ok(await fits(app), 'Romanian on the smallest phone');
   await shot(app, 'missions-ro');
-  console.log('ok  in Romanian, and names stay as they are');
+  console.log('ok  in Romanian, names stay as they are and a hidden one is in Romanian');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

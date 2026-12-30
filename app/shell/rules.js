@@ -35,6 +35,6 @@ export function drawLeaderboard(head, body, kind, players, mine) {
   head.closest('table').className = kind;
   head.replaceChildren(...['Place', 'Player', ...COLUMNS[kind].map(([name]) => name)].map((textContent) => el('th', { scope: 'col', textContent })));
   body.replaceChildren(...players.map((p, i) => el('tr', { className: p.pub === mine ? 'me' : '' },
-    el('td', { textContent: p.place ?? i + 1 }), el('th', { scope: 'row', textContent: `${shownName(p.name)}${p.pub === mine ? ' (you)' : ''}` }),
+    el('td', { textContent: p.place ?? i + 1 }), el('th', { scope: 'row', className: 'person', textContent: `${shownName(p.name)}${p.pub === mine ? ' (you)' : ''}` }),
     ...COLUMNS[kind].map(([, key]) => el('td', { textContent: p[key] })))));
 }

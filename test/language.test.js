@@ -70,6 +70,7 @@ test('an invite speaks the language of who sends it, and its preview too', () =>
 test('somebody without a name of their own is called a player in the language of the page', () => {
   assert.equal(inRomanian('Player 4506 invites you to play.'), 'Jucător 4506 te invită la joacă.');
   assert.equal(inRomanian('Player 4506 is thinking\u2026'), 'Jucător 4506 se gândește\u2026');
+  assert.equal(inRomanian('Player organises this match with these rules.'), 'Jucător organizează acest meci cu regulile de mai jos.');
   assert.equal(inRomanian('Players invites you to play.'), 'Players te invită la joacă.');
 });
 test('a game with a sentence mark in its name fits in every sentence', () => {
@@ -90,8 +91,8 @@ test('every game, and every text that stands in a page, has Romanian', () => {
     for (const [, text] of html.matchAll(/>([^<>]+)</g)) need(text);
     for (const [, text] of html.matchAll(/ (?:aria-label|placeholder|title|alt)="([^"]+)"/g)) need(text);
   }
-  const site = createSite({ games, contact: 'us@example.org', isAlerting: true, ways: { email: true, google: true } });
-  for (const at of ['/', '/privacy', '/android', ...games.map((g) => `/games/${g.id}`)]) for (const [, text] of (site(at)?.body ?? '').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)</g)) need(text.replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)));
+  const site = createSite({ games, contact: 'us@example.org', isAlerting: true, ways: { email: true, google: true }, overall: () => ({ players: [], total: 0 }), missions: () => ({ players: [] }) });
+  for (const at of ['/', '/players', '/privacy', '/android', ...games.map((g) => `/games/${g.id}`)]) for (const [, text] of (site(at)?.body ?? '').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/g, '').matchAll(/>([^<>]+)</g)) need(text.replace(/&#(\d+);/g, (_, c) => String.fromCodePoint(c)));
   assert.deepEqual([...missing].filter((t) => !names.has(t)), [], 'add these to lang/ro (English is shown until then)');
 });
 test('the lists are written with the right letters and use only what their key has', () => {

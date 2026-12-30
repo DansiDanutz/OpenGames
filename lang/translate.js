@@ -19,8 +19,8 @@ const NAMES = ['POC! Hot Chestnuts'];
 const hold = (text) => NAMES.reduce((all, name) => all.replaceAll(name, name.replaceAll(' ', '\u00a0')), text);
 const release = (text) => NAMES.reduce((all, name) => all.replaceAll(name.replaceAll(' ', '\u00a0'), name), text);
 const quote = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The name of somebody who has not chosen one. A chosen name is never translated. */
-const UNNAMED = /^Player \d+$/;
+/* The name of somebody who has not chosen one, or whose name is not shown (app/shell/safe.js). A chosen name is never translated. */
+const UNNAMED = /^Player(?: \d+)?$/;
 const tidy = (text) => text.replace(/\s+/g, ' ').trim();
 
 function formOf(n, one, few, many) {

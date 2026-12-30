@@ -101,8 +101,12 @@ try {
       await eve.click('#leave');
       await over(eve);
       await shown(eve);
+      // The screen is low, so the board and the way to report somebody stay in sight until the steps are asked for.
+      assert.equal(await eve.locator(`${CARD} li:visible`).count(), 0);
+      assert.ok(await isClear(eve, 'status', 'again', 'after', 'personOpen'), `${name}: the buttons stay in sight`);
+      await shot(eve, `${name}-brief`);
+      await eve.click(`${CARD} .yes:visible`);
       assert.equal(await eve.locator(`${CARD} li:visible`).count(), 3);
-      assert.ok(await isClear(eve, 'status', 'again', 'after'), `${name}: the buttons stay in sight`);
       if (more.locale) assert.match(await eve.innerText(CARD), /Pune OpenGames pe telefonul tău[\s\S]*Partajare[\s\S]*Nu acum/);
       await shot(eve, name);
       await eve.click(`${CARD} .choice button`);
