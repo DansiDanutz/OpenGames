@@ -1,5 +1,6 @@
 /* The rules of a match, as the host chooses them and as the other player reads them. */
 import { ROUNDS } from '/kit/engine.js';
+import { shownName } from './safe.js';
 
 const ROUND_NAMES = { 1: 'Heads-up, one game', 3: 'Best of three, first to two', 5: 'Best of five, first to three' };
 const el = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
@@ -34,6 +35,6 @@ export function drawLeaderboard(head, body, kind, players, mine) {
   head.closest('table').className = kind;
   head.replaceChildren(...['Place', 'Player', ...COLUMNS[kind].map(([name]) => name)].map((textContent) => el('th', { scope: 'col', textContent })));
   body.replaceChildren(...players.map((p, i) => el('tr', { className: p.pub === mine ? 'me' : '' },
-    el('td', { textContent: p.place ?? i + 1 }), el('th', { scope: 'row', textContent: `${p.name}${p.pub === mine ? ' (you)' : ''}` }),
+    el('td', { textContent: p.place ?? i + 1 }), el('th', { scope: 'row', textContent: `${shownName(p.name)}${p.pub === mine ? ' (you)' : ''}` }),
     ...COLUMNS[kind].map(([, key]) => el('td', { textContent: p[key] })))));
 }

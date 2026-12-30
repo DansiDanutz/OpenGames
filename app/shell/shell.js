@@ -1,4 +1,5 @@
 import { Session, cleanName } from './session.js';
+import { blocked, reportMail, shownName } from './safe.js';
 import { Solo } from './solo.js';
 import { Together, canShare, isSecret } from './together.js';
 import { createTable } from './table.js';
@@ -72,6 +73,7 @@ function creatorLines(game) {
   ];
 }
 function drawLibrary() {
+  drawBlocked();
   drawToday(library, (id) => enter(library.find((g) => g.id === id)));
   $('games').replaceChildren(...library.map((game) => {
     const history = [played(record(game.id), 'on this computer'), played(record(soloKey(game.id)), 'against the computer')].filter(Boolean).join(' ');
@@ -284,8 +286,8 @@ if (nearby) {
 /* The same rules again, or the rules of the link, need no second question. */
 const sameRules = (a, b) => !!a && a.rounds === b.rounds && Object.keys(b.options).every((k) => a.options[k] === b.options[k]) && (a.ranked || !b.ranked);
 /* Asked on the side of the one who joins, before anything about the board is known. */
-async function review(mine, { terms, name }) {
-  mine.them = name;
+async function review(mine, { terms, name: said }) {
+  const name = mine.them = shownName(said);
   if (sameRules(mine.accepted, terms)) return true;
   const isAgreed = await askRules(mine, { terms, name });
   if (isAgreed) mine.accepted = terms;
@@ -332,6 +334,9 @@ async function showLeaderboard(kind, game = null) {
     drawLeaderboard($('boardHead'), $('boardRows'), kind, players, mine);
     $('boardMe').textContent = game ? '' : me ? `You are number ${me.place} of ${total}.` : join();
     $('boardMe').hidden = !!game;
+    const mail = players.length ? reportMail(await contact(), { game: game?.name ?? $('boardTitle').textContent }) : null;
+    $('boardReport').hidden = !mail;
+    if (mail) $('boardReport').href = mail;
   } catch {
     if (mark === boardAsked) $('boardText').textContent = 'The leaderboard cannot be reached. Check your internet connection and try again.';
   }
@@ -432,7 +437,7 @@ async function openTable(mine, mode, still, beside = false) {
   say('Starting the game');
   $('leave').textContent = 'Leave';
   $('again').hidden = true;
-  $('earned').hidden = $('after').hidden = true;
+  $('earned').hidden = $('after').hidden = $('person').hidden = true;
   for (const id of ['p0', 'p1', 'score', 'rules']) $(id).textContent = '';
   $('cover').hidden = true;
   await desk.openGame(mine.game.id, token, { beside });
@@ -462,14 +467,15 @@ const during = (mine, still) => ({
     mine.agreed = agreed; mine.result = null;
     mine.ranked = agreed.ranked; mine.rounds = agreed.rounds; mine.seat = seat; mine.heard = Date.now();
     drawScore(mine, score);
-    players.forEach((p, i) => { $(`p${i}`).textContent = `${p.name}${i === seat ? ' (you)' : ''}`; });
+    players.forEach((p, i) => { $(`p${i}`).textContent = `${shownName(p.name)}${i === seat ? ' (you)' : ''}`; });
     say('Playing');
     $('leave').textContent = 'Give up';
     mine.isHard = agreed.options?.level === 'hard';
     mine.started = true; mine.over = mine.iAsk = mine.theyAsk = false;
     mine.hasMoved = entries.some((e) => e.player === seat);
     if (mine.solo) return;
-    mine.them = players[1 - seat].name;
+    mine.them = shownName(players[1 - seat].name);
+    mine.theirPub = players[1 - seat].pub;
     // Either of the two may be the host of the next match, with the same rules and no second question.
     mine.terms = mine.accepted = { options: agreed.options, rounds: agreed.rounds, ranked: agreed.ranked || !!(seat ? mine.accepted : mine.terms)?.ranked };
     mine.matchNo = mine.nextNo;
@@ -629,6 +635,7 @@ async function takeUp(mine, kept, still) {
 function newSession(mine, { still, me, ...how }) {
   const isMine = () => still() && mine.session === session;   // also after the line came back
   const session = mine.session = new Session({ sound: settings.sound, table: mine.table, identity: me, game: mine.game, name: settings.name || 'Player', ...how, on: {
+    opponent: ({ pub }) => { if (!blocked.has(pub)) return true; mine.hasRoom = false; return false; },
     terms: (offer) => review(mine, offer),
     ...during(mine, isMine),
   } });
@@ -651,8 +658,31 @@ function offerAgain(mine) {
   $('again').hidden = !(mine.solo || mine.together || mine.hasRoom);
   $('again').textContent = 'Play again';
   offerTell(mine);
+  $('person').hidden = !mine.theirPub;
+  $('personOpen').hidden = false;
+  $('personWays').hidden = true;
   if (mine.theyAsk) showAsked(mine);
 }
+/* Strangers meet here too. A blocked player is never played again from this device; a report goes to the people behind
+   the server, from the player's own mail. */
+const contact = async () => { try { return await desk.contact?.() ?? null; } catch { return null; } };
+$('personOpen').onclick = async () => {
+  const mine = current;
+  $('personOpen').hidden = true;
+  $('personWays').hidden = false;
+  $('personBlock').focus();
+  const mail = reportMail(await contact(), { game: mine.game.name, name: mine.them, pub: mine.theirPub });
+  if (current !== mine) return;
+  $('personReport').hidden = !mail;
+  if (mail) $('personReport').href = mail;
+};
+$('personBlock').onclick = () => {
+  if (!current?.theirPub) return;
+  blocked.add(current.theirPub);
+  leave('Blocked. You will not play with this player again.');
+};
+function drawBlocked() { $('unblock').hidden = !blocked.count; $('unblock').textContent = `Unblock all players (${blocked.count})`; }
+$('unblock').onclick = () => { blocked.clear(); drawBlocked(); };
 function showAsked(mine) {
   say(`${theirName(mine)} wants to play again.`);
   $('again').textContent = 'Yes, play again';

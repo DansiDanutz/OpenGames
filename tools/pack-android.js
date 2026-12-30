@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { androidSite } from './android-site.js';
+import { phoneSite } from './phone-site.js';
 
 const ROOT = path.join(import.meta.dirname, '..'), HERE = path.join(ROOT, 'android'), OUT = path.join(ROOT, 'dist/android');
 const value = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
@@ -32,7 +32,7 @@ const find = (dir, end) => fs.readdirSync(dir, { recursive: true }).filter((f) =
 
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const dir of ['assets/site', 'res', 'java', 'classes']) fs.mkdirSync(path.join(OUT, dir), { recursive: true });
-const { index, files } = await androidSite({ host, stunPort });
+const { index, files } = await phoneSite({ host, stunPort });
 for (const [name, body] of files) fs.writeFileSync(path.join(OUT, 'assets/site', name), body);
 fs.writeFileSync(path.join(OUT, 'assets/site/index.json'), JSON.stringify(index));
 fs.cpSync(path.join(HERE, 'res'), path.join(OUT, 'res'), { recursive: true });

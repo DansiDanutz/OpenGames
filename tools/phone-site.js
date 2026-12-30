@@ -1,4 +1,4 @@
-/* Every page and file of the app in a browser, as the server sends them, for the app on a phone (android/). */
+/* Every page and file of the app in a browser, as the server sends them, for the app on a phone (android/ and ios/). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { readLibrary } from '../app/library.js';
@@ -10,16 +10,17 @@ const PLAY = '/web/play.html';
 /* A phone reads these from the file itself, or has no use for them. */
 const LEFT_OUT = ['content-type', 'cache-control', 'vary', 'etag'];
 
-/* host: the server the app belongs to. stunPort: its STUN port. Returns { index, files }; index.pages says which file
+/* host: the server the app belongs to. stunPort: its STUN port. app: 'android' or 'ios'. site: the address of the website,
+   for an app whose pages have another one. Returns { index, files }; index.pages says which file
    stands for /play, /live and /quest. */
-export async function androidSite({ host, stunPort = null }) {
+export async function phoneSite({ host, stunPort = null, app = 'android', site = null }) {
   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, 'library.lock.json'), 'utf8'));
   const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'), approved);
   const live = await createLive({ games }), play = createPlay({ games, stunPort });
   const shell = play(PLAY).body.toString(), phone = fs.readFileSync(path.join(ROOT, 'web/phone.js'));
   const policy = play(PLAY).headers['content-security-policy'];
   const own = serve(new Map([
-    [PLAY, asset('play.html', swap(swap(shell, '<html lang="en">', '<html lang="en" data-app="android">'),
+    [PLAY, asset('play.html', swap(swap(shell, '<html lang="en">', `<html lang="en" data-app="${app}"${site ? ` data-site="${site}"` : ''}>`),
       '<script type="module" src="/web/desk.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/web/phone.js"></script>'), policy.replace("connect-src 'self'", "connect-src 'self' WSHOST"))],
     ['/web/phone.js', asset('phone.js', phone)],
   ]));
