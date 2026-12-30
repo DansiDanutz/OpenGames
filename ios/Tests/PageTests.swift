@@ -56,7 +56,7 @@ import XCTest
       root.view.addSubview(phone.page.view)
       phone.page.didMove(toParent: root)
     }
-    for phone in phones { try await phone.until("document.querySelectorAll('#games li').length > 8 || location.pathname !== '/play'") }
+    for phone in phones { try await phone.until("document.querySelectorAll('#games li').length > 8 || location.pathname.startsWith('/live')") }
   }
   override func tearDown() { window?.isHidden = true; window = nil }
 
@@ -154,7 +154,7 @@ import XCTest
     try await open(ann)
     try await ann.until("location.pathname === '/live' && document.querySelector('#picks input:checked')?.value === 'chestnuts'")
     try await shot("live")
-    try await ann.js("document.querySelector('form').requestSubmit()")
+    try await ann.js("document.getElementById('enter').requestSubmit()")
     try await ann.until("document.getElementById('link')?.textContent.startsWith('http')")
     try await shot("live-room")
   }

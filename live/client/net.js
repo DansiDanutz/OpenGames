@@ -1,3 +1,5 @@
+/* The address of the website. The iPhone's app has its pages under an address of its own and says here whose they are. */
+export const SITE = document.documentElement.dataset.site ?? location.origin;
 const RETRY_STEPS = [400, 900, 2000, 4000];
 
 const SILENCE_MS = 6000;
@@ -74,7 +76,7 @@ export class Net {
   connect() {
     clearTimeout(this.retry);
     if (this.socket && this.socket.readyState <= 1) return;
-    const socket = new WebSocket(`${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/live/ws`);
+    const socket = new WebSocket(`${SITE.replace(/^http/, 'ws')}/live/ws`);
     this.socket = socket;
     socket.onopen = () => {
       this.attempt = 0;

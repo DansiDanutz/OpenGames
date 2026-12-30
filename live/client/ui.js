@@ -1,4 +1,5 @@
 import { PALETTE, SLOTS } from '../shared/config.js';
+import { SITE } from './net.js';
 
 export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
 const ASK_MS = 3000;
@@ -164,7 +165,7 @@ export class Interface {
   /** The link names the game too: it still opens the right one when the room is gone. */
   setLink(game = this.lobby?.game) {
     if (this.isAlone) return;
-    const link = `${location.protocol === 'http:' ? 'http' : 'https'}://${location.host}/live/${this.code}${game ? `/${game}` : ''}`;
+    const link = `${SITE}/live/${this.code}${game ? `/${game}` : ''}`;
     if (link === this.link) return;
     this.link = link;
     $('link').textContent = this.link;

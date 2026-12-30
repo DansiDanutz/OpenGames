@@ -48,7 +48,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     settings.userContentController.add(Weak(self), contentWorld: Self.world, name: "line")
     settings.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))
     // A page of the website itself, such as the rooms for a group, has to know too that it is in the app.
-    settings.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.app = 'ios'", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    settings.userContentController.addUserScript(WKUserScript(source: "Object.assign(document.documentElement.dataset, { app: 'ios', site: '\(site.origin.absoluteString)' })", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     web = WKWebView(frame: .zero, configuration: settings)
     web.navigationDelegate = self
     web.uiDelegate = self
