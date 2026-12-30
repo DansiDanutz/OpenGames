@@ -1,0 +1,25 @@
+{
+  "id": "frog-bluff",
+  "name": "Frog Bluff",
+  "version": "1.0.0",
+  "author": "DansiDanutz",
+  "license": "MIT",
+  "summary": "Both frogs leap at the same time. Catch fireflies, and guess where the other one lands.",
+  "players": { "min": 2, "max": 2 },
+  "minutes": 4,
+  "page": "index.html",
+  "icon": "icon.svg",
+  "rules": "rules.js",
+  "options": [
+    { "id": "size", "label": "Pond", "default": "5", "choices": [{ "id": "5", "label": "5 × 5" }, { "id": "6", "label": "6 × 6" }] },
+    { "id": "goal", "label": "Points to win", "default": "7", "choices": [{ "id": "5", "label": "5", "note": "A quick one." }, { "id": "7", "label": "7" }, { "id": "10", "label": "10", "note": "More time to read each other." }] },
+    { "id": "level", "label": "Computer", "default": "easy", "choices": [{ "id": "easy", "label": "Friendly", "note": "Cannot resist a firefly. Between two people this changes nothing." }, { "id": "hard", "label": "Sharp", "note": "Hard to read. Between two people this changes nothing." }] }
+  ],
+  "howto": [
+    "Both choose in secret: a pad next to your frog to leap to, and the pad where you think the other frog will land.",
+    "Then both leap at once. If there is a firefly on your pad, you get 1 point.",
+    "If you guessed right, your tongue catches the other frog: 1 more point for you.",
+    "If both leap to the same pad they bump: both go back, nobody scores, and a firefly there is gone.",
+    "The first to reach the goal wins. If both reach it together with the same points, you play on until one is ahead."
+  ]
+}
