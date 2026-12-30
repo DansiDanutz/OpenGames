@@ -29,6 +29,8 @@ export function swap(text, from, to) {
   if (text.split(from).length !== 2) throw new Error(`expected once: ${from}`);
   return text.replace(from, () => to);
 }
+/* The way to every game (web/lobby.js), from every screen but the one that is the list. */
+const allGames = (id) => `<button id="${id}" class="allGames" type="button" aria-label="All games"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>All games</span></button>`;
 /* The one game that is only for groups. It has no files in games/, so the app does not list it. */
 const ARENA = '<ul class="games" role="list"><li data-game="chestnuts"><div class="face"><img class="cover" src="/covers/chestnuts" alt=""><img class="art" src="/icons/chestnuts" alt=""></div><div class="about"><h3>POC! Hot Chestnuts</h3><p class="what">A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</p><p class="facts">Up to 6 people, about 3 min.</p></div><div class="actions"><a class="go wide" href="/live?game=chestnuts" aria-label="Play POC! Hot Chestnuts">Play</a></div></li></ul>';
 /* Shikaku for one person: a page of its own, because a game of the library is for two. */
@@ -37,8 +39,9 @@ const QUEST_CARD = '<ul class="games" role="list"><li data-game="shikaku"><div c
 function shellPage(hasQuest) {
   let html = swap(read('app/shell/index.html').toString(), '<title>', `${LANGUAGE_TAG}<title>`);
   html = swap(html, '<form id="nameForm" class="name">', '<button type="button" data-language="short" hidden></button><form id="nameForm" class="name">');
-  html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="stylesheet" href="/web/install.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
-  html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
+  html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="stylesheet" href="/web/install.css"><link rel="stylesheet" href="/web/lobby.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
+  html = swap(html, '<p class="mark">Open<b>Games</b></p>', `<a class="mark" href="/">Open<b>Games</b></a>${allGames('lobbyTop')}`);
+  html = swap(html, '<button id="leave" type="button">', `${allGames('lobbyMatch')}<button id="leave" type="button">`);
   html = swap(html, '<div id="gameCards"><ul id="games"', `<p id="saved" role="status" hidden></p><a id="androidApp" class="wide" href="/android" hidden>Play without internet: get the Android app</a><div id="gameCards">${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games"`);
   html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
   html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
@@ -93,7 +96,7 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   for (const [id, data] of covers) if (id === 'chestnuts' || games.some((g) => g.id === id)) all.set(`/covers/${id}`, asset(id, data, null, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }));
   if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
   all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
-  for (const f of ['desk.js', 'alerts.js', 'install.js', 'install.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
+  for (const f of ['desk.js', 'alerts.js', 'install.js', 'install.css', 'lobby.js', 'lobby.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell/letters'))) if (f.endsWith('.woff2')) all.set(`/app/shell/letters/${f}`, asset(f, read(`app/shell/letters/${f}`), null, { 'cache-control': 'max-age=604800' }));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
