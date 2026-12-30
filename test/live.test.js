@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readLibrary } from '../app/library.js';
 import * as avioane from '../games/avioane/rules.js';
+import * as frogs from '../games/frog-bluff/rules.js';
 import * as shikaku from '../games/shikaku/rules.js';
 import { DT } from '../live/shared/config.js';
 import { createCatalogue } from '../live/server/games.js';
@@ -145,7 +146,39 @@ test('Avioane: a reloaded page gets its hidden fleet back', () => {
   room.join(again);
   assert.deepEqual(again.inbox.findLast((m) => m.t === 'round').view.mine, fleet);
 });
-for (const id of ['avioane', 'gemhold', 'thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers']) {
+/* A choice for the frog of a seat, as its page sends it. */
+function frogChoice(view, seat, n = 0) {
+  const to = frogs.leaps(view, seat)[n], tongue = frogs.targets(view, seat, to)[0], choice = { to, tongue, salt: `${seat}${n}`.repeat(16) };
+  return { type: 'seal', hash: frogs.seal(view, seat, choice), ...choice };
+}
+test('Frog Bluff: the server opens both choices at once, and nobody sees one before', () => {
+  const { room, members } = open('frog-bluff', 2);
+  room.handle(0, { t: 'start' });
+  const slot = (seat) => room.game.pair[seat], view = () => room.game.match.view(0), sent = frogChoice(view(), 0);
+  play(room, slot(0), sent);
+  assert.doesNotMatch(JSON.stringify(members[slot(1)].inbox), /"to"|"tongue":|"salt"/);
+  assert.deepEqual(members[slot(0)].last('view').view.mine, { to: sent.to, tongue: sent.tongue, salt: sent.salt });
+  play(room, slot(0), frogChoice(view(), 0, 1));
+  assert.ok(members[slot(0)].last('refused'), 'one choice a round');
+  play(room, slot(1), { type: 'reveal', to: 0, tongue: 1, salt: 'a' });
+  assert.match(members[slot(1)].last('refused').error, /server answers/);
+  const good = frogChoice({ ...view(), turn: 1 }, 1);
+  for (const bad of [{ to: 12 + 5 }, { tongue: 0.5 }, { tongue: good.to }, { salt: 'x' }, { hash: 'a'.repeat(64) }]) { play(room, slot(1), { ...good, ...bad }); assert.equal(view().seals[1], null, JSON.stringify(bad)); }
+  play(room, slot(1), good);
+  for (const m of members) { const { round, last, mine, seals } = m.last('view').view; assert.deepEqual([round, last.to[0], mine, seals], [1, sent.to, undefined, [null, null]]); }
+});
+test('Frog Bluff: a reloaded page gets its own choice back, and the round goes on', () => {
+  const { room, members } = open('frog-bluff', 2);
+  room.handle(0, { t: 'start' });
+  const [first, second] = room.game.pair, sent = frogChoice(room.game.match.view(0), 0);
+  play(room, first, sent);
+  const again = { ...members[first], inbox: [], send: (m) => again.inbox.push(m) };
+  room.join(again);
+  assert.equal(again.inbox.findLast((m) => m.t === 'round').view.mine.to, sent.to);
+  play(room, second, frogChoice(room.game.match.view(1), 1));
+  assert.equal(again.inbox.findLast((m) => m.t === 'view').view.round, 1);
+});
+for (const id of ['avioane', 'frog-bluff', 'gemhold', 'thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers']) {
   test(`${id}: a bot takes the seat of somebody who left, and the game ends`, () => {
     const { room, members: [ann, bob], run } = open(id, 2);
     room.handle(0, { t: 'start' });
