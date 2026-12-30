@@ -3,13 +3,14 @@
    no passwords and no cookies: the key of a device is what keeps it signed in. */
 import { DatabaseSync } from 'node:sqlite';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { clean, tellAccount } from '../app/shell/progress.js';
 import { cleanName, verified } from '../app/shell/session.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const LIMITS = { codeMs: 10 * MINUTE, ticketMs: 2 * MINUTE, tries: 5, codesPerHour: 3, codesPerDay: 6, mailsPerDay: 90, waiting: 5000, startsPerHour: 6, googlesPerHour: 60, signatures: 50_000, devices: 10, skewMs: 5 * MINUTE };
+const LIMITS = { codeMs: 10 * MINUTE, ticketMs: 2 * MINUTE, tries: 5, codesPerHour: 3, codesPerDay: 6, mailsPerDay: 90, waiting: 5000, startsPerHour: 6, googlesPerHour: 60, signatures: 50_000, devices: 10, books: 100, told: 500, skewMs: 5 * MINUTE };
 /* What a request may say, besides who, when and the signature. */
-const FIELDS = { start: ['email'], finish: ['email', 'code', 'name'], google: [], enter: ['ticket', 'name'], me: [], name: ['name'], leave: [], remove: [], admin: [] };
-const PUB = /^[0-9a-f]{64}$/;
+const FIELDS = { start: ['email'], finish: ['email', 'code', 'name'], google: [], enter: ['ticket', 'name'], me: [], name: ['name'], leave: [], remove: [], admin: [], points: ['book', 'first', 'told'] };
+const PUB = /^[0-9a-f]{64}$/, BOOK = /^[0-9a-f]{32}$/;
 /* Simple addresses only: no display names, quotes, spaces or lists. */
 const EMAIL = /^[a-z0-9._+-]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export const cleanEmail = (v) => {
@@ -19,15 +20,17 @@ export const cleanEmail = (v) => {
 const newId = () => randomBytes(32).toString('hex');
 
 /* mail: async ({ to, code }) => void. google: see google.js. Both are optional. host: () => the name this server is asked by. moved: ({ from, to }) joins the points of a device to an account.
-   admins: the addresses that may read report(), an async function that gives what admin.js makes. */
-export function createAccounts({ file, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, admins = [], report = async () => ({}) }) {
+   games: [{ id, name }], for the missions of the day. admins: the addresses that may read report(), an async function that gives what admin.js makes. */
+export function createAccounts({ file, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, games = [], admins = [], report = async () => ({}) }) {
   const L = { ...LIMITS, ...limits };
   const isAdmin = (email) => admins.includes(email);
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;
     CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, made INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS devices (pub TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE, added INTEGER NOT NULL) STRICT;
-    CREATE INDEX IF NOT EXISTS devices_account ON devices (account, added);`);
+    CREATE INDEX IF NOT EXISTS devices_account ON devices (account, added);
+    CREATE TABLE IF NOT EXISTS points (account TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE, v INTEGER NOT NULL, state TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS books (account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE, book TEXT NOT NULL, seq INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, book)) STRICT;`);
   const q = {
     byEmail: db.prepare('SELECT id, name FROM accounts WHERE email = ?'),
     byPub: db.prepare('SELECT a.id, a.email, a.name FROM devices d JOIN accounts a ON a.id = d.account WHERE d.pub = ?'),
@@ -38,6 +41,11 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
     oldest: db.prepare('DELETE FROM devices WHERE account = ? AND pub NOT IN (SELECT pub FROM devices WHERE account = ? ORDER BY added DESC, pub LIMIT ?)'),
     remove: db.prepare('DELETE FROM accounts WHERE id = ?'),
     count: db.prepare('SELECT count(*) AS n FROM accounts'),
+    points: db.prepare('SELECT v, state FROM points WHERE account = ?'),
+    setPoints: db.prepare('INSERT INTO points (account, v, state) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET v = excluded.v, state = excluded.state'),
+    book: db.prepare('SELECT seq FROM books WHERE account = ? AND book = ?'),
+    setBook: db.prepare('INSERT INTO books (account, book, seq, at) VALUES (?, ?, ?, ?) ON CONFLICT (account, book) DO UPDATE SET seq = excluded.seq, at = excluded.at'),
+    oldBooks: db.prepare('DELETE FROM books WHERE account = ? AND book NOT IN (SELECT book FROM books WHERE account = ? ORDER BY at DESC, book LIMIT ?)'),
   };
   const secret = randomBytes(32);
   const codes = new Map();                             // email and device -> { mac, until, tries }
@@ -79,18 +87,24 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
     starts.set(who, [...mine, now]);
     return true;
   }
-  function enter(pub, email, name, now) {
-    const known = q.byEmail.get(email), account = known ?? { id: newId(), name: cleanName(name) };
+  function atOnce(work) {
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (!known) q.make.run(account.id, email, account.name, now);
-      q.add.run(pub, account.id, now);
-      q.oldest.run(account.id, account.id, L.devices);
+      const out = work();
       db.exec('COMMIT');
+      return out;
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
+  }
+  function enter(pub, email, name, now) {
+    const known = q.byEmail.get(email), account = known ?? { id: newId(), name: cleanName(name) };
+    atOnce(() => {
+      if (!known) q.make.run(account.id, email, account.name, now);
+      q.add.run(pub, account.id, now);
+      q.oldest.run(account.id, account.id, L.devices);
+    });
     moved({ from: pub, to: account.id });
     return yes(view({ ...account, email }));
   }
@@ -163,6 +177,28 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
       sent.delete(a.email);
       removed(a.id);
       return yes({ signedIn: false });
+    },
+    /* What a device played, for the points of its account (app/shell/points.js). Each device keeps a numbered list, a book:
+       `first` is the number of the first thing told now. A number that was counted before is passed over, so the same
+       request may come twice. Only the sum is kept, not the games. Days are those of the players, at most a day ahead. */
+    async points(b) {
+      const a = q.byPub.get(b.pub), now = clock();
+      if (!a) return no('not_signed_in', 401);
+      if (typeof b.book !== 'string' || !BOOK.test(b.book) || !Number.isSafeInteger(b.first) || b.first < 1 || !Array.isArray(b.told) || b.told.length > L.told) return no('bad_request');
+      return atOnce(() => {
+        const saved = q.points.get(a.id), known = q.book.get(a.id, b.book)?.seq ?? 0, last = b.first - 1 + b.told.length;
+        let state = { ...clean(saved ? JSON.parse(saved.state) : null), shared: true }, v = saved?.v ?? 0, seq = known;
+        if (b.told.length && last > known) {
+          const today = Math.floor(now / DAY) + 1;
+          for (const told of b.told.slice(Math.max(0, known - b.first + 1))) state = tellAccount(state, told, games, today);
+          v = Math.max(now, v + 1);
+          seq = last;
+          q.setPoints.run(a.id, v, JSON.stringify(state));
+          q.setBook.run(a.id, b.book, seq, now);
+          q.oldBooks.run(a.id, a.id, L.books);
+        }
+        return yes({ v, seq, state });
+      });
     },
     /* For the owners of the server only. The address is checked on every request, so taking it out of ADMIN_EMAILS is enough. */
     async admin(b) {

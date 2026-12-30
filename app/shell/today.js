@@ -1,5 +1,7 @@
 /* The box above the games: level, points, days in a row and the missions of today. */
-import { load, overview } from './progress.js';
+import { load } from './points.js';
+import { overview } from './progress.js';
+import { account } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
@@ -26,5 +28,6 @@ export function drawToday(library, open) {
   $('levelBar').value = points - from;
   $('streak').textContent = streak(now);
   $('missions').replaceChildren(...[...missions, friend].map((m) => mission(m, open)));
+  $('pointsWhere').textContent = account.value ? 'Points are for fun and follow your account to all your devices.' : $('account').hidden ? 'Points are for fun and stay on this device.' : 'Points are for fun and stay on this device. Sign in to have them on all your devices.';
   $('allDone').textContent = all.isDone ? 'All missions done. New ones come tomorrow.' : `Do the first ${missions.length} for ${all.points} more points.`;
 }
