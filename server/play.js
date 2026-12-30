@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
 import { covers, previewOf } from './pictures.js';
-import { LANGUAGE_SCRIPT, LANGUAGE_TAG, WORDS_SCRIPT, inLanguage } from './lang.js';
+import { LANGUAGE_SCRIPT, LANGUAGE_TAG, WORDS_SCRIPT, inLanguage, wordsAhead } from './lang.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -32,12 +32,12 @@ export function swap(text, from, to) {
 /* The way to every game (web/lobby.js), from every screen but the one that is the list. */
 const allGames = (id) => `<button id="${id}" class="allGames" type="button" aria-label="All games"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>All games</span></button>`;
 /* The one game that is only for groups. It has no files in games/, so the app does not list it. */
-const ARENA = '<ul class="games" role="list"><li data-game="chestnuts"><div class="face"><img class="cover" src="/covers/chestnuts" alt=""><img class="art" src="/icons/chestnuts" alt=""></div><div class="about"><h3>POC! Hot Chestnuts</h3><p class="what">A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</p><p class="facts">Up to 6 people, about 3 min.</p></div><div class="actions"><a class="go wide" href="/live?game=chestnuts" aria-label="Play POC! Hot Chestnuts">Play</a></div></li></ul>';
+const ARENA = '<ul class="games" role="list"><li data-game="chestnuts"><div class="face"><img class="cover" src="/covers/chestnuts" alt="" loading="lazy"><img class="art" src="/icons/chestnuts" alt="" loading="lazy"></div><div class="about"><h3>POC! Hot Chestnuts</h3><p class="what">A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.</p><p class="facts">Up to 6 people, about 3 min.</p></div><div class="actions"><a class="go wide" href="/live?game=chestnuts" aria-label="Play POC! Hot Chestnuts">Play</a></div></li></ul>';
 /* Shikaku for one person: a page of its own, because a game of the library is for two. */
 const QUEST = { path: '/quest', page: '/web/quest.html', game: 'shikaku', files: ['quest.js', 'quest.css', 'quest-levels.js', 'quest-boards.js'] };
-const QUEST_CARD = '<ul class="games" role="list"><li data-game="shikaku"><div class="face"><img class="cover" src="/covers/shikaku" alt=""><img class="art" src="/icons/shikaku" alt=""></div><div class="about"><h3>Shikaku Quest</h3><p class="what">108 boards to solve in your own time, from tiny to fiendish, and a new one every day.</p><p class="facts">For one person.</p></div><div class="actions"><a class="go wide" href="/quest" aria-label="Play Shikaku Quest">Play</a></div></li></ul>';
+const QUEST_CARD = '<ul class="games" role="list"><li data-game="shikaku"><div class="face"><img class="cover" src="/covers/shikaku" alt="" loading="lazy"><img class="art" src="/icons/shikaku" alt="" loading="lazy"></div><div class="about"><h3>Shikaku Quest</h3><p class="what">108 boards to solve in your own time, from tiny to fiendish, and a new one every day.</p><p class="facts">For one person.</p></div><div class="actions"><a class="go wide" href="/quest" aria-label="Play Shikaku Quest">Play</a></div></li></ul>';
 function shellPage(hasQuest) {
-  let html = swap(read('app/shell/index.html').toString(), '<title>', `${LANGUAGE_TAG}<title>`);
+  let html = swap(read('app/shell/index.html').toString(), '<title>', `${LANGUAGE_TAG}<script src="/web/first.js"></script><title>`);
   html = swap(html, '<form id="nameForm" class="name">', '<button type="button" data-language="short" hidden></button><form id="nameForm" class="name">');
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="stylesheet" href="/web/install.css"><link rel="stylesheet" href="/web/lobby.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
   html = swap(html, '<p class="mark">Open<b>Games</b></p>', `<a class="mark" href="/">Open<b>Games</b></a>${allGames('lobbyTop')}`);
@@ -46,7 +46,9 @@ function shellPage(hasQuest) {
   html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
   html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
   html = swap(html, '<button type="button" id="find">', '<button type="button" id="together">Two on this phone</button><button type="button" id="find">');
-  return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
+  html = swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
+  const code = (address) => (/^\/(web|kit|app\/shell)\/[a-z0-9-]+\.js$/.test(address) && fs.existsSync(path.join(ROOT, address)) ? read(address.slice(1)) : null);
+  return swap(html, '<title>', `${ahead(modulesOf(html, '/play', code))}<title>`);
 }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /* What WhatsApp and other chats show under a link. They want a whole address for the picture. */
@@ -55,10 +57,18 @@ function preview({ id, name, summary, title = name ? `Play ${name} with me` : 'O
   const says = { type: 'website', title, description: summary ?? 'Free games to play with a friend. Nothing to install and no account.', ...(host ? { image: `https://${host}${picture}`, 'image:width': width, 'image:height': height } : {}) };
   return `<title>${escape(name ? `${name} on OpenGames` : 'OpenGames')}</title><meta name="description" content="${escape(says.description)}">${Object.entries(says).map(([k, v]) => `<meta property="og:${k}" content="${escape(v)}">`).join('')}<meta name="twitter:card" content="summary_large_image">`;
 }
+const ahead = (modules) => modules.map((address) => `<link rel="modulepreload" href="${escape(address)}">`).join('');
+/* The page of one game has its name and picture in the invite already, so web/first.js can show it at once. */
+function withInvite(html, { id, name }) {
+  if (!name) return html;
+  const cover = covers.has(id) ? swap(html, '<img id="invitedCover" class="cover" alt="" hidden>', `<img id="invitedCover" class="cover" alt="" src="/covers/${id}" loading="lazy">`) : html;
+  return swap(swap(swap(cover, '<img id="invitedArt" class="art" alt="">', `<img id="invitedArt" class="art" alt="" src="/icons/${id}">`),
+    '<h1 id="invitedTitle" tabindex="-1"></h1>', `<h1 id="invitedTitle" tabindex="-1">${escape(name)}</h1>`), '<p id="invitedText"></p>', '<p id="invitedText">A friend invites you to play.</p>');
+}
 /* Before anything of the game: what is first in the page runs first. */
 export function gamePage(data, modules = []) {
   const html = data.toString(), doctype = /^\s*<!doctype html>/i.exec(html)?.[0] ?? '';
-  return `${doctype}<script src="/web/game.js"></script>${LANGUAGE_TAG}${modules.map((address) => `<link rel="modulepreload" href="${escape(address)}">`).join('')}${html.slice(doctype.length)}`;
+  return `${doctype}<script src="/web/game.js"></script>${LANGUAGE_TAG}${ahead(modules)}${html.slice(doctype.length)}`;
 }
 /* Every script a page of a game leads to. A phone that hears about all of them at once does not ask for one after
    another, which on a slow line is most of the wait. Comments show examples and are left out. */
@@ -96,7 +106,7 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   for (const [id, data] of covers) if (id === 'chestnuts' || games.some((g) => g.id === id)) all.set(`/covers/${id}`, asset(id, data, null, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }));
   if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
   all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
-  for (const f of ['desk.js', 'alerts.js', 'install.js', 'install.css', 'lobby.js', 'lobby.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
+  for (const f of ['first.js', 'desk.js', 'alerts.js', 'install.js', 'install.css', 'lobby.js', 'lobby.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell/letters'))) if (f.endsWith('.woff2')) all.set(`/app/shell/letters/${f}`, asset(f, read(`app/shell/letters/${f}`), null, { 'cache-control': 'max-age=604800' }));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
@@ -141,7 +151,7 @@ export function createPlay({ games, stunPort = null }) {
   const play = (pathname, headers = {}) => {
     const game = asked(pathname);
     if (!game) return files(pathname, headers);
-    const html = swap(game.html ?? shell, '<title>OpenGames</title>', inLanguage(preview(game, HOST.test(headers.host ?? '') ? headers.host : ''), headers));
+    const html = swap(game.html ?? withInvite(shell, game), '<title>OpenGames</title>', wordsAhead(headers) + inLanguage(preview(game, HOST.test(headers.host ?? '') ? headers.host : ''), headers));
     return serve(new Map([[pathname, asset('play.html', html, SHELL_POLICY)]]))(pathname, headers);
   };
   play.has = (pathname) => Boolean(asked(pathname)) || files.has(pathname);

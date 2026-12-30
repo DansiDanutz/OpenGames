@@ -23,6 +23,9 @@ export const LANGUAGE_SCRIPT = `/* SPDX-License-Identifier: AGPL-3.0-only */\n((
 export const WORDS_SCRIPT = `(globalThis.onWords ?? ((words) => { globalThis.words = words; }))(${JSON.stringify(forPages)});\n`;
 export const LANGUAGE_TAG = '<script src="/web/language.js"></script>';
 
+/* A page that will be shown in Romanian hears of the words at once, and not only when web/language.js has run. */
+export const wordsAhead = (headers = {}) => (headers[SHOWN] === 'ro' ? '<link rel="preload" as="script" href="/web/words-ro.js">' : '');
+
 /* The language of a request: what the link asks for, then what the phone says it reads. */
 const ASKED = 'x-asked-language', SHOWN = 'x-shown-language';
 export function withLanguage(headers, { searchParams }) {

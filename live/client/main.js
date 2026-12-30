@@ -140,6 +140,13 @@ function startTable(message) {
   if (message.scores) ui.setScores(message.scores);
 }
 
+/** A guest came to play, so the game is fetched while they type their name or wait for the start. A host alone may be in the
+    chat with the invite, where a phone throws a large page away sooner. */
+function prepareTable() {
+  const isWanted = net === online && lobby?.phase === 'lobby' && (lobby.present > 1 || isGuest);
+  if (isWanted && lobby.game !== ARENA) table.prepare(lobby.game, ui.gameName(lobby.game));
+}
+
 /** The same points as on /play. The end of a round is told again after a lost line, and counts once. */
 function pointsFor({ id, w, played, people }) {
   if (!played || id === earned.id) return played ? earned.text : null;
@@ -205,7 +212,7 @@ async function showBoard() {
 function clearTable() {
   clearTimeout(resultTimer);
   ui.hideResult();
-  table.close();
+  if (table.isUsed || lobby?.game !== table.id) table.close();
   tableRound = null;
   document.getElementById('wait').hidden = true;
 }
@@ -232,6 +239,7 @@ const onMessage = {
     if (document.body.dataset.game !== message.game) setTable(message.game);
     if (message.phase === 'lobby') clearTable();
     ui.setLobby(message, slot);
+    prepareTable();
     if (message.game === ARENA) arena?.lobby(message);
   },
   round(message) {
@@ -308,6 +316,7 @@ ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());
 drawAlerts();
 alerts.onCalled((url) => { if (/^\/live\/[A-Z0-9]{6}\/[a-z0-9-]+#room$/.test(url) && !url.includes(`/${net.room}/`)) location.assign(url); });
+if (isGuest && ui.pickedGame() !== ARENA && navigator.onLine !== false) table.prepare(ui.pickedGame(), ui.gameName(ui.pickedGame()));
 if (!comeBack()) {
   const back = rememberedRoom(roomInLink);
   if (back) { ui.show('game'); join(back.name, back.game, back.ranked); keepAwake(); }

@@ -19,9 +19,11 @@ export function readChoices(box) {
   return { rounds: Number(chosen.find((x) => x.name === 'rounds').value),
     options: Object.fromEntries(chosen.filter((x) => x.name.startsWith('option-')).map((x) => [x.name.slice('option-'.length), x.value])) };
 }
-const parts = (game, terms) => [...game.options.map((o) => [o.label, o.choices.find((c) => c.id === terms.options[o.id])]), ['Match', { label: ROUND_NAMES[terms.rounds] }]];
+/* How well the computer plays says nothing to two people. */
+const COMPUTER = 'level';
+const parts = (game, terms, isSolo = false) => [...game.options.filter((o) => isSolo || o.id !== COMPUTER).map((o) => [o.label, o.choices.find((c) => c.id === terms.options[o.id])]), ['Match', { label: ROUND_NAMES[terms.rounds] }]];
 
-export const describe = (game, terms, isSolo = false) => [...parts(game, terms).map(([, c]) => c.label), ...(isSolo ? [] : [terms.ranked ? 'Ranked' : 'Not ranked'])].join('. ');
+export const describe = (game, terms, isSolo = false) => [...parts(game, terms, isSolo).map(([, c]) => c.label), ...(isSolo ? [] : [terms.ranked ? 'Ranked' : 'Not ranked'])].join('. ');
 export function drawTerms(list, rules, game, terms) {
   const row = (name, label, note) => [el('dt', { textContent: name }), el('dd', { textContent: label }, ...(note ? [el('small', { textContent: note })] : []))];
   list.replaceChildren(...parts(game, terms).flatMap(([name, c]) => row(name, c.label, c.note)),

@@ -7,5 +7,5 @@ import { createLivePages } from './pages.js';
 export async function createLive({ games, ranks = null, push = null, log = console, roomOptions = {}, joinMs, now }) {
   const catalogue = await createCatalogue(games);
   const hub = new Hub({ catalogue, log, roomOptions, ranks, push, joinMs, now });
-  return { catalogue, pages: createLivePages({ games, catalogue, isRanked: Boolean(ranks), gameOf: (code) => hub.rooms.get(code)?.kind.id ?? null }), hub };
+  return { catalogue, pages: createLivePages({ games, catalogue, isRanked: Boolean(ranks), gameOf: (code) => hub.rooms.get(code)?.kind.id ?? null, hostOf: (code) => hub.rooms.get(code)?.hostName ?? null }), hub };
 }

@@ -197,6 +197,7 @@ export class Interface {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
     this.isHost = lobby.leader === mySlot;
+    document.body.classList.toggle('is-guest', !this.isHost);
     this.showAlerts();
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
