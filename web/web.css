@@ -1,5 +1,4 @@
 iframe.game{position:fixed;border:0;background:var(--ground)}
-#installHelp{margin:0;padding:12px 24px;background:var(--felt);border-bottom:1px solid var(--line);color:var(--soft);text-align:center}
 a.mark{color:var(--ink);text-decoration:none}
 a.wide{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-align:center;text-decoration:none}
 a.wide:hover{border-color:var(--soft)}

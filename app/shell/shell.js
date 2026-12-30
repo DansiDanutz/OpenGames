@@ -35,6 +35,7 @@ function say(text) { $('status').textContent = text; $('status').classList.toggl
 function screen(name) {
   document.body.dataset.screen = name;
   for (const id of SCREENS) $(id).hidden = id !== name;
+  if (name !== 'match' && name !== 'library') desk.install?.hide();
 }
 let noticeTimer;
 function notice(text) {
@@ -313,6 +314,7 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
   const { pub } = await identity();
   if (!still()) return;
   const { isInvite } = ask;
+  if (ask.t === 'join') desk.install?.invited();
   if (kept && !(await takeUp(mine, kept, still))) return;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
   const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
@@ -379,6 +381,7 @@ function closed(mine, reason) {
   session.close();
   stop(mine, reason === 'left' ? `${theirName(mine)} left.` : reason === 'taken' ? TEXT.taken : 'The connection was lost.');
   report(mine, session.transcript());
+  if (reason === 'left' && mine.hasMoved) offerInstall();
 }
 /* Opens the game's page and waits until it answers. False when the player left in the meantime. */
 async function openTable(mine, mode, still, beside = false) {
@@ -388,6 +391,7 @@ async function openTable(mine, mode, still, beside = false) {
   if (!beside) mine.tables = new Map();
   mine.tables.set(token, mine.table);
   screen('match');
+  desk.install?.hide();
   $('mode').textContent = mode;
   say('Starting the game');
   $('leave').textContent = 'Leave';
@@ -513,6 +517,7 @@ async function playTogether(game, terms) {
         // The phone keeps the points of its owner, who is the first player.
         if (!(winner === 1 && result.reason === 'resigned')) showEarned(mine, winner === null ? 'draws' : winner === 0 ? 'wins' : 'losses');
         offerAgain(mine);
+        offerInstall();
         $('again').focus();
       },
       failed: (reason) => { if (still()) { if (mine.started) stop(mine, reason); else leave(reason); } },
@@ -616,6 +621,9 @@ function showAsked(mine) {
   say(`${theirName(mine)} wants to play again.`);
   $('again').textContent = 'Yes, play again';
 }
+/* Whoever came by an invite may want the app now. The result is read first. */
+const INSTALL_MS = 1800;
+const offerInstall = () => desk.install?.offer({ delay: INSTALL_MS });
 /* While both are here a rematch is one tap for each. Once the other one has left, or after a match against the computer,
    one tap opens a new game with the same rules and WhatsApp to send it. */
 function offerTell(mine) {
@@ -677,6 +685,7 @@ function finish(mine, result, seat, transcript) {
   if (!(outcome === 'losses' && result.reason === 'resigned')) showEarned(mine, outcome);
   report(mine, transcript);
   offerAgain(mine);
+  offerInstall();
   ($('again').hidden ? $('leave') : $('again')).focus();
 }
 /* A lost match stays on the screen, so the player can read why. It does not count. */
