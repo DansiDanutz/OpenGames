@@ -175,4 +175,7 @@ if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   /
   }).then(() => { saved.textContent = 'Saved on this device. You can also play without internet.'; }).catch(() => { saved.hidden = true; });
 }
 
+/* Only an app can find the phones nearby, so the page in a browser says where it is. */
+document.getElementById('androidApp').hidden = !/Android/.test(navigator.userAgent) || Boolean(document.documentElement.dataset.app);
+
 install.useButton(document.getElementById('install'));

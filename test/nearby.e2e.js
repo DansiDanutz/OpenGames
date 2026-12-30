@@ -10,7 +10,9 @@ import { air } from './air.js';
 const [part = null] = process.argv.slice(2);
 /* Answers as android/src/live/opengames/app/Site.java does. */
 let site;
+let newest = null;                                       // what the website has, or no internet
 const http = createServer((req, res) => {
+  if (req.url === '/android/games.json' && newest) { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(newest)); return; }
   const { pathname } = new URL(req.url, 'http://phone'), page = /^\/play(\/|$)/.test(pathname) ? 'play' : pathname === '/live' ? 'live' : pathname === '/quest' ? 'quest' : null;
   const file = site.index.files[page ? site.index.pages[page] : decodeURIComponent(pathname)];
   if (!file) { res.writeHead(404).end(); return; }
@@ -55,6 +57,7 @@ const whose = async (p, text) => (await seat(p)).waitForFunction((t) => document
 try {
   const ann = await open('00000001', 'Ann'), bob = await open('00000002', 'Bob');
   assert.equal(await ann.isVisible('#nearbyOpen'), true);
+  assert.equal(await ann.isVisible('#androidApp'), false);
   await shot(ann, 'home');
   await ann.click('#nearbyOpen');
   await ann.waitForSelector('text=Looking for phones');
@@ -130,6 +133,16 @@ try {
   const got = await (await seat(cat)).evaluate(() => { const ch = new MessageChannel(); parent.postMessage('opengames-line', '*', [ch.port2]); return new Promise((done) => { ch.port1.onmessage = () => done('reached'); setTimeout(() => done('nothing'), 500); }); });
   assert.equal(got, 'nothing');
   assert.deepEqual(errors.filter((e) => !/Failed to load resource|WebSocket|ERR_|focus-without-user-activation/.test(e)), []);
+  // The website has newer games: the app says so. With the same ones it says nothing.
+  const own = Object.fromEntries((await cat.evaluate(async () => (await fetch('/web/games.json')).json())).games.map((g) => [g.id, g.hash]));
+  const again = async (games) => { newest = games; await cat.goto(`http://${host}/play`); await cat.waitForTimeout(600); };
+  await again({ ...own, checkers: 'f'.repeat(64) });
+  assert.equal(await cat.textContent('#androidApp'), 'This app is too old to play Checkers online. Get the new one');
+  await shot(cat, 'old');
+  await again({ ...own, checkers: 'f'.repeat(64), shikaku: 'f'.repeat(64) });
+  assert.match(await cat.textContent('#androidApp'), /2 of the games online/);
+  await again(own);
+  assert.equal(await cat.isVisible('#androidApp'), false);
   console.log('NEARBY OK');
 } finally {
   await browser.close();
