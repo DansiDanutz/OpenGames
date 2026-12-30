@@ -47,7 +47,7 @@ test('the language comes from the link, then from the phone, and English is the 
 });
 test('markup, code and the name of the site are left alone', () => {
   const ro = ask(romanian);
-  assert.equal(inLanguage('<a class="mark" href="/">Open<b>Games</b></a><h2>Games</h2><code>Play</code><img alt="Play"><p>a &#39; b</p>', ro), '<a class="mark" href="/">Open<b>Games</b></a><h2>Jocuri</h2><code>Play</code><img alt="Joacă"><p>a &#39; b</p>');
+  assert.equal(inLanguage('<a class="mark" href="/">Open<b>Games</b></a><h2>Games</h2><code>Play</code><img alt="Play"><p>a &#39; b</p><span translate="no">Play</span>', ro), '<a class="mark" href="/">Open<b>Games</b></a><h2>Jocuri</h2><code>Play</code><img alt="Joacă"><p>a &#39; b</p><span translate="no">Play</span>');
 });
 test('the public pages come in both languages, and links keep what was chosen', () => {
   const site = inLanguages(createSite({ games }));

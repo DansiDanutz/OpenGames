@@ -5,12 +5,13 @@ import { ARENA, DEFAULT_GAME } from './arena.js';
 import { DuelGame } from './duel.js';
 import { RaceGame } from './race.js';
 import { fleetReferee } from './fleet-referee.js';
+import { frogReferee } from './frog-referee.js';
 
 export { DEFAULT_GAME, describe } from './arena.js';
 const race = () => (rules) => ({ kind: 'race', humans: 4, bots: 2, maxBots: 5, minPlayers: 1, countdown: 0, create: (setup) => new RaceGame({ ...setup, rules }) });
 const duel = (createReferee) => (rules, referee = createReferee?.(rules)) => ({ kind: 'duel', humans: 4, bots: 1, maxBots: 1, minPlayers: 2, countdown: 0, create: (setup) => new DuelGame({ ...setup, rules, referee }) });
 const PLAYS = {
-  shikaku: race(), avioane: duel(fleetReferee), gemhold: duel(),
+  shikaku: race(), avioane: duel(fleetReferee), 'frog-bluff': duel(frogReferee), gemhold: duel(),
   'thin-ice': duel(), supernova: duel(), flipside: duel(), starfall: duel(), tintar: duel(), checkers: duel(),
 };
 

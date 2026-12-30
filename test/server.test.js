@@ -364,6 +364,22 @@ test('an invite canceled while the connection is cut is gone too', () => withSer
   await until(() => s.counts().open === 0);
 }));
 
+test('the two take turns at being the host, and a lost line changes nothing', () => withServer({ againMs: 0 }, async (s) => {
+  const [a, b] = await friends(s), hosts = () => [a.paired.host, b.paired.host];
+  const both = async (how) => { a.paired = b.paired = null; a[how](); b[how](); await until(() => a.paired && b.paired); };
+  await both('askAgain');
+  assert.deepEqual(hosts(), [false, true]);
+  await both('askLink');
+  assert.deepEqual([...hosts(), a.paired.match], [false, true, 2]);
+  await both('askAgain');
+  assert.deepEqual(hosts(), [true, false]);
+  // An older page does not know the rules it would have to offer, so the first host stays.
+  a.paired = b.paired = null;
+  a.askAgain();
+  b.sockets.at(-1).send(JSON.stringify({ t: 'again', epoch: 4 }));
+  await until(() => a.paired && b.paired);
+  assert.deepEqual([...hosts(), a.paired.match], [true, false, 4]);
+}));
 test('two players cannot fill the memory by asking for matches', () => withServer({ againMs: 200 }, async (s) => {
   const [a, b] = await friends(s), began = Date.now();
   a.paired = b.paired = null;

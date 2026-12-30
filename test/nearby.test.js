@@ -73,6 +73,7 @@ test('one asks the other, and they play a whole match and another one', async ()
   await until(() => bob.theyAsk);
   bob.meeting.again();
   await until(() => ann.games === 2 && bob.games === 2);
+  assert.equal(bob.session.players[0].name, 'Bob');       // who went second goes first now
   bob.meeting.cancel();
   await until(() => ann.closed === 'left');
   bob.nearby.end();

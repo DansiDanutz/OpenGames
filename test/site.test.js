@@ -168,6 +168,17 @@ test('support and sponsor links say what they are', () => {
 test('without statistics the pages still work', () => {
   assert.match(bodyOf(createSite({ games }), '/creators/DansiDanutz'), /does not count matches/);
 });
+test('the best players of all games are on the first page and on their own page', () => {
+  const players = Array.from({ length: 6 }, (_, i) => ({ place: i + 1, name: i ? `P${i}` : '<Play>', score: 9 - i, wins: 2, losses: 1, draws: 0 }));
+  const site = createSite({ games, overall: () => ({ players, total: 60 }) });
+  assert.match(site('/').body, /Best players[\s\S]*<span translate="no">&#60;Play&#62;<\/span>[\s\S]*P4<[\s\S]*href="\/players">See all/);
+  assert.doesNotMatch(site('/').body, />P5</);
+  assert.match(site('/players').body, />P5<[\s\S]*The first 6 of 60 players\./);
+  for (const none of [createSite({ games }), createSite({ games, overall: () => ({ players: [], total: 0 }) })]) {
+    assert.doesNotMatch(none('/').body, /Best players/);
+    assert.match(none('/players').body, /Nobody is on it yet/);
+  }
+});
 test('the server serves the pages beside the leaderboards, within its limits', async () => {
   const leaderboard = createLeaderboard({ file: ':memory:', library: games.map((g) => ({ ...g, rulesPath: path.join(g.dir, g.rules) })) });
   const s = await startMatchServer({ leaderboard, site: createSite({ games, stats: stats(), ranked: leaderboard.players }), limits: { pagesPerMinute: 3 } });

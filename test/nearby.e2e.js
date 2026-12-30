@@ -65,7 +65,7 @@ try {
   await bob.click('#nearbyOpen');
   // Every game starts between two phones, with the rules read first.
   const ids = Object.values(await ann.evaluate(() => [...document.getElementById('nearbyGame').options].map((o) => o.value)));
-  assert.equal(ids.length, 9);
+  assert.equal(ids.length, 10);
   for (const id of part === 'match' ? [] : ids.filter((x) => x !== 'checkers')) {
     await ann.selectOption('#nearbyGame', id);
     await ann.click('text=Play with Bob');

@@ -9,10 +9,25 @@ const $ = (id) => document.getElementById(id);
 const cellsOf = (p) => rules.cellsOf(n, p), isFleet = (f) => rules.isFleet(n, f);
 const NAMES = { plane: 'Plane', boat4: 'Boat of 4', boat3: 'Boat of 3', boat2: 'Boat of 2' };
 let n = 10, view = null, me = 0, playing = false, placing = false, chosen = 0, drag = null, at = 0, asked = -1;
-let fleet = [], salt = '';                              // these never leave this page before the end
+let fleet = [], salt = '';                              // the other player never gets these before the end
+let game = 0, isSealed = false, computer = null, kept = null, isBack = false, isOwed = false;
+
+/* A phone may throw this page away in the middle of a match. The app keeps these notes in the player's own tab, never
+   sends them anywhere, and gives them back to the new page: the same fleet, or the seal and the answers would not fit it. */
+const app = globalThis.opengames;
+app?.onMessage((msg) => { if (msg?.t === 'start') kept = msg.own ?? null; });
+const keep = () => app?.send({ t: 'keep', notes: { round: game, fleet, salt, isSealed, computer } });
+/* Alone, this page also plays the computer, whose fleet has to stay the same too. */
+const played = { ...rules, bot(state, player, random, own) {
+  if (own?.notes && !own.notes.fleet && computer) Object.assign(own.notes, computer);
+  const move = rules.bot(state, player, random, own);
+  if (move?.type === 'commit') { computer = { fleet: own.notes.fleet, salt: own.notes.salt }; keep(); }
+  return move;
+} };
 
 const chance = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const newSalt = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sealed = () => ({ type: 'commit', hash: rules.seal(fleet, salt) });
 const where = (i) => `row ${Math.floor(i / n) + 1}, column ${(i % n) + 1}`;
 const myTurn = () => playing && view.phase === 'play' && view.turn === me && view.shot === null;
 function cellList(piece) {
@@ -97,7 +112,7 @@ function draw() {
   else if (playing) $('whose').textContent = view.phase === 'seal' ? 'Waiting for the other player\u2019s fleet' : view.phase === 'reveal' ? 'Checking the winner\u2019s fleet' : view.turn === me ? (view.shot === null ? 'Your shot' : 'Waiting for the answer') : 'The other player\u2019s shot';
 }
 /* ---- hiding the fleet */
-const change = (index, part) => { fleet = fleet.map((p, i) => (i === index ? { ...p, ...part } : p)); };
+const change = (index, part) => { fleet = fleet.map((p, i) => (i === index ? { ...p, ...part } : p)); keep(); };
 const inside = (piece) => cellsOf(piece) !== null;
 function shift(i, dr, dc) { const p = fleet[i], moved = { ...p, r: p.r + dr, c: p.c + dc }; if (inside(moved)) change(i, moved); draw(); }
 function turnPiece(index) {
@@ -138,14 +153,15 @@ $('mine').addEventListener('keydown', (e) => {
   e.preventDefault();
   $('say').textContent = `${NAMES[fleet[chosen].kind]}, ${where(fleet[chosen].r * n + fleet[chosen].c)}. ${cellList(fleet[chosen]).ok ? '' : 'It covers another piece.'}`;
 });
-$('mix').onclick = () => { fleet = rules.randomFleet(n, chance); sound.play('place'); draw(); };
+$('mix').onclick = () => { fleet = rules.randomFleet(n, chance); keep(); sound.play('place'); draw(); };
 $('turn').onclick = () => turnPiece(chosen);
 $('go').onclick = () => {
   if (!placing || !isFleet(fleet)) return;
-  placing = false;
+  placing = false; isSealed = true;
+  keep();                                                // first, so a sealed fleet is never forgotten
   draw();
   $('say').textContent = 'Your fleet is sealed. Nobody can see it or change it now.';
-  table.play({ type: 'commit', hash: rules.seal(fleet, salt) });
+  table.play(sealed());
   see('theirs');
   $('theirs').focus();
 };
@@ -223,6 +239,15 @@ function reply() {
   }
   if (view.phase === 'reveal' && view.claim === me && asked !== 'shown') { asked = 'shown'; table.play({ type: 'reveal', fleet, salt }); }
 }
+/* Nobody knows whether the last thing the old page said still arrived, so it is said again. The rules take it once. */
+const SAY_AGAIN_MS = 1000;
+function sayAgain() {
+  isBack = false;
+  if (!playing) return;
+  if (view.phase === 'seal' && !view.seals[me]) { isOwed = true; table.play(sealed()); return; }
+  reply();
+  isOwed = asked !== -1;
+}
 /* What a shot looks and sounds like. */
 function boom(side, { cell, says }) {
   const board = boards[side], p = spot(board, cell), pan = board.pan(cell % n);
@@ -258,10 +283,14 @@ function tell(by) {
 /* What this player knows, for tests. */
 $('mine').inspect = () => ({ view, me, fleet, n, placing });
 
-const table = await connect(rules, {
+const table = await connect(played, {
   start({ view: v, me: seat, players, round, rounds }) {
     view = v; me = seat; n = v.n; playing = true; placing = true; chosen = 0; asked = -1; at = 0; drag = null;
     fleet = rules.randomFleet(n, chance); salt = newSalt();
+    const old = kept?.round === round && Array.isArray(kept.fleet) && kept.fleet.length === fleet.length ? kept : null;
+    kept = null; game = round; isBack = isOwed = false; isSealed = !!old?.isSealed; computer = old?.computer ?? null;
+    if (old) { ({ fleet, salt } = old); placing = !isSealed; }
+    keep();
     $('mineTitle').textContent = 'Your fleet';
     $('theirTitle').textContent = players[1 - me].name;
     $('seeTheirs').textContent = `${players[1 - me].name}\u2019s sea`;
@@ -271,6 +300,7 @@ const table = await connect(rules, {
     draw();
     boards.mine.intro();
     sound.play('begin');
+    if (isSealed) { isBack = true; $('say').textContent = 'The game goes on. Your fleet is where you hid it.'; see('theirs'); seeNext(0); setTimeout(sayAgain, SAY_AGAIN_MS); }
     $('mine').focus();
   },
   update({ view: v, by }) {
@@ -279,9 +309,13 @@ const table = await connect(rules, {
     if (v.log[0].length + v.log[1].length > had.log[0].length + had.log[1].length) tell(by);
     else if (v.phase === 'play' && had.phase === 'seal' && myTurn()) sound.play('turn');
     if (v.phase === 'play' && had.phase === 'seal') seeNext(0);
-    setTimeout(() => { if (playing && view === v) reply(); }, 0);
+    isOwed = false;
+    setTimeout(() => { if (playing && view === v && !isBack) reply(); }, 0);
   },
-  refused({ error }) { $('say').textContent = `Not accepted: ${error}.`; sound.play('no'); },
+  refused({ error }) {
+    if (isOwed) { isOwed = false; return; }              // it had arrived
+    $('say').textContent = `Not accepted: ${error}.`; sound.play('no');
+  },
   end({ result, isLast }) {
     playing = false; placing = false; drag = null;
     see('theirs');

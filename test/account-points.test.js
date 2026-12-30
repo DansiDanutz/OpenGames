@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createAccounts } from '../server/accounts.js';
-import { add, clean, join, overview, tellAccount } from '../app/shell/progress.js';
+import { createIdentity, sign } from '../app/shell/session.js';
+import { add, clean, join, missionsDone, overview, tellAccount } from '../app/shell/progress.js';
 
 const GAMES = ['avioane', 'checkers', 'shikaku'].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
 const DAY_MS = 864e5, HOST = 'play.example.org', NOON = new Date(2027, 0, 4, 12).getTime(), TODAY = Math.floor(NOON / DAY_MS);
@@ -59,6 +60,37 @@ test('a day in the future and nonsense change nothing that lasts', () => {
   assert.ok(joined.last <= TODAY + 1 && joined.today.day <= TODAY + 1 && joined.points === 9);
   for (const bad of [null, 7, [], {}, { game: 'x' }, told(TODAY, { game: '<b>', outcome: 'win' }), told(TODAY, { game: 'x', outcome: 'constructor' }), { ...told(TODAY), rounds: 1e9 }]) assert.deepEqual(tellAccount(s, bad, GAMES, TODAY), s);
   assert.equal(join({ points: 1e9 }, { points: 1e9, days: 1e12, last: 1e12 }, GAMES).points, 1e9);
+});
+
+test('the leaderboard of missions counts seven days, at most four a day, and only real missions', () => {
+  const day = (n, ...paid) => ({ day: TODAY - n, plays: 1, paid }), state = { shared: true, days: 3, last: TODAY, today: day(0, 'plays', 'plays', 'all', 'friend', 'x'), past: [day(8, 'game'), day(7, 'game'), day(6, 'game'), day(1, 'different', 'plays', 'game', 'wins', 'hard', 'friend')] };
+  assert.deepEqual(missionsDone(state, TODAY), { week: 7, today: 2, days: 3 });
+  assert.deepEqual(missionsDone(state, TODAY - 1), { week: 6, today: 4, days: 3 });
+  assert.deepEqual(missionsDone(null, TODAY), { week: 0, today: 0, days: 0 });
+});
+test('the leaderboard of missions follows the accounts', async () => {
+  const mails = [], accounts = createAccounts({ file: ':memory:', host: () => HOST, clock: () => NOON, games: GAMES, mail: async (m) => { mails.push(m); } });
+  const players = [];
+  for (const [i, name] of ['Ann', 'Bob', 'Cat'].entries()) {
+    const id = await createIdentity(), email = `${name}@example.org`.toLowerCase(), seqs = { first: 1 };
+    const say = async (action, body = {}) => { const said = { ...body, pub: id.pub, at: NOON }, sig = await sign(id, { ...said, opengames: 'account', host: HOST, action }); return (await accounts.ask(action, { ...said, sig }, `${i}`)).body; };
+    await say('start', { email });
+    const me = await say('finish', { email, code: mails.at(-1).code, name });
+    players.push({ id: me.id, say, play: (n, extra) => say('points', { book: `${i}`.repeat(32), first: (seqs.first += n) - n, told: Array.from({ length: n }, () => told(TODAY, extra)) }) });
+  }
+  const names = (ask) => accounts.missions(ask).players.map((p) => p.name), [ann, bob, cat] = players;
+  assert.deepEqual(accounts.missions(), { players: [], total: 0, me: null });
+  await ann.play(3); await bob.play(3, { ...WIN, withPeople: true }); await cat.play(1, { game: 'shikaku', outcome: 'loss' });
+  assert.equal(names()[0], 'Bob');
+  assert.equal(accounts.missions({ me: ann.id }).me?.name, 'Ann');
+  assert.equal(accounts.missions({ me: 'f'.repeat(64) }).me, null);
+  assert.deepEqual(Object.keys(accounts.missions().players[0]).sort(), ['days', 'name', 'place', 'pub', 'today', 'week']);
+  await bob.say('name', { name: 'Bobby' });
+  assert.equal(names({ day: TODAY })[0], 'Bobby');
+  assert.deepEqual(names({ day: 0 }), [], 'only the days around today can be asked for');
+  await bob.say('remove');
+  assert.equal(names().includes('Bobby'), false);
+  accounts.close();
 });
 
 /* ---- whole devices: the real client code, one device at a time, with a real server behind a bad line */

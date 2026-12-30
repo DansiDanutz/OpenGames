@@ -90,6 +90,15 @@ function pay(today, games) {
 }
 const sum = (parts) => parts.reduce((n, p) => n + p.points, 0);
 
+/* For the leaderboard of missions: how many were done on this day and in the seven days up to it, and the days in a row.
+   At most four a day count, whatever a device told. */
+const COUNTED = ['different', 'plays', 'game', 'wins', 'hard', 'friend'], A_DAY = 4, WEEK = 7;
+export function missionsDone(saved, day = dayOf()) {
+  const s = clean(saved), done = (d) => Math.min(A_DAY, new Set(d.paid.filter((id) => COUNTED.includes(id))).size);
+  const week = new Map([...s.past, s.today].filter((d) => d.day <= day && d.day > day - WEEK).map((d) => [d.day, done(d)]));
+  return { week: sum([...week.values()].map((points) => ({ points }))), today: week.get(day) ?? 0, days: daysNow(s, day) };
+}
+
 /* What the page shows. */
 export function overview(saved, games, day = dayOf()) {
   const { s, today } = open(saved, day);

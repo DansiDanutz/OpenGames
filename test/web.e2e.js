@@ -55,6 +55,7 @@ async function open(hash = '', where = '/play') {
 const card = (p, name) => p.locator('#games li').filter({ hasText: name }).first();
 const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, `web-${isWebkit ? 'ios' : 'android'}-${name}.png`) });
 /* One sea at a time, with cells large enough for a finger, and the other one is shown when it is its turn. */
+const fleetOf = (p) => p.frames().find((f) => f.url().includes('/table/avioane/')).evaluate(() => { const { fleet, placing } = document.getElementById('mine').inspect(); return { fleet, placing }; });
 async function fleetOnPhone(page, frame) {
   await frame.click('#go');
   const seen = () => frame.evaluate(() => ['theirs', 'mine'].filter((id) => Math.abs(document.getElementById(id).getBoundingClientRect().left) < 2));
@@ -204,7 +205,13 @@ try {
     }), 'blocked');
     await ann.waitForTimeout(800);
     await shot(ann, g.id);
-    if (g.id === 'avioane') await fleetOnPhone(ann, frame);
+    if (g.id === 'avioane') {
+      await fleetOnPhone(ann, frame);
+      const hidden = await fleetOf(ann);
+      await ann.reload();
+      await ann.waitForFunction(() => document.getElementById('status').textContent === 'Playing', null, { timeout: 20_000 });
+      assert.deepEqual(await fleetOf(ann), hidden, 'the fleet is where it was hidden');
+    }
     await ann.click('#leave');
     await ann.waitForFunction(() => document.getElementById('leave').textContent === 'Back to games');
     await ann.click('#leave');
@@ -276,6 +283,9 @@ try {
   });
   for (let i = 0; i < 40 && !(await filled()); i++) await ann.waitForTimeout(100);
   assert.ok(await filled() > 0, 'a move after the line came back arrives');
+  const blocksOf = (p) => p.frames().find((f) => f.url().includes('/table/')).evaluate(() => document.getElementById('board').inspect().rects);
+  const drawn = await blocksOf(bob);
+  assert.equal(drawn.length, 1);
   // A page that a phone throws away in a match goes on with it, up to the last move, for each of the two and for both at once.
   for (const who of [[ann], [bob], [ann, bob]]) {
     const had = await filled();
@@ -283,6 +293,7 @@ try {
     await ann.waitForTimeout(300);
     for (const q of [ann, bob]) await playing(q);
     assert.equal(await filled(), had, 'the moves are still there');
+    assert.deepEqual([await blocksOf(ann), await blocksOf(bob)], [[], drawn], 'and so are the blocks, each on its own page');
   }
   await shot(ann, 'taken-up');
   // When nothing was kept, the match is lost, and the room is not.
@@ -294,11 +305,19 @@ try {
   await bob.waitForSelector('text=wants to play again');
   await bob.waitForTimeout(1500);
   await shot(bob, 'again');
+  const rules = await bob.textContent('#rules');
   await bob.click('#again');
   for (const p of [ann, bob]) await playing(p);
+  // The two change places, with the same rules and no question about them.
+  await bob.waitForFunction(() => document.getElementById('p0').textContent.endsWith('(you)') && !document.getElementById('p1').textContent.endsWith('(you)'));
+  if (rules) assert.equal(await bob.textContent('#rules'), rules);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');
   await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
+  // A page thrown away after the match still says who won, and the two can play again.
+  await ann.reload();
+  await ann.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
+  assert.match(await ann.textContent('#status'), /^You win/);
   await bob.click('#leave');
   // A code typed on the page of another game leads to the right one.
   await ann.click('#leave');

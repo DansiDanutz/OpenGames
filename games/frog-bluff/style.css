@@ -1,0 +1,4 @@
+@import "/kit/turns.css";
+:root{--page:linear-gradient(#0d1636,#14424f 60%,#081d28)}
+/* The board stays where it is when the button comes and goes. */
+.tools:empty{display:flex}

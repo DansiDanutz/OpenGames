@@ -164,7 +164,8 @@ async function ask(where, init = {}, ms = ASK_MS) {
   if (!res.ok && res.status !== 422) throw new Error(`the server answered ${res.status}`);
   return res.json();
 }
-shellCall('leaderboard', (game) => {
+shellCall('leaderboard', ({ game, me, day } = {}) => {
+  if (!game && /^[0-9a-f]{64}$/.test(me)) return ask(`/leaderboard?me=${me}${Number.isSafeInteger(day) ? `&of=missions&day=${day}` : ''}`);
   if (!games.some((g) => g.id === game)) throw new Error('unknown game');
   return ask(`/leaderboard?game=${game}`);
 });

@@ -35,7 +35,7 @@ export function withLanguage(headers, { searchParams }) {
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const plain = (text) => text.replace(/&(?:#(\d+)|(\w+));/g, (whole, code, name) => (code ? String.fromCodePoint(Number(code)) : NAMED[name] ?? whole));
-const PIECE = /<!--[\s\S]*?-->|<(script|style|code|pre)\b[\s\S]*?<\/\1>|<(\w+) class="mark"[\s\S]*?<\/\2>|<[^>]+>|[^<]+/g;
+const PIECE = /<!--[\s\S]*?-->|<(script|style|code|pre)\b[\s\S]*?<\/\1>|<(\w+) (?:class="mark"|translate="no")[\s\S]*?<\/\2>|<[^>]+>|[^<]+/g;
 /* HTML our own code wrote, in the language of the request. Names of people and games stay as they are. */
 export function inLanguage(html, headers = {}) {
   if (headers[SHOWN] !== 'ro') return html;

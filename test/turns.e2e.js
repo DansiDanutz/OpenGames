@@ -8,7 +8,7 @@ import { createLive } from '../live/server/index.js';
 import { startMatchServer } from '../server/match-server.js';
 import { createPlay, joinPages } from '../server/play.js';
 
-const ALL = ['thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'];
+const ALL = ['thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers', 'frog-bluff'];
 const args = process.argv.slice(2), isWebkit = args.includes('webkit'), named = args.filter((x) => ALL.includes(x)), ids = named.length ? named : ALL;
 const ROOT = path.join(import.meta.dirname, '..'), games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit'));
 const live = await createLive({ games }), server = await startMatchServer({ live, site: joinPages(live.pages, createPlay({ games })) });
@@ -19,7 +19,8 @@ const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: path.j
 
 /* The cells to tap for a good move, chosen by the game's own bot. */
 const plan = (frame, id) => frame.evaluate((game) => import('./rules.js').then((rules) => {
-  const { view, me } = document.getElementById('board').inspect(), m = rules.bot(view, me, Math.random, { options: { level: 'hard' }, notes: {} });
+  const { view, me } = document.getElementById('board').inspect(), notes = {}, m = rules.bot(view, me, Math.random, { options: { level: 'hard' }, notes });
+  if (game === 'frog-bluff') return { cells: [notes.sealed[m.hash].to, notes.sealed[m.hash].tongue] };
   if (game === 'thin-ice') return { cells: [m.to, m.crack] };
   if (game === 'starfall') return { cells: [m.col + view.n * 3], isMeteor: m.meteor === true };
   if (game === 'tintar') return { cells: [m.take, m.from, m.to].filter((p) => p !== undefined).map((p) => rules.POINTS[p][0] * 7 + rules.POINTS[p][1]) };
