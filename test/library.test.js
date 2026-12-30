@@ -30,7 +30,7 @@ test('the kit for taking turns counts only for the games that use it', (t) => {
   const kit = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'og-kit-')), 'kit'), hashes = () => Object.fromEntries(readLibrary(path.join(ROOT, 'games'), kit).map((g) => [g.id, g.hash]));
   fs.mkdirSync(kit);
   t.after(() => fs.rmSync(path.dirname(kit), { recursive: true }));
-  for (const f of ['board3d.js', 'computer.js', 'engine.js', 'sound.js', 'table.css', 'three.js', 'ui.js', 'turns.js', 'turns.css']) fs.copyFileSync(path.join(KIT, f), path.join(kit, f));
+  for (const f of ['board3d.js', 'computer.js', 'engine.js', 'scenery.js', 'sound.js', 'table.css', 'three.js', 'ui.js', 'turns.js', 'turns.css']) fs.copyFileSync(path.join(KIT, f), path.join(kit, f));
   const before = hashes();
   fs.appendFileSync(path.join(kit, 'turns.js'), ' ');
   const after = hashes();

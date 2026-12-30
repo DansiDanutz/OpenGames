@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MIT
 import * as rules from './rules.js';
 import { connect } from '/kit/ui.js';
-import { THREE, bounce } from '/kit/board3d.js';
+import { THREE } from '/kit/board3d.js';
+import { marble, wood } from '/kit/scenery.js';
 import { playTurns } from '/kit/turns.js';
 import * as sound from '/kit/sound.js';
 
-const COLORS = ['#fff1d0', '#c8322b'], { SIZE, POINTS } = rules, STONE_Y = 0.2;
+const COLORS = ['#fff1d0', '#c8322b'], { SIZE, POINTS } = rules, STONE_Y = 0.2, REST_SIZE = 0.72;
 const cellOf = POINTS.map(([r, c]) => r * SIZE + c), pointAt = Array.from({ length: SIZE * SIZE }, (_, cell) => cellOf.indexOf(cell));
 const stoneShape = new THREE.SphereGeometry(0.37, 32, 20), groove = new THREE.TorusGeometry(0.2, 0.035, 10, 30);
-const FACE = COLORS.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.3 })), CARVED = [new THREE.MeshStandardMaterial({ color: '#c9a66a', roughness: 0.5 }), new THREE.MeshStandardMaterial({ color: '#ffd9a0', roughness: 0.4 })];
-const INK = new THREE.MeshStandardMaterial({ color: '#2f1a0c', roughness: 0.9 });
-let stones = [], picked = null;
+const polished = (map) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
+const FACE = [polished(marble('#fff4da', '#b39a6b', { strength: 0.5 })), polished(marble('#c62a24', '#5c0a0a', { strength: 0.7 }))], CARVED = [new THREE.MeshStandardMaterial({ color: '#c9a66a', roughness: 0.5 }), new THREE.MeshStandardMaterial({ color: '#ffd9a0', roughness: 0.4 })];
+const INK = new THREE.MeshStandardMaterial({ color: '#2a1408', roughness: 0.9 }), BRASS = new THREE.MeshStandardMaterial({ color: '#e0ab4a', metalness: 0.95, roughness: 0.28 });
+const PLANK = wood('#c98a48', '#4a260f', { rings: 4 }), FRAME = wood('#7d431c', '#210d04', { rings: 5 });
+let stones = [], waiting = [[], []], picked = null;
 
 /* The pale stone has a ring carved in it, the red one a cross. */
 function stone(seat) {
@@ -23,32 +26,32 @@ function stone(seat) {
 }
 const spot = (t, point, y = STONE_Y) => t.spot(cellOf[point], y);
 function put(t, point, seat) { stones[point] = t.board.add(stone(seat)); stones[point].position.copy(spot(t, point)); return stones[point]; }
-function wood() {
-  const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }), g = c.getContext('2d');
-  g.fillStyle = '#b5793e'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 90; i++) { g.strokeStyle = i % 3 ? '#8a552622' : '#e0a86533'; g.lineWidth = 1 + (i % 5); g.beginPath(); for (let x = 0; x <= 512; x += 32) g.lineTo(x, i * 5.8 + Math.sin(x / 90 + i * 0.6) * 5); g.stroke(); }
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
-}
 function line(t, a, b) {
-  const from = spot(t, a, 0.055), to = spot(t, b, 0.055), bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(to.x - from.x) + 0.08, 0.03, Math.abs(to.z - from.z) + 0.08), INK);
+  const from = spot(t, a, 0.055), to = spot(t, b, 0.055), bar = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(to.x - from.x) + 0.11, 0.03, Math.abs(to.z - from.z) + 0.11), INK);
+  const inlay = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(to.x - from.x) + 0.02, 0.03, Math.abs(to.z - from.z) + 0.02), BRASS);
   bar.position.lerpVectors(from, to, 0.5);
-  t.board.add(bar);
+  inlay.position.copy(bar.position).setY(0.062); inlay.receiveShadow = true;
+  t.board.add(bar); t.board.add(inlay);
+}
+/* The stones that are not on the board yet lie beside it, on the side of their player. */
+function layOut(t, seat) {
+  waiting[seat] = Array.from({ length: t.view.hand[seat] }, (_, i) => { const node = t.board.add(stone(seat)); node.scale.setScalar(REST_SIZE); node.position.copy(t.rest(seat, i + 1.5)); return node; });
 }
 const lift = (t, point, isUp) => { const node = stones[point]; if (node) t.board.tween(140, (k) => { node.position.y = STONE_Y + 0.3 * (isUp ? k : 1 - k); }); };
 
 playTurns(connect, rules, {
-  look: { frame: '#c07a35', floor: '#5b3517', top: 0.1 }, colors: COLORS, size: () => SIZE,
+  look: { frame: '#c07a35', floor: '#5b3517', top: 0.1, place: 'cottage', map: FRAME, studs: '#e0ab4a' }, colors: COLORS, size: () => SIZE,
   build(t) {
-    const plank = t.board.slab({ r0: 0, c0: 0, r1: SIZE - 1, c1: SIZE - 1 }, { height: 0.14, gap: 0, radius: 0.06, material: new THREE.MeshStandardMaterial({ map: wood(), roughness: 0.65 }) });
+    const plank = t.board.slab({ r0: 0, c0: 0, r1: SIZE - 1, c1: SIZE - 1 }, { height: 0.14, gap: 0, radius: 0.06, material: new THREE.MeshPhysicalMaterial({ map: PLANK, bumpMap: PLANK, bumpScale: 0.8, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 }) });
     plank.position.y = -0.03;
     t.board.add(plank);
     rules.MILLS.forEach(([a, , b]) => line(t, a, b));
-    const knob = new THREE.CylinderGeometry(0.13, 0.13, 0.05, 24);
-    POINTS.forEach((_, point) => { const mesh = new THREE.Mesh(knob, INK); mesh.position.copy(spot(t, point, 0.06)); t.board.add(mesh); });
+    const knob = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 28), pin = new THREE.CylinderGeometry(0.115, 0.115, 0.05, 28);
+    POINTS.forEach((_, point) => { const mesh = new THREE.Mesh(knob, INK); mesh.position.copy(spot(t, point, 0.055)); t.board.add(mesh); const top = new THREE.Mesh(pin, BRASS); top.position.copy(spot(t, point, 0.064)); t.board.add(top); });
     stones = [];
     t.view.cells.forEach((seat, point) => { if (seat !== -1) put(t, point, seat); });
+    waiting = [[], []];
+    for (const seat of [0, 1]) layOut(t, seat);
   },
   async show(t, before, by) {
     const { last, isTaking } = t.view, { board } = t;
@@ -60,13 +63,16 @@ playTurns(connect, rules, {
       stones[last.take] = null;
       sound.play('hit', t.pan(cellOf[last.take]));
       board.burst(at, { color: COLORS[1 - by], count: 34, speed: 2.4 }); board.shake(0.08);
-      await board.tween(260, (k) => node.scale.setScalar(Math.max(0.01, 1 - k)));
+      board.flash(at, '#ff5a4f', 18); board.ripple(at.clone().setY(0.12), '#ff5a4f', 1.2);
+      await board.tween(380, (k) => { node.position.y = STONE_Y + k * 1.4; node.rotation.set(k * 5, 0, k * 3); node.scale.setScalar(Math.max(0.01, 1 - k)); });
       t.lose(node);
       return;
     }
     if (last.from === null) {
-      const node = put(t, last.to, by);
-      await board.tween(240, (k) => { node.position.y = STONE_Y + (1 - k) * 1.2; }, { curve: bounce });
+      const taken = waiting[by].pop(), to = spot(t, last.to), from = taken?.position.clone() ?? to, node = put(t, last.to, by);
+      t.lose(taken);
+      await board.tween(360, (k) => { node.position.lerpVectors(from, to, k); node.position.y += Math.sin(k * Math.PI) * 1.1; node.scale.setScalar(REST_SIZE + (1 - REST_SIZE) * k); });
+      board.ripple(spot(t, last.to, 0.1), COLORS[by], 0.7);
     } else {
       const node = stones[last.from], from = spot(t, last.from), to = spot(t, last.to);
       stones[last.from] = null; stones[last.to] = node;
@@ -75,7 +81,12 @@ playTurns(connect, rules, {
     sound.play('place', t.pan(cellOf[last.to]));
     if (!isTaking) return;
     sound.play('right');
-    rules.MILLS.filter((m) => m.includes(last.to) && m.every((p) => t.view.cells[p] === by)).flat().forEach((p) => board.ripple(spot(t, p, 0.12), '#ffe08a', 0.8));
+    const mills = rules.MILLS.filter((m) => m.includes(last.to) && m.every((p) => t.view.cells[p] === by));
+    board.shout(mills.length > 1 ? 'Double mill!' : 'Mill!', spot(t, last.to, 0.5));
+    for (const m of mills) {
+      board.beam(spot(t, m[0], 0.4), spot(t, m[2], 0.4), '#ffd45e', { ms: 1100, width: 0.16 });
+      for (const p of m) { board.ripple(spot(t, p, 0.12), '#ffe08a', 0.8); board.burst(spot(t, p, 0.3), { color: '#ffd45e', count: 12, speed: 1.4, size: 0.12, ms: 600 }); }
+    }
   },
   isPiece: (t, cell) => !t.view.isTaking && !t.view.hand[t.me] && pointAt[cell] >= 0 && t.view.cells[pointAt[cell]] === t.me && rules.targets(t.view, t.me, pointAt[cell]).length > 0,
   can(t, cell) {

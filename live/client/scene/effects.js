@@ -73,7 +73,7 @@ export class Effects {
       const pz = worldZ(Math.floor(cell / W));
       const delay = Math.hypot(px - cx, pz - cz) * 0.028;
       this.flash(px, pz, color, delay);
-      this.scatter(5, (a, b, c) => this.emit(px + a * 0.3, 0.25 + b * 0.3, pz + c * 0.3, { velocity: [a * 1.3, 1 + b * 2.4, c * 1.3], color: b > 0.5 ? '#ffdc7a' : '#ff7a2a', boost: 2.4, size: 0.62, life: 0.3 + b * 0.25, drag: 3 }));
+      this.scatter(5, (a, b, c) => this.emit(px + a * 0.3, 0.25 + b * 0.3, pz + c * 0.3, { velocity: [a * 1.3, 1 + b * 2.4, c * 1.3], color: b > 0.5 ? '#ffdc7a' : '#ff7a2a', boost: 1.5, size: 0.62, life: 0.3 + b * 0.25, drag: 3 }));
       this.scatter(2, (a, b, c) => this.emit(px + a * 0.3, 0.4, pz + c * 0.3, { velocity: [a * 0.4, 0.8 + b, c * 0.4], color: '#b9c3e6', size: 0.7, life: 0.8 + b * 0.6, add: 0, grow: 0.9, drag: 1 }));
     }
     this.scatter(34, (a, b, c) => this.emit(cx, 0.4, cz, { velocity: [a * 6, 2.5 + b * 6, c * 6], color, boost: 3, size: 0.17, life: 0.5 + b * 0.6, gravity: 11, drag: 0.6 }));
@@ -87,7 +87,7 @@ export class Effects {
     mesh.position.set(x, 0.3, z);
     mesh.visible = false;
     this.scene.add(mesh);
-    this.flashes.push({ mesh, age: -delay, warm: new THREE.Color('#fff0c0').multiplyScalar(2.4), cool: new THREE.Color(color) });
+    this.flashes.push({ mesh, age: -delay, warm: new THREE.Color('#fff0c0').multiplyScalar(1.5), cool: new THREE.Color(color) });
   }
 
   light(x, z, color) {

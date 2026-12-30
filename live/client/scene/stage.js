@@ -67,7 +67,7 @@ export class Stage {
 
   addLights(isMobile) {
     this.scene.add(new THREE.HemisphereLight('#8fa8f0', '#3a2550', 0.95));
-    const moon = new THREE.DirectionalLight('#b9ccff', 1.75);
+    const moon = new THREE.DirectionalLight('#cfdcff', 1.9);
     moon.position.set(-9, 17, 7);
     moon.castShadow = true;
     moon.shadow.mapSize.setScalar(isMobile ? 1024 : 2048);

@@ -74,7 +74,7 @@ A game is a folder with `game.json`, `rules.js`, an icon and a page. Games are f
 
 - `rules.js` exports `setup`, `move`, `result`, `bot` and optionally `view` and `pace`. `bot` is also the opponent of a person who plays alone; it gets only what a player in its seat may see. Rules must give the same answer on every computer: no time, no random numbers of their own, no imports. See `kit/engine.js`.
 - `game.json` lists `options` (what a host may choose) and `howto` (the rules the other player reads).
-- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. `kit/turns.js` with `kit/turns.css` is a whole page for games where two players take turns, made for a thumb on a phone. Keep the keyboard and the text for screen readers working.
+- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/scenery.js` paints the places around it, and surfaces such as wood and marble, in code; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. `kit/turns.js` with `kit/turns.css` is a whole page for games where two players take turns, made for a thumb on a phone. Keep the keyboard and the text for screen readers working.
 - Treat the other player's name as untrusted text: use `textContent`, never `innerHTML`.
 - A game page has no network, files, camera or other permissions. Its only way out is the message port in `kit/ui.js`.
 
