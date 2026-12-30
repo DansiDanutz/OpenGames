@@ -345,5 +345,13 @@
   "Play without internet: get the Android app": "Joacă fără internet: ia aplicația Android",
   "This app is too old to play {what:t} online. Get the new one": "Aplicația e prea veche ca să joci online {what}. Ia versiunea nouă",
   "any game": "vreun joc",
-  "{n:d} of the games": "{n} dintre jocuri"
+  "{n:d} of the games": "{n} dintre jocuri",
+  "Report or block this player": "Raportează sau blochează jucătorul",
+  "Block this player": "Blochează jucătorul",
+  "Report this player by email": "Raportează jucătorul prin e-mail",
+  "Report a name by email": "Raportează un nume prin e-mail",
+  "Blocked. You will not play with this player again.": "Blocat. Nu vei mai juca cu acest jucător.",
+  "You blocked this player.": "Ai blocat acest jucător.",
+  "Unblock all players ({n:d})": "Deblochează toți jucătorii ({n})",
+  "Privacy": "Confidențialitate"
 }

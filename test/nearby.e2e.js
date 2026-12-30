@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createServer } from 'node:http';
 import { chromium, devices } from 'playwright-core';
-import { androidSite } from '../tools/android-site.js';
+import { phoneSite } from '../tools/phone-site.js';
 import { air } from './air.js';
 
 const [part = null] = process.argv.slice(2);
@@ -20,7 +20,7 @@ const http = createServer((req, res) => {
 });
 await new Promise((done) => { http.listen(0, '127.0.0.1', done); });
 const host = `127.0.0.1:${http.address().port}`;
-site = await androidSite({ host });
+site = await phoneSite({ host });
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--enable-unsafe-swiftshader'] });
 const sky = air({ ms: 15 }), errors = [];
 const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, `nearby-${name}.png`) });

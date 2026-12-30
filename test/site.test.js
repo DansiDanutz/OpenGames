@@ -196,6 +196,14 @@ test('the server serves the pages beside the leaderboards, within its limits', a
   await s.close();
   leaderboard.close();
 });
+test('a link to a game opens the iPhone app, and the way back from Google does not', () => {
+  const { status, headers, body } = createSite({ games })('/.well-known/apple-app-site-association'), [{ appIDs, components }] = JSON.parse(body).applinks.details;
+  assert.deepEqual([status, headers['content-type']], [200, 'application/json']);
+  const bundle = /PRODUCT_BUNDLE_IDENTIFIER = ([\w.]+);/.exec(fs.readFileSync(path.join(ROOT, 'ios/OpenGames.xcodeproj/project.pbxproj'), 'utf8'))[1];
+  assert.match(appIDs[0], new RegExp(`^[A-Z0-9]{10}\\.${bundle}$`));
+  assert.deepEqual(components[0], { '/': '/play', '#': 'google=*', exclude: true });
+  assert.ok(!components.some((c) => c['/'] === '*' || c['/'] === '/live/*'));
+});
 test('the privacy page says that visits are counted, as one number per day', () => {
   const body = bodyOf(createSite({ games, contact: 'Write to privacy@example.org' }), '/privacy');
   assert.match(body, /<li>We count visits to each page, as one number per day\.<\/li>/);

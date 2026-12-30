@@ -44,6 +44,36 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: The app for Android phones builds, with a key that is thrown away
         run: node tools/pack-android.js --server wss://play.example.org
+  ios:
+    strategy: { fail-fast: false, matrix: { what: [archive, iPhone 17 Pro, iPad Pro 13-inch (M5)] } }
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with: { version: 10.32.1 }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 26 }
+      - run: pnpm install --frozen-lockfile
+      - name: The app for the App Store builds
+        if: matrix.what == 'archive'
+        run: node tools/pack-ios.js --server wss://play.example.org --archive
+      - name: The app plays in the simulator, against a server on this computer
+        if: matrix.what != 'archive'
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots" "$RUNNER_TEMP/data"
+          DATA_DIR="$RUNNER_TEMP/data" STUN_PORT=3478 node server/main.js &
+          phone=$(xcrun simctl create test "$DEVICE")
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          tools/shots.sh "$phone" "$RUNNER_TEMP/shots" &
+          TEST_RUNNER_SMALL=1 TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots" node tools/pack-ios.js --server ws://127.0.0.1:4310 --stun-port 3478 --test "$phone" 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "swift:[0-9]+: error:|Test Case|CONNECTED|\*\* "
+          grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log"
+        env: { DEVICE: "${{ matrix.what }}" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && matrix.what != 'archive'
+        with: { name: "${{ matrix.what }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15

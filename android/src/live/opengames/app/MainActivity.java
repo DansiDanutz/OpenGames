@@ -151,7 +151,7 @@ public final class MainActivity extends Activity {
   }
 
   private void openOutside(Uri url) {
-    if (!"https".equals(url.getScheme())) return;
+    if (!"https".equals(url.getScheme()) && !"mailto".equals(url.getScheme())) return;
     try { startActivity(new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (ActivityNotFoundException e) { /* no app for it */ }
   }
 
