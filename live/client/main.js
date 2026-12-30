@@ -2,7 +2,7 @@
 import * as board from '../../kit/sound.js';
 import { Alone } from './alone.js';
 import { Audio } from './audio.js';
-import { Net } from './net.js';
+import { Net, forgetRoom, rememberRoom, rememberedRoom } from './net.js';
 import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
 import { earn } from '../../app/shell/points.js';
@@ -25,6 +25,7 @@ let arenaAsked = null;
 let tableRound = null;
 let lastMove = null;
 let resultTimer = 0;
+let isCut = false;                                       // the line was lost since the last word about the room
 let earned = { id: null, text: null };
 
 /** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
@@ -37,6 +38,9 @@ async function join(name, game, ranked) {
   ui.setAlone(!isNear);
   net.join({ name, room, game, ranked });
 }
+
+/** Where this phone sits, noted again whenever the page may be about to go. */
+const noteSeat = () => { if (net === online && net.room && !net.isStopped) rememberRoom({ room: net.room, name: net.name, game: net.game, ranked: net.ranked }); };
 
 const send = (message) => net.send(message);
 const emote = (e) => send({ t: 'emote', e });
@@ -174,8 +178,11 @@ const onMessage = {
     if (net !== online) return;                          // nobody can come here by a link
     net.room = message.room;
     ui.setRoom(message.room);
+    noteSeat();
   },
   lobby(message) {
+    if (isCut && message.phase === 'lobby' && ['count', 'play'].includes(lobby?.phase)) ui.toast('The connection was lost and the round is over. Start again when everybody is back.');
+    isCut = false;
     lobby = message;
     net.game = message.game;                             // what to open again when the room is gone
     if (document.body.dataset.game !== message.game) setTable(message.game);
@@ -216,12 +223,14 @@ const onMessage = {
 function receive(message) { if (Object.hasOwn(onMessage, message.t)) onMessage[message.t](message); }
 const online = new Net({
   onMessage: receive,
-  onStatus: (isOnline) => ui.setOnline(isOnline),
+  onStatus(isOnline) { isCut ||= !isOnline; ui.setOnline(isOnline); },
 });
 let net = online;
 
 function goHome(text) {
   net.stop();
+  forgetRoom();
+  isCut = false;
   clearTable();
   arena?.lobby({ phase: 'lobby', seats: [] });
   ui.setOnline(true);
@@ -230,13 +239,17 @@ function goHome(text) {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    noteSeat();
     if (lobby?.game === ARENA) arena?.pause();
     return;
   }
   audio.wake();
   if (document.body.dataset.screen === 'game') keepAwake();
 });
+addEventListener('pagehide', noteSeat);
 addEventListener('pointerdown', () => audio.wake());
 document.addEventListener('gesturestart', (event) => event.preventDefault());
 ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());
+const back = rememberedRoom(roomInLink);
+if (back) { ui.show('game'); join(back.name, back.game, back.ranked); keepAwake(); }

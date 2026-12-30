@@ -181,7 +181,12 @@ export async function playTurns(connect, rules, game) {
     board.setSize(t.n);
     game.build(t);
   }
-  function drawAgain() { game.reset?.(t); build(); }
+  /* A new drawing ends every movement. When the board was still turning into place, it starts that again: it would stay crooked. */
+  function drawAgain() {
+    const isTurning = board.world.rotation.y !== 0;
+    game.reset?.(t); build();
+    if (isTurning) board.intro();
+  }
   /* A phone that was turned round gets its figures drawn again. */
   new ResizeObserver(() => { if (t.view && !busy && (isNarrow() !== wasNarrow || board.isTall !== wasTall)) { drawAgain(); refresh(); } }).observe(field);
 
@@ -192,7 +197,7 @@ export async function playTurns(connect, rules, game) {
     jobs = jobs.then(async () => { if (mine !== epoch) return; try { await job(); } catch (error) { console.error(error); if (mine === epoch) drawAgain(); } finally { if (mine === epoch) busy -= 1; } });
     return jobs.then(() => { if (mine === epoch) refresh(); });
   }
-  field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine() });
+  field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine(), isLevel: board.world.rotation.y === 0 });
   field.pointAt = (cell) => { const d = flip(cell); return field.pointOf(Math.floor(d / t.n), d % t.n); };
 
   heard = document.body.appendChild(make('p', 'heard'));

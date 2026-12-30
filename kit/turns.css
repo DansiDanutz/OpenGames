@@ -13,6 +13,8 @@
 #say{min-height:2.7em;max-width:34ch;font-size:16px;color:#f6f1ff;text-wrap:balance}
 .tools{min-height:52px}.tools button{min-height:50px;padding:8px 26px;border-radius:16px}.tools:empty{display:none}
 @media (max-width:640px){body{padding:6px 6px 10px}#say{font-size:16px;min-height:2.7em}#whose{font-size:21px}}
+@media (max-width:400px){#sides li{gap:5px;padding:7px 6px}#sides b,#sides i{font-size:14px}.token{width:14px;height:14px}}
+@media (max-width:340px){#sides{gap:6px}#sides li{gap:4px;padding:7px 5px}#sides b,#sides i{font-size:13px}}
 @media (max-height:480px) and (orientation:landscape){
   body{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto 1fr;gap:8px}
   #board{grid-row:1/3;min-height:0}#sides{grid-column:2;grid-row:1;grid-template-columns:1fr}.under{grid-column:2;grid-row:2;justify-content:center}}
