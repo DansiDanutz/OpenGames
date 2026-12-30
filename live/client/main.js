@@ -11,6 +11,7 @@ import { sign } from '../../app/shell/session.js';
 import { account, identity } from '../../app/shell/store.js';
 import * as alerts from '../../web/alerts.js';
 import * as install from '../../web/install.js';
+import * as lobbyOfGames from '../../web/lobby.js';
 
 const ARENA = 'chestnuts';
 const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
@@ -283,6 +284,13 @@ function goHome(text) {
   ui.setOnline(true);
   ui.showError(text);
 }
+
+/* The list of all games. In a room it asks first, and the others hear that this person has left. */
+const isInRoom = () => document.body.dataset.screen === 'game';
+lobbyOfGames.use({
+  now: () => ({ id: document.body.classList.contains('is-picked') || roomInLink || isInRoom() ? document.body.dataset.game : null, warning: isInRoom() ? 'You leave this room.' : null }),
+  async leave() { if (isInRoom()) { send({ t: 'leave' }); goHome(''); } return false; },
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

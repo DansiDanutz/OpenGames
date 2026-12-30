@@ -1,0 +1,26 @@
+/* The list of web/lobby.js and the buttons that open it, on /play and in the live rooms. */
+.allGames{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}.allGames svg{flex:none;width:15px;height:15px;fill:#ffc44d}
+#lobby{width:min(860px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0 18px 18px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;border-radius:26px;background:#1d1433;color:#f8f4ff;box-shadow:inset 0 0 0 1px #ffffff21,0 24px 60px #000a;font-size:16px;text-align:left}
+#lobby::backdrop{background:#100a20cc}#lobby[open]{animation:lobby .28s cubic-bezier(.23,1,.32,1)}@keyframes lobby{from{opacity:0;transform:translateY(16px)}}
+#lobby .head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;margin:0 -18px;padding:12px 10px 10px 18px;background:#1d1433}
+#lobby h2{margin:0;font:800 25px/1.2 "Gabarito",ui-rounded,system-ui,sans-serif}#lobby p{margin:0 0 12px;color:#c2b7d9}
+#lobby button{min-height:46px;padding:8px 16px;border:0;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1f;color:inherit;font-weight:700;cursor:pointer}#lobby .shut{width:46px;padding:0}
+#lobby ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+#lobby a{position:relative;display:flex;align-items:flex-end;aspect-ratio:1.25;overflow:hidden;border-radius:18px;background:#0c0718;color:inherit;text-decoration:none;transition:transform .16s}#lobby a:active{transform:scale(.97)}
+#lobby a::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(transparent 35%,#120b22e6 88%);box-shadow:inset 0 0 0 1px #ffffff24}@media (hover:hover){#lobby a:hover::after{box-shadow:inset 0 0 0 2px #ffffff80}}
+#lobby img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#lobby img.plain{inset:12px auto auto 12px;width:52px;height:52px;border-radius:12px}
+#lobby b{position:relative;z-index:1;padding:8px 12px;font:800 19px/1.1 "Gabarito",ui-rounded,system-ui,sans-serif;text-shadow:0 1px 6px #120b22}
+#lobby small{position:absolute;z-index:1;top:8px;left:8px;padding:2px 9px;border-radius:99px;background:#ffc44d;color:#2a1800;font-size:13px;font-weight:700}#lobby [aria-current]::after{box-shadow:inset 0 0 0 3px #ffc44d}
+#lobby .sure p{margin:8px 0 18px;color:#f8f4ff;font-size:19px;line-height:1.35}#lobby .choice{display:flex;flex-wrap:wrap;gap:10px}#lobby .choice button{flex:1 1 150px}#lobby .yes{background:linear-gradient(#ffd477,#ffc44d 45%,#ffab1f);box-shadow:none;color:#2a1800}
+@media (max-width:640px){#lobby{padding:0 12px 12px;border-radius:22px}#lobby .head{margin:0 -12px;padding:8px 6px 8px 14px}#lobby ul{grid-template-columns:1fr 1fr;gap:8px}#lobby b{padding:7px 9px;font-size:17px}}
+@media (prefers-reduced-motion:reduce){#lobby[open]{animation:none}#lobby a{transition:none}}
+/* /play: beside the name of the site, and next to Give up during a match. There a phone has room for the sign only. */
+[data-screen=library] #lobbyTop{display:none}.top:has(#lobbyTop){justify-content:flex-start}.top .right{margin-left:auto}
+#games-open svg{width:16px;height:16px}
+@media (max-width:640px){#lobbyTop{order:4;flex:1 1 40%}#match{position:relative}#match:not([hidden]):has(#lobbyMatch){grid-template-columns:minmax(0,1.6fr) auto minmax(0,1fr) auto}
+  #lobbyMatch{position:absolute;top:4px;left:8px;width:44px;min-height:44px;padding:0}#lobbyMatch span{display:none}#match:has(#lobbyMatch)>.bar>.p0{padding-left:58px}}
+/* The live rooms: on the page before the room, and first among the buttons at the top. */
+#games-home{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));min-height:46px;padding:8px 18px;border-radius:14px;background:#2a1d48;box-shadow:inset 0 0 0 1px #ffffff3d;font-size:17px;font-weight:700}
+@media (max-width:760px){#games-open span{display:none}#games-open{width:42px;padding:0}}
+@media (max-width:560px){#games-home{position:static;align-self:flex-start}}
+@media (max-width:340px){.tools:has(#games-open){gap:4px}.tools:has(#games-open) button{min-width:38px;padding:0 8px}}

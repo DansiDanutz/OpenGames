@@ -2,6 +2,7 @@
    match server, copies invites, and offers to install the app. */
 import * as alerts from '/web/alerts.js';
 import * as install from '/web/install.js';
+import * as lobby from '/web/lobby.js';
 import { inviteText, resultText, whatsappUrl } from '/app/shell/invite.js';
 import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
@@ -115,6 +116,8 @@ globalThis.desk = {
   alerts: document.documentElement.dataset.app ? null : alerts,
   /* Offers the app to somebody who came by an invite and has played. */
   install,
+  /* The list of all games, over whatever is open. */
+  lobby,
   onGame(fn) { onGame = fn; },
   onGameGone(fn) { onGone = fn; },
 };
@@ -129,6 +132,7 @@ let hush;
 const screenChanged = guardBack({
   isInside: () => screenNow() !== 'library',
   back() {
+    if (lobby.isOpen()) { lobby.close(); return; }
     const isRunning = screenNow() === 'match' && byId('leave').textContent === 'Give up';
     if (!isRunning) { byId(GO_BACK[screenNow()] ?? 'leave').click(); return; }
     byId('notice').textContent = 'You are in the middle of a game. Tap Give up to stop.';
@@ -143,7 +147,7 @@ async function keepAwake() {
   if (isWanted && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null);
   if (screenNow() !== 'match') { lock?.release(); lock = null; }
 }
-new MutationObserver(() => { screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
+new MutationObserver(() => { lobby.close(); screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
 document.addEventListener('visibilitychange', keepAwake);
 
 /* The whole app is kept on this phone, so it also opens in an airplane. That is about 2 MB, and on a slow line it
