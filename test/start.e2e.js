@@ -100,6 +100,18 @@ try {
     await dan.context().close(); await cleo.context().close();
     step('the game is fetched ahead, once, and not kept after Not now');
   }
+  {
+    // Another language, or the page loaded again: the invite is still there, until it is answered.
+    const { page: ann, link } = await host(), bob = await visit(PHONE, link);
+    await bob.locator('[data-language]', { hasText: 'RO' }).tap();
+    await bob.waitForFunction(() => document.documentElement.lang === 'ro' && document.getElementById('invitedText').innerText === 'Ann te invită la joacă.');
+    await bob.reload();
+    await bob.tap('#invitedYes');
+    await playing(ann, bob);
+    assert.equal(new URL(bob.url()).pathname + new URL(bob.url()).hash, '/play');
+    await ann.context().close(); await bob.context().close();
+    step('the other language keeps the invite');
+  }
   for (const [name, device] of Object.entries(IN_CHAT)) {
     const { page: ann, link } = await host(), bob = await visit(device, link, without('RTCPeerConnection', 'webkitRTCPeerConnection', 'Notification', 'PushManager'));
     await bob.tap('#invitedYes');
