@@ -1,12 +1,15 @@
-/* Baloo 2 by Ek Type, SIL Open Font License 1.1. */
-@font-face{font-family:"Baloo 2 Variable";font-display:swap;font-weight:400 800;src:url("./fonts/baloo-2-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+1A0-1B0,U+1FA-21B,U+1E08-1EF9,U+20A0-20BF}
-@font-face{font-family:"Baloo 2 Variable";font-display:swap;font-weight:400 800;src:url("./fonts/baloo-2-latin-wght-normal.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2013-2014,U+2018-201E,U+2022,U+2026,U+20AC,U+2212}
+/* Gabarito by Naipe Foundry and Figtree by Erik Kennedy, SIL Open Font License 1.1 (app/shell/letters/OFL.txt). */
+@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
+@font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/app/shell/letters/figtree-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
+@font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/app/shell/letters/figtree-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
 :root {
   /* The colours and letters of the other pages (server/site.css, app/shell/shell.css). */
-  --night: #100a20; --deep: #1e1535; --line: #43355f; --snow: #f6f1ff; --mist: #c3b6dc; --ember: #ffcf6b; --ink: #241703;
-  --glow: radial-gradient(50% 45% at 12% 0, #7a1fa05c, transparent 70%), radial-gradient(50% 50% at 95% 12%, #0a6f9c66, transparent 70%);
-  --press: linear-gradient(#ffe0a0, #ffb52e 55%, #f39200);
-  font-family: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Nunito', 'Segoe UI', system-ui, sans-serif; color: var(--snow);
+  --night: #120b22; --deep: #1d1433; --line: #3d3059; --snow: #f8f4ff; --mist: #c2b7d9; --ember: #ffc44d; --ink: #2a1800;
+  --glow: radial-gradient(44% 480px at 0 0, #ff9a0826, transparent 72%), radial-gradient(44% 480px at 100% 0, #19d3ad24, transparent 72%);
+  --display: 'Gabarito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; --out: cubic-bezier(.23, 1, .32, 1);
+  --press: linear-gradient(#ffd477, #ffc44d 45%, #ffab1f);
+  font-family: 'Figtree', system-ui, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; color: var(--snow);
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; background: var(--night); overscroll-behavior: none; }
@@ -22,22 +25,21 @@ button { border: 0; cursor: pointer; background: none; }
 #frost { position: fixed; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 22vmin 6vmin #dff3ff; }
 
 .main {
-  display: block; width: 100%; padding: 13px 20px; border-radius: 14px; background: var(--press); color: var(--ink);
-  font-weight: 800; font-size: 20px; line-height: 1.2; text-align: center; text-decoration: none; box-shadow: inset 0 1px 1px #fff9, 0 4px 0 #8a5200; transition: transform .08s, box-shadow .08s;
+  display: block; width: 100%; padding: 14px 20px; border-radius: 16px; background: var(--press); color: var(--ink);
+  font-weight: 800; font-size: 21px; line-height: 1.2; text-align: center; text-decoration: none; box-shadow: inset 0 1px 0 #fff8, 0 4px 0 #a35f00; transition: transform .16s var(--out), box-shadow .16s var(--out);
 }
-.main:active { transform: translateY(3px); box-shadow: inset 0 1px 1px #fff9, 0 1px 0 #8a5200; }
+.main:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff8, 0 1px 0 #a35f00; }
 
 /* Home */
 #home { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 22px; padding: 20px; background: rgb(16 10 32 / .72); overflow-y: auto; }
 [data-screen=home] #home { display: flex; }
 h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-align: center; letter-spacing: -.02em; text-wrap: balance; }
-.mark { font-size: 22px; color: var(--snow); text-decoration: none; padding: 8px; }
-.mark b { color: var(--ember); }
+.mark { font-size: 24px; font-weight: 600; letter-spacing: -.01em; color: var(--snow); text-decoration: none; padding: 8px; }
+.mark b { font-weight: 800; color: var(--ember); }
 .is-picked #picks { display: none; }
 .is-alone :is(#rank-note, #board-open, #whatsapp, #copy, #tell, #panel h2, #setup > .fill:has(#game), #setup > .fill:has(#humans)) { display: none; }
 .is-alone #seats { margin-top: 30px; }
-/* The arena keeps its own letters. */
-[data-screen=game][data-game=chestnuts] :is(#hud, #stats, #banner) { font-family: 'Baloo 2 Variable', system-ui, sans-serif; }
+:is(#hud, #stats, #banner, h1, h2, .main, .mark, #room, #clock) { font-family: var(--display); }
 #enter { width: min(340px, 100%); display: grid; gap: 10px; }
 #enter label { font-weight: 600; text-align: center; }
 #name { width: 100%; padding: 11px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--deep); font-size: 20px; font-weight: 600; text-align: center; user-select: text; -webkit-user-select: text; }
@@ -92,8 +94,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #offline { bottom: auto; top: 74px; background: #ffb3a8; }
 
 /* Room panel and results */
-#panel, #result { position: fixed; background: var(--deep); border-radius: 20px; padding: 20px; }
-#panel { right: max(16px, env(safe-area-inset-right)); top: 50%; width: min(350px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 13px; visibility: hidden; opacity: 0; transform: translate(24px, -50%); transition: opacity .18s, transform .18s, visibility .18s; }
+#panel, #result { position: fixed; background: linear-gradient(#ffffff14, transparent 120px), var(--deep); border-radius: 26px; padding: 20px; box-shadow: inset 0 0 0 1px #ffffff21, 0 24px 60px #000a; }
+#panel { right: max(16px, env(safe-area-inset-right)); top: 50%; width: min(350px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 13px; visibility: hidden; opacity: 0; transform: translate(40px, -50%); transition: opacity .2s, transform .35s cubic-bezier(.32, .72, 0, 1), visibility .2s; }
 [data-screen=game].panel-open #panel { visibility: visible; opacity: 1; transform: translate(0, -50%); }
 #panel h2 { font-size: 22px; line-height: 1.2; }
 #room { color: var(--ember); letter-spacing: .06em; }
@@ -109,8 +111,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #seats .is-away { opacity: .5; }
 #panel, #home { touch-action: pan-y pinch-zoom; }
 /* On a small phone the panel is longer than the screen, and nobody may have to look for the button that starts. */
-#start { position: sticky; bottom: 4px; z-index: 1; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 4px 0 #8a5200, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
-#start:active { box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 1px 0 #8a5200, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
+#start { position: sticky; bottom: 4px; z-index: 1; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 4px 0 #a35f00, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
+#start:active { box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 1px 0 #a35f00, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
 :is(.rules, #howto) summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ember); font-weight: 700; cursor: pointer; }
 :is(.rules, #howto) summary::before { content: '?'; width: 24px; line-height: 24px; border-radius: 50%; background: var(--line); color: var(--snow); font-size: 15px; text-align: center; }
 :is(.rules, #howto) ol { display: grid; gap: 8px; padding: 0 0 6px 22px; font-size: 16px; line-height: 1.4; }
@@ -124,6 +126,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #rank-note { color: var(--mist); font-size: 14px; line-height: 1.35; }
 #setup p { color: var(--mist); font-size: 14px; line-height: 1.3; }
 .exits { display: flex; flex-wrap: wrap; gap: 8px; }
+.exits button, #alerts-go, .fill button, .tools button { transition: transform .16s var(--out); }
+:is(.exits button, #alerts-go, .fill button, .tools button):active { transform: scale(.95); }
 .exits button { flex: 1 1 130px; min-height: 42px; padding: 8px 10px; border-radius: 12px; background: var(--line); font-size: 15px; font-weight: 700; }
 .exits .is-asking { background: #ff5548 !important; color: #1f0808; }
 .fill { display: flex; align-items: center; gap: 6px; font-size: 16px; }
@@ -156,10 +160,14 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 
 /* Which game to open */
 #picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; min-width: 0; }
-#picks label { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 10px; border-radius: 14px; border: 2px solid var(--line); background: var(--deep); font-size: 16px; line-height: 1.15; text-align: left; cursor: pointer; }
-#picks img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
-#picks input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-#picks label:has(:checked) { border-color: var(--ember); background: #332452; }
+#picks label { position: relative; display: flex; align-items: flex-end; min-height: 92px; padding: 8px 10px; overflow: hidden; border-radius: 18px; background: var(--deep); box-shadow: inset 0 0 0 1px #ffffff24; font: 800 17px/1.1 var(--display); text-align: left; text-shadow: 0 1px 6px var(--night); cursor: pointer; transition: transform .16s var(--out); }
+#picks label:active { transform: scale(.97); }
+#picks label::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 30%, #120b22e6 85%); }
+#picks span { position: relative; z-index: 1; }
+#picks img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#picks img[src*='/icon'] { inset: 8px 8px auto auto; width: 44px; height: 44px; border-radius: 11px; }
+#picks input { position: absolute; z-index: 2; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+#picks label:has(:checked)::after { box-shadow: inset 0 0 0 3px var(--ember); }
 #picks label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* The games of games/, each in its own frame below the bar */
@@ -213,12 +221,18 @@ body:not([data-game=chestnuts]) #result { top: auto; bottom: 16px; transform: tr
 }
 @media (prefers-reduced-motion: reduce) { #panel, #result, .main { transition: none; } }
 
-/* Ten games on a small screen: four in a row, the picture above the name, so that the name and the button stay in sight. */
+/* The games on a small screen: three in a row, so that the name and the button stay in sight. */
 @media (max-width: 560px) {
   #home { gap: 10px; padding: 12px; }
   #home h1 { font-size: 30px; }
   #enter { gap: 8px; }
-  #picks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  #picks label { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 0; padding: 6px 1px; font-size: 12px; text-align: center; }
-  #picks img { width: 40px; height: 40px; }
+  #picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #picks label { min-height: 64px; padding: 6px 8px; border-radius: 14px; font-size: 14px; }
+}
+@media (min-width: 700px) {
+  #enter:has(#picks) { width: min(720px, 100%); justify-items: center; }
+  .is-picked #enter { width: min(340px, 100%); }
+  #enter:has(#picks) > :not(#picks) { width: min(340px, 100%); }
+  #picks { width: 100%; grid-template-columns: repeat(4, 1fr); }
+  #picks label:first-of-type { grid-column: span 2; }
 }
