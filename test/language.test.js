@@ -105,3 +105,9 @@ test('the scripts of the pages can be read by a browser', () => {
   assert.doesNotThrow(() => new Function(LANGUAGE_SCRIPT));
   assert.doesNotThrow(() => new Function(WORDS_SCRIPT));
 });
+
+test('the note about paying in crypto is in Romanian, alone and after the line about the creator', () => {
+  const note = 'Payment there is in crypto, on NervixPay. Ask an adult first.';
+  assert.notEqual(allInRomanian(note), null);
+  assert.notEqual(allInRomanian(`This goes to the creator on their own page. OpenGames takes nothing. ${note}`), null);
+});
