@@ -3,12 +3,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { TYPES } from '../app/library.js';
+import { TINTS } from '../app/shell/looks.js';
 import { isHosted } from '../live/server/games.js';
 import { covers } from './pictures.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
-const CSS = fs.readFileSync(path.join(import.meta.dirname, 'site.css'));
-const PAGE_POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/* Every card has the light of its game, and a picture keeps its name on the way to the page of the game. */
+const CSS = Buffer.concat([fs.readFileSync(path.join(import.meta.dirname, 'site.css')), Buffer.from(
+  Object.entries(TINTS).map(([id, tint]) => `.games a[href*="${id}"],.of-${id}{--tint:${tint}}`).join('') + [...covers.keys()].map((id) => `:is(.games,.game) .cover[src$="/${id}"]{view-transition-name:cover-${id}}`).join(''))]);
+const PAGE_POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ICON_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1e1535"/><circle cx="11" cy="16" r="6" fill="#ff9a08"/><circle cx="21" cy="16" r="6" fill="#19d3ad"/></svg>';
 
@@ -24,9 +27,9 @@ const icon = (g, size) => `<img src="${gameUrl(g)}/icon" alt="" width="${size}" 
 
 function page(title, about, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
-<meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head>
-<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/players">Leaderboard</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
-<footer>Open-source games for two players. No payments, nothing of value to win.</footer></body></html>`;
+<meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/app/shell/letters/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head>
+<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/players">Leaderboard</a><a href="/creators">Creators</a></nav></header><main>${body}</main>
+<footer>Open-source games for two players. No payments, nothing of value to win. ${out(SOURCE, 'Source code')}</footer></body></html>`;
 }
 
 /* One bar per day. A day before counting began has no bar; a day without a match has a line on the ground. */
@@ -70,7 +73,7 @@ const card = ({ id, url, name, summary, note, fallback }) => `<li><a href="${url
 /* The one game that is only in live rooms, so it has no files in games/. */
 const CHESTNUTS = card({ id: 'chestnuts', url: '/live?game=chestnuts', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
-const FAN = ['thin-ice', 'avioane', 'chestnuts'];
+const HAND = ['avioane', 'frog-bluff', 'thin-ice', 'gemhold', 'supernova'];
 
 /* The players of all games together. Their names are their own words, so they are never translated. */
 const ranks = (players) => `<table class="ranks"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody>${players.map((p) => `<tr><td>${p.place}</td><th scope="row"><span translate="no">${escape(p.name)}</span></th><td>${number(p.score)}</td><td>${number(p.wins)}</td><td>${number(p.losses)}</td><td>${number(p.draws)}</td></tr>`).join('')}</tbody></table>`;
@@ -84,7 +87,7 @@ const best = (overall) => { const { players } = overall?.() ?? { players: [] }; 
 
 const home = (games, overall) => page('OpenGames', 'Free games to play with a friend. Send a link, tap it, and you are both in.', `<div class="hero"><div><h1>${COUNT[games.length + 1] ?? games.length + 1} games.<br>One link.<br>You\u2019re in.</h1><p class="lead">Pick a game, send the link on WhatsApp, and play together in seconds. Made for your phone.</p>
 <p class="ways"><a class="go" href="#games">Play</a></p><p class="soft">With a friend, a group or alone. Free, nothing to install and no account.</p></div>
-<div class="fan" aria-hidden="true">${FAN.filter((id) => covers.has(id) && (id === 'chestnuts' || games.some((g) => g.id === id))).map((id) => `<img src="/covers/${id}" alt="" width="720" height="480">`).join('')}</div></div>
+<div class="hand" aria-hidden="true">${HAND.map((id) => games.find((g) => g.id === id && covers.has(id))).filter(Boolean).map((g) => `<span><i class="of-${g.id}"><img src="/covers/${g.id}" alt="" width="720" height="480"><b translate="no">${escape(g.name)}</b></i></span>`).join('')}</div></div>
 <h2 id="games">Pick a game</h2><ul class="games">${CHESTNUTS}${games.map((g) => card({ ...g, url: gameUrl(g), note: `2 players, ${g.minutes} min`, fallback: `${gameUrl(g)}/icon` })).join('')}</ul>
 ${best(overall)}<h2>How it works</h2><ol class="how"><li><b>Pick a game</b><span>Tap Play. Your game is open at once.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Or play alone against the computer.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
 <section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);

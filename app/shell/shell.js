@@ -10,6 +10,9 @@ import { showAdmin } from './admin.js';
 import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myMatch, myRoom, calledRoom } from './store.js';
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
+import { TINTS } from './looks.js';
+import { chime } from './sound.js';
+import { cheer } from './cheer.js';
 import { earn, sync, useServer } from './points.js';
 import { dayOf, tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
@@ -32,10 +35,20 @@ let signedIn = null;
 let server = '', stun = null, library = [], current = null;      // current: { game, meeting, session, table, wire, over }
 
 /* While nothing happens a phone leaves the line out. */
-function say(text) { $('status').textContent = text; $('status').classList.toggle('calm', text === 'Playing'); }
+function say(text) { $('status').textContent = text; $('status').className = text === 'Playing' ? 'calm' : ''; }
+const sound = (name) => chime(name, settings.sound);
+/* The light and the picture of a game. A game without a picture shows its icon alone. */
+const tint = (node, id) => node.style.setProperty('--tint', TINTS[id] ?? 'var(--go)');
+function showGame(where, game) {
+  $(`${where}Art`).src = `/icons/${game.id}`;
+  $(`${where}Cover`).hidden = !game.hasCover;
+  if (game.hasCover) $(`${where}Cover`).src = `/covers/${game.id}`;
+  tint($(`${where}Art`).parentElement, game.id);
+}
 function screen(name) {
   document.body.dataset.screen = name;
   for (const id of SCREENS) $(id).hidden = id !== name;
+  if (name !== 'match' && name !== 'library') desk.install?.hide();
 }
 let noticeTimer;
 function notice(text) {
@@ -64,12 +77,15 @@ function drawLibrary() {
   drawToday(library, (id) => enter(library.find((g) => g.id === id)));
   $('games').replaceChildren(...library.map((game) => {
     const history = [played(record(game.id), 'on this computer'), played(record(soloKey(game.id)), 'against the computer')].filter(Boolean).join(' ');
-    return el('li', {}, el('img', { className: 'art', src: `/icons/${game.id}`, alt: '' }),
-      el('div', { className: 'about' }, el('h3', { textContent: game.name }), el('p', { textContent: game.summary }),
-        el('p', { className: 'facts', textContent: `1 or 2 players, about ${game.minutes} min. By ${game.author}, ${game.license} license.` }),
+    const card = el('li', {}, el('div', { className: 'face' }, ...(game.hasCover ? [el('img', { className: 'cover', src: `/covers/${game.id}`, alt: '', loading: 'lazy' })] : []), el('img', { className: 'art', src: `/icons/${game.id}`, alt: '' })),
+      el('div', { className: 'about' }, el('h3', { textContent: game.name }), el('p', { className: 'what', textContent: game.summary }),
+        el('p', { className: 'facts', textContent: `1 or 2 players, about ${game.minutes} min.` }),
+        el('p', { className: 'facts', textContent: `By ${game.author}, ${game.license} license.` }),
         el('p', { className: 'facts', textContent: history || 'Not played yet.' }), ...creatorLines(game)),
       el('div', { className: 'actions' }, el('button', { className: 'go', type: 'button', textContent: 'Play', ariaLabel: `Play ${game.name}`, onclick: () => enter(game) })),
       el('button', { type: 'button', className: 'ranks', onclick: () => showLeaderboard('game', game) }, podium(), 'Leaderboard'));
+    tint(card, game.id);
+    return card;
   }));
 }
 const SHARED = { whatsapp: 'WhatsApp is opening. Choose your friend there and send it.', message: 'The invite is copied.', code: 'The code is copied.' };
@@ -112,7 +128,8 @@ function readRules(game, isChoice = true) {
 }
 function drawRoom(game, terms = null) {
   $('roomTitle').textContent = game.name;
-  $('roomArt').src = `/icons/${game.id}`;
+  showGame('room', game);
+  $('room').classList.remove('is-met');
   $('joinCode').value = $('shared').textContent = '';
   $('share').hidden = true;
   drawGroup(game);
@@ -338,6 +355,7 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
   const { pub } = await identity();
   if (!still()) return;
   const { isInvite } = ask;
+  if (ask.t === 'join') desk.install?.invited();
   if (kept && !(await takeUp(mine, kept, still))) return;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
   const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
@@ -359,7 +377,7 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
       mine.isSent = true;
     }),
     waiting: when(({ isTold }) => waiting('Your friend is on the way', `Your friend has left OpenGames for a moment${isTold === true ? ' and gets a notification now' : ''}. The match starts when they come back.`)),
-    arrived: when(() => { $('roomText').textContent = `${ARRIVED}.`; desk.alerts?.markTab(ARRIVED); }),
+    arrived: when(() => { $('roomText').textContent = `${ARRIVED}.`; $('room').classList.add('is-met'); sound('arrive'); navigator.vibrate?.([30, 60, 30]); desk.alerts?.markTab(ARRIVED); }),
     searching: when(() => { askAlert(mine); waiting('Looking for a player', `The match starts when somebody else wants to play ${game.name}.`); }),
     error: when(({ error, game: id }) => {
       if (isInvite && error === 'no_match' && !id) { openOwn(game, accepted); return; }
@@ -404,6 +422,7 @@ function closed(mine, reason) {
   session.close();
   stop(mine, reason === 'left' ? `${theirName(mine)} left.` : reason === 'taken' ? TEXT.taken : 'The connection was lost.');
   report(mine, session.transcript());
+  if (reason === 'left' && mine.hasMoved) offerInstall();
 }
 /* Opens the game's page and waits until it answers. False when the player left in the meantime. */
 async function openTable(mine, mode, still, beside = false) {
@@ -413,6 +432,7 @@ async function openTable(mine, mode, still, beside = false) {
   if (!beside) mine.tables = new Map();
   mine.tables.set(token, mine.table);
   screen('match');
+  desk.install?.hide();
   $('mode').textContent = mode;
   say('Starting the game');
   $('leave').textContent = 'Leave';
@@ -539,6 +559,7 @@ async function playTogether(game, terms) {
         // The phone keeps the points of its owner, who is the first player.
         if (!(winner === 1 && result.reason === 'resigned')) showEarned(mine, winner === null ? 'draws' : winner === 0 ? 'wins' : 'losses');
         offerAgain(mine);
+        offerInstall();
         $('again').focus();
       },
       failed: (reason) => { if (still()) { if (mine.started) stop(mine, reason); else leave(reason); } },
@@ -666,6 +687,9 @@ function showAsked(mine) {
   say(`${theirName(mine)} wants to play again.`);
   $('again').textContent = 'Yes, play again';
 }
+/* Whoever came by an invite may want the app now. The result is read first. */
+const INSTALL_MS = 1800;
+const offerInstall = () => desk.install?.offer({ delay: INSTALL_MS });
 /* While both are here a rematch is one tap for each. Once the other one has left, or after a match against the computer,
    one tap opens a new game with the same rules and WhatsApp to send it. */
 function offerTell(mine) {
@@ -712,6 +736,8 @@ function showEarned(mine, outcome) {
   const { points, notes } = tell(gain);
   $('earned').replaceChildren(el('b', { textContent: points }), ` ${notes}`);
   $('earned').hidden = false;
+  // The game itself plays its own end first.
+  setTimeout(() => sound(gain.level ? 'level' : 'points'), 1100);
 }
 function finish(mine, result, seat, transcript) {
   mine.over = true;
@@ -720,6 +746,8 @@ function finish(mine, result, seat, transcript) {
   addResult(mine.solo ? soloKey(mine.game.id) : mine.game.id, outcome);
   const words = { draws: 'It is a draw.', wins: result.reason === 'resigned' ? 'You win. The other player gave up.' : 'You win.', losses: result.reason === 'resigned' ? 'You gave up.' : 'You lose.' };
   say(mine.said = words[outcome]);
+  $('status').className = { wins: 'won', losses: 'lost' }[outcome] ?? '';
+  if (outcome === 'wins' && result.reason !== 'resigned') cheer();
   if (mine.hasRoom) keep(mine);                          // for a page that is thrown away after the match
   drawScore(mine, result.score);
   const [own, other] = seat ? [...result.score].reverse() : result.score;
@@ -727,6 +755,7 @@ function finish(mine, result, seat, transcript) {
   if (!(outcome === 'losses' && result.reason === 'resigned')) showEarned(mine, outcome);
   report(mine, transcript);
   offerAgain(mine);
+  offerInstall();
   ($('again').hidden ? $('leave') : $('again')).focus();
 }
 /* A lost match stays on the screen, so the player can read why. It does not count. */
@@ -770,6 +799,23 @@ $('hide').checked = settings.hideAddress;
 function drawSound() { $('sound').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(settings.sound)); }
 $('sound').onclick = () => { settings.sound = !settings.sound; drawSound(); current?.table?.sound(settings.sound); };
 drawSound();
+for (const card of document.querySelectorAll('[data-game]')) tint(card, card.dataset.game);
+/* Forward, back, or a small knock. The capture phase hears the tap before a screen changes. */
+addEventListener('click', ({ target }) => {
+  const pressed = target.closest?.('button,a,summary,input[type=radio],input[type=checkbox]');
+  if (pressed) sound(/(Back|No|^cancel|^leave)$/.test(pressed.id) ? 'back' : pressed.classList.contains('go') ? 'go' : 'tap');
+}, { capture: true });
+/* A card leans towards the mouse a little, like one held in the hand. */
+if (matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) {
+  const LEAN = 7;
+  $('gameCards').addEventListener('pointermove', (e) => {
+    const card = e.target.closest('li');
+    if (!card) return;
+    const box = card.getBoundingClientRect(), x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    for (const [name, value] of [['--rx', `${(0.5 - y) * LEAN}deg`], ['--ry', `${(x - 0.5) * LEAN}deg`], ['--mx', `${x * 100}%`], ['--my', `${y * 100}%`]]) card.style.setProperty(name, value);
+  });
+  $('gameCards').addEventListener('pointerout', (e) => { const card = e.target.closest('li'); if (card && !card.contains(e.relatedTarget)) for (const name of ['--rx', '--ry']) card.style.removeProperty(name); });
+}
 ({ server, stun, games: library } = await desk.games());
 drawLibrary();
 /* Saved rules, or null when they are not rules of this game. */
@@ -791,7 +837,7 @@ if (invite) {
   const { game, code, terms, by } = invite;
   $('invitedTitle').textContent = game.name;
   $('invitedText').textContent = `${by || 'A friend'} invites you to play.`;
-  $('invitedArt').src = `/icons/${game.id}`;
+  showGame('invited', game);
   $('invitedTerms').hidden = !terms;
   drawTerms($('invitedTerms'), $('invitedRules'), game, terms ?? cleanTerms(game.options, {}));
   $('invitedYes').onclick = () => { isInvited = false; begin(game, { t: 'join', code, isInvite: true }, {}, terms); };

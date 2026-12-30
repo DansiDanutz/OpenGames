@@ -10,6 +10,7 @@ import { tell } from '../../app/shell/progress.js';
 import { sign } from '../../app/shell/session.js';
 import { account, identity } from '../../app/shell/store.js';
 import * as alerts from '../../web/alerts.js';
+import * as install from '../../web/install.js';
 
 const ARENA = 'chestnuts';
 const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
@@ -30,6 +31,9 @@ let lastMove = null;
 let resultTimer = 0;
 let isCut = false;                                       // the line was lost since the last word about the room
 let earned = { id: null, text: null };
+let hasPlayed = false;
+/** Whether this person came by somebody's link, and not back to a seat of their own. */
+const isGuest = roomInLink !== null && location.hash !== '#room' && !rememberedRoom(roomInLink);
 
 /** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
 const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
@@ -53,6 +57,8 @@ const keepAwake = () => navigator.wakeLock?.request('screen').catch((error) => c
 const ui = new Interface({
   isTouch,
   enter(name, game, ranked) {
+    if (isGuest) install.invited();
+    install.hide();
     document.activeElement?.blur();
     scrollTo(0, 0);
     audio.unlock();
@@ -74,7 +80,7 @@ const ui = new Interface({
   game: (id) => { audio.effect('tap'); send({ t: 'game', id }); },
   option: (id, value) => send({ t: 'option', id, value }),
   stop: () => send({ t: 'stop' }),
-  leave() { send({ t: 'leave' }); goHome(''); },
+  leave() { send({ t: 'leave' }); goHome(''); if (hasPlayed) install.offer(); },
   emote,
   alerts: switchAlerts,
   board: showBoard,
@@ -85,7 +91,7 @@ const table = new TableFrame({ place: document.getElementById('table'), onMove(m
 
 /** The arena is large, so it is fetched the first time somebody wants it. Then it asks for the round as it is by now. */
 async function loadArena() {
-  document.fonts.load('800 40px "Baloo 2 Variable"').catch((error) => console.info('The names use another font:', error.message));
+  document.fonts.load('800 40px "Gabarito"').catch((error) => console.info('The names use another font:', error.message));
   try {
     const { ChestnutView } = await import('./chestnuts.js');
     arena = new ChestnutView({ ui, audio, send, onEmote: emote, isTouch });
@@ -232,6 +238,7 @@ const onMessage = {
     clearTimeout(resultTimer);
     ui.hideResult();
     ui.togglePanel(false);
+    install.hide();
     if (message.game === ARENA) arena?.round(message);
     else startTable(message);
   },
@@ -246,7 +253,8 @@ const onMessage = {
     else if (message.own.view) table.tell({ t: 'end', view: message.own.view, winner: message.own.winner, reason: message.own.reason });
     const points = pointsFor(message);
     clearTimeout(resultTimer);
-    resultTimer = setTimeout(() => ui.showResult(message, slot, points), RESULT_AFTER_MS);
+    hasPlayed ||= !!message.played;
+    resultTimer = setTimeout(() => { ui.showResult(message, slot, points); if (hasPlayed) install.offer({ brief: true }); }, RESULT_AFTER_MS);
   },
   emote({ p, e }) {
     if (lobby?.game === ARENA) arena?.emote(p, EMOTES[e]);

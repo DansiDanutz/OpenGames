@@ -32,7 +32,7 @@
   </section>
   <section aria-labelledby="gamesTitle">
     <h2 id="gamesTitle">Games</h2>
-    <ul id="games" class="games"></ul>
+    <div id="gameCards"><ul id="games" class="games" role="list"></ul></div>
   </section>
   <section class="prefs">
     <label class="check"><input type="checkbox" id="hide"> Hide my internet address from other players</label>
@@ -43,7 +43,8 @@
 
 <main id="room" hidden>
   <div class="sheet">
-    <div class="here"><img id="roomArt" class="art" alt=""><div><h1 id="roomTitle" tabindex="-1"></h1><p id="roomText" role="status"></p></div></div>
+    <div class="here"><img id="roomCover" class="cover" alt="" hidden><img id="roomArt" class="art" alt=""><div><h1 id="roomTitle" tabindex="-1"></h1><p id="roomText" role="status"></p></div></div>
+    <svg class="thread is-waiting" viewBox="0 0 600 90" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="22"/><circle class="p1" cx="570" cy="45" r="22"/></svg>
     <div id="share" hidden>
       <button type="button" class="go big" data-how="whatsapp">Invite on WhatsApp</button>
       <div class="row even"><button type="button" data-how="message">Copy the invite</button><button type="button" data-how="code">Copy the code <b id="code"></b></button></div>
@@ -124,7 +125,7 @@
 
 <main id="invited" hidden>
   <div class="sheet">
-    <div class="here"><img id="invitedArt" class="art" alt=""><div><h1 id="invitedTitle" tabindex="-1"></h1><p id="invitedText"></p></div></div>
+    <div class="here"><img id="invitedCover" class="cover" alt="" hidden><img id="invitedArt" class="art" alt=""><div><h1 id="invitedTitle" tabindex="-1"></h1><p id="invitedText"></p></div></div>
     <button type="button" class="go big" id="invitedYes">Play</button>
     <dl id="invitedTerms" class="terms"></dl>
     <details><summary>How to win</summary><ol id="invitedRules" class="rules"></ol></details>
@@ -134,6 +135,7 @@
 </main>
 
 <main id="wait" hidden>
+  <svg class="thread is-waiting" viewBox="0 0 600 90" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="22"/><circle class="p1" cx="570" cy="45" r="22"/></svg>
   <h1 id="waitTitle" tabindex="-1"></h1>
   <p id="waitText"></p>
   <button id="cancel" type="button">Cancel</button>

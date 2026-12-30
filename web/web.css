@@ -1,11 +1,8 @@
 iframe.game{position:fixed;border:0;background:var(--ground)}
-#installHelp{margin:0;padding:12px 24px;background:var(--felt);border-bottom:1px solid var(--line);color:var(--soft);text-align:center}
 a.mark{color:var(--ink);text-decoration:none}
-a.wide{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-align:center;text-decoration:none}
-a.wide:hover{border-color:var(--soft)}
-a.go{background:linear-gradient(#ffe0a0,#ffb52e 55%,#f39200);border:0;color:var(--dark);font-weight:800;box-shadow:inset 0 1px 1px #fff9,0 4px 0 #8a5200}
-a.go:active{transform:translateY(3px);box-shadow:inset 0 1px 1px #fff9,0 1px 0 #8a5200}
-.games+.games{margin-top:18px}
+a.wide{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1f;color:var(--ink);font-weight:600;text-align:center;text-decoration:none}
+a.go{background:linear-gradient(#ffd477,var(--go) 45%,#ffab1f);border:0;color:var(--dark);font:800 19px/1.2 var(--display);box-shadow:inset 0 1px 0 #fff8,0 4px 0 #a35f00,0 12px 24px #ff9a082e;transition:transform .16s var(--out),box-shadow .16s var(--out)}
+a.go:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #a35f00,0 4px 10px #ff9a082e}
 /* On a phone the header has two rows: the name of the site with sign-in and sound, then the player's name. */
 @media (max-width:640px){.top{flex-wrap:wrap}.right{display:contents}.mark{flex:1;padding:12px 0}.top button{white-space:nowrap}.name{order:1;flex:1 1 55%;min-width:0}.name input{width:100%;min-height:44px}[data-language]{order:2}#install{order:3}}
 /* The other player's board. It also lies beside the page, because Safari's engine gives a touch to a hidden frame on top. */

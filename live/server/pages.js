@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FILE_POLICY, GAME_POLICY, asset, gamePage, modulesOf, serve, swap } from '../../server/play.js';
 import { readKit } from '../../app/library.js';
-import { previewOf } from '../../server/pictures.js';
+import { covers, previewOf } from '../../server/pictures.js';
 import { inLanguage } from '../../server/lang.js';
 import { DEFAULT_GAME } from './games.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /* The link of a room also names its game, so the invite is still right when the room is gone. */
 const ROOM = /^\/live\/([A-HJ-NP-Z2-9]{6})(?:\/([a-z0-9-]{1,40}))?$/i;
 const HOST = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i;
@@ -39,7 +39,7 @@ export const livePage = (id, text) => patch(text, PATCHES[id]);
 
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const iconOf = (id) => (id === DEFAULT_GAME ? '/live/icon.svg' : `/icons/${id}`);
-const picks = (catalogue) => `<fieldset id="picks" aria-label="Game">${[...catalogue.values()].map(({ id, name }) => `<label><input type="radio" name="pick" value="${id}"${id === DEFAULT_GAME ? ' checked' : ''}><img src="${iconOf(id)}" alt="">${escape(name)}</label>`).join('')}</fieldset>`;
+const picks = (catalogue) => `<fieldset id="picks" aria-label="Game">${[...catalogue.values()].map(({ id, name }) => `<label><input type="radio" name="pick" value="${id}"${id === DEFAULT_GAME ? ' checked' : ''}><img src="${covers.has(id) ? `/covers/${id}` : iconOf(id)}" alt=""><span>${escape(name)}</span></label>`).join('')}</fieldset>`;
 
 /* Somebody who comes by a link may never have seen this game. */
 const rulesOf = ({ id, howto }, isShown = true) => `<details class="rules" data-of="${escape(id)}"${isShown ? '' : ' hidden'}><summary>How to play</summary><ol>${howto.map((line) => `<li>${escape(line)}</li>`).join('')}</ol></details>`;
