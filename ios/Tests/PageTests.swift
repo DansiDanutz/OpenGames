@@ -13,6 +13,9 @@ import XCTest
       super.init()
     }
     func watch() {
+      // A page that waits 2.5 seconds for the server and then plays alone waits longer here: on GitHub's Macs, with a hundred
+      // programs waiting for three processors, the server on the same computer once took 39 seconds.
+      page.web.configuration.userContentController.addUserScript(WKUserScript(source: "{ const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => real(ms * 24); }", injectionTime: .atDocumentStart, forMainFrameOnly: true))
       page.web.configuration.userContentController.add(self, name: "probe")
       page.web.configuration.userContentController.addUserScript(WKUserScript(source: "addEventListener('load', () => webkit.messageHandlers.probe.postMessage(''))", injectionTime: .atDocumentStart, forMainFrameOnly: false))
     }
@@ -152,24 +155,12 @@ import XCTest
   }
 
   func testRoomForAGroup() async throws {
-   for i in 1 ... 5 {   // TEMPORARY, five times
     let ann = Phone(link: URL(string: Site().origin.absoluteString + "/live?game=chestnuts"))
     try await open(ann)
     try await ann.until("location.pathname === '/live' && document.querySelector('#picks input:checked')?.value === 'chestnuts'")
     try await shot("live")
-    try await ann.js("""
-      const log = window.health = [], real = window.fetch, t0 = performance.now(), say = (x) => log.push(Math.round(performance.now() - t0) + ':' + x);
-      window.fetch = async (...a) => { if (a[0] !== '/health') return real(...a); say('ask online=' + navigator.onLine + ' hidden=' + document.hidden); a[1].signal.addEventListener('abort', () => say('abort'));
-        try { const r = await real(...a); say('status ' + r.status + ' ok=' + r.ok); return r; } catch (e) { say('error ' + e); throw e; } };
-      say('submit online=' + navigator.onLine);
-      let last = performance.now(); setInterval(() => { const now = performance.now(); if (now - last > 700) say('stood still ' + Math.round(now - last)); last = now; }, 100);
-      document.getElementById('enter').requestSubmit();
-      """)
-    try? await ann.until("document.getElementById('link')?.textContent.startsWith('http') || document.body.classList.contains('is-alone')", 40)
-    print(Date(), "CONNECTED BY: log \(i)", (try? await ann.text("return window.health.join(' | ') + ' alone=' + document.body.classList.contains('is-alone')")) ?? "none")
-    print("CONNECTED BY: room \(i)")
+    try await ann.js("document.getElementById('enter').requestSubmit()")
+    try await ann.until("document.getElementById('link')?.textContent.startsWith('http')")
     try await shot("live-room")
-    window.isHidden = true
-   }
   }
 }

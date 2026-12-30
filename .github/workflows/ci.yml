@@ -64,14 +64,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots" "$RUNNER_TEMP/data"
           DATA_DIR="$RUNNER_TEMP/data" STUN_PORT=3478 node server/main.js &
-          # TEMPORARY: how fast the server answers from outside the simulator
-          (while true; do echo "HEART $(date -u +%T) $(curl -s -o /dev/null -m 20 -w '%{http_code} %{time_total}' http://127.0.0.1:4310/health) load $(sysctl -n vm.loadavg) node $(ps -o %cpu= -p $(pgrep -f server/main.js | head -1))"; sleep 2; done > "$RUNNER_TEMP/heart.log") &
           phone=$(xcrun simctl create test "$DEVICE")
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
           tools/shots.sh "$phone" "$RUNNER_TEMP/shots" &
           TEST_RUNNER_SHOTS="$RUNNER_TEMP/shots" node tools/pack-ios.js --server ws://127.0.0.1:4310 --stun-port 3478 --test "$phone" 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "swift:[0-9]+: error:|Test Case|CONNECTED|\*\* "
-          cat "$RUNNER_TEMP/heart.log"   # TEMPORARY
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log"
         env: { DEVICE: "${{ matrix.what }}" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

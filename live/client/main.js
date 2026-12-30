@@ -12,7 +12,7 @@ import { account, identity } from '../../app/shell/store.js';
 import * as alerts from '../../web/alerts.js';
 
 const ARENA = 'chestnuts';
-const RESULT_AFTER_MS = 1200, REACH_MS = 8000, BOARD_MS = 10_000;
+const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', isTouch);
 
@@ -31,16 +31,8 @@ let resultTimer = 0;
 let isCut = false;                                       // the line was lost since the last word about the room
 let earned = { id: null, text: null };
 
-/** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. Without a line the
-    question fails at once; only a line that says nothing takes this long, and a slow one must not end in a room alone. */
-async function isReachable() {
-  if (navigator.onLine === false) return false;
-  // Counted in small steps, because a slow phone stands still while it opens the arena, and that says nothing about the line.
-  const stop = new AbortController();
-  let steps = REACH_MS / 100;
-  const clock = setInterval(() => { if (--steps <= 0) stop.abort(); }, 100);
-  try { return (await fetch('/health', { cache: 'no-store', signal: stop.signal })).ok; } catch { return false; } finally { clearInterval(clock); }
-}
+/** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
+const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
 /** The room on the server, or without internet the arena on this phone. */
 async function join(name, game, ranked) {
   const room = roomInLink ?? net.room ?? null, isNear = room !== null || await isReachable();
