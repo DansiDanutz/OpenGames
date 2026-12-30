@@ -133,19 +133,6 @@ import XCTest
     }
   }
 
-  func testTemporaryFirstGame() async throws {
-    for i in 1 ... 12 {
-      let ann = Phone()
-      try await open(ann)
-      try await ann.click("#games [aria-label^=\"Play Shikaku\"]:not([aria-label*=Quest])")
-      try await ann.until("!document.getElementById('room').hidden")
-      try await ann.click("#solo")
-      try await ann.status("Playing")
-      print("CONNECTED BY: first game \(i)")
-      window.isHidden = true
-    }
-  }
-
   func testMatchOverTheInternet() async throws {
     let ann = Phone(), bob = Phone()
     try await open(ann, bob)
