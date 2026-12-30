@@ -64,7 +64,7 @@ The player who starts a match chooses the rules: the board, easy or hard, heads-
 2. The two computers try a direct connection. If that fails, or a player hides their address, the server passes the messages on.
 3. Each player commits to a secret, then both reveal it. Together the secrets make the seed, so neither player can choose the board.
 4. Every move is signed by its player and checked by the game's rules on both computers. The rules the players agreed on are part of what they sign. The moves form a signed chain, so a referee can replay the match.
-5. In a best of three or five the players change seats after every game.
+5. In a best of three or five the players change seats after every game. When the same two play again, the one who went second goes first.
 
 **Leaderboards.** Each game has one. After a ranked match the signed moves go to the match server, which replays the whole match before it changes any rating (Elo, from 1200). It accepts only the two players it introduced. Two players can rank against each other five times a day, and not from the same internet address. Players who leave more than one match in five are not shown.
 
@@ -127,7 +127,7 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **Leaving:** a lost connection costs nobody any rating. It is counted for both players of a ranked match, because the server cannot know who left.
 - **A friend as host:** the host of a live room who only watches can stop a round for somebody who is losing. That costs the other player the win, but no rating.
 - **Several computers:** somebody with two internet connections can play against themselves. The daily limit and the rating keep that slow, not impossible.
-- **Gemhold 5 × 5 and 6 × 6, hard:** the player who goes second wins about 60% of bot matches. Seats change in a best of three or five.
+- **Gemhold 5 × 5 and 6 × 6, hard:** the player who goes second wins about 60% of bot matches. Seats change in a best of three or five, and in the next match of the same two.
 - **Flipside 8 × 8:** the player who goes second wins about 59% of bot matches. Seats change here too.
 - **Names** are not unique. Do not use one to decide who somebody is.
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
