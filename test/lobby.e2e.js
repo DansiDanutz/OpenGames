@@ -14,7 +14,7 @@ const live = await createLive({ games });
 const server = await startMatchServer({ live, site: joinPages(live.pages, createPlay({ games })), limits: { pagesPerMinute: 5000 } });
 const at = `http://127.0.0.1:${server.port}`;
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] }));
-const DESKTOP = { viewport: { width: 1232, height: 880 } }, PHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 }, SMALL = { ...PHONE, viewport: { width: 320, height: 568 } };
+const DESKTOP = { viewport: { width: 1232, height: 880 } }, PHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 }, SMALL = { ...PHONE, viewport: { width: 320, height: 568 } }, SIDEWAYS = { ...PHONE, viewport: { width: 740, height: 360 } };
 const ROMANIAN = { locale: 'ro-RO' }, ALL = games.length + 2;    // with Hot Chestnuts and Shikaku Quest
 const errors = [];
 /* isBare: without the arena, whose picture takes a computer without a graphics card minutes. */
@@ -42,7 +42,7 @@ const step = (text) => console.log(`ok  ${text}`);
 
 try {
   // An installed app has no address bar, so the page itself has to show the way.
-  if (has('door')) for (const [name, device] of Object.entries({ computer: DESKTOP, phone: PHONE, small: SMALL })) {
+  if (has('door')) for (const [name, device] of Object.entries({ computer: DESKTOP, phone: PHONE, small: SMALL, sideways: SIDEWAYS })) {
     const page = await open(device, '/live?game=chestnuts', ROMANIAN, !process.env.SHOTS);
     await page.waitForFunction(() => document.getElementById('games-home').textContent.trim() === 'Toate jocurile');
     await isFree(page, 'games-home');
