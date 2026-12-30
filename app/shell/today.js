@@ -29,5 +29,8 @@ export function drawToday(library, open) {
   $('streak').textContent = streak(now);
   $('missions').replaceChildren(...[...missions, friend].map((m) => mission(m, open)));
   $('pointsWhere').textContent = account.value ? 'Points are for fun and follow your account to all your devices.' : $('account').hidden ? 'Points are for fun and stay on this device.' : 'Points are for fun and stay on this device. Sign in to have them on all your devices.';
+  // Somebody who has never played looks for a game, not for missions.
+  const box = $('today'), list = $('games').parentElement, [first, second] = points ? [box, list] : [list, box];
+  if (first.nextElementSibling !== second) second.before(first);
   $('allDone').textContent = all.isDone ? 'All missions done. New ones come tomorrow.' : `Do the first ${missions.length} for ${all.points} more points.`;
 }
