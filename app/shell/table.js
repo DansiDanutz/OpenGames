@@ -31,8 +31,9 @@ export function createTable({ send, answerMs = ANSWER_MS }) {
       else if (msg?.t === 'tried' || msg?.t === 'thought') waiting.get(msg.id)?.(msg);
       else if (msg?.t === 'move') onMove(msg.move);
     },
-    async start({ seed, me, players, terms, sound, solo = false }) {
-      const { fingerprint } = await ask('start', { t: 'start', seed, me, players, terms, sound, solo });
+    /* past: the moves so far, of a match that goes on. */
+    async start({ seed, me, players, terms, sound, solo = false, past = [] }) {
+      const { fingerprint } = await ask('start', { t: 'start', seed, me, players, terms, sound, solo, ...(past.length ? { past } : {}) });
       if (!isFingerprint(fingerprint)) throw new Error('The game did not start.');
       return fingerprint;
     },
