@@ -98,7 +98,7 @@ try {
   // Tapping a block takes it away, so the board is cleared before every block is placed for good.
   await inGame(bob, "document.getElementById('clear').click()");
   await inGame(bob, drag(rects));
-  await Promise.all([status(bob, /^You win\. \+16 points\.$/), status(ann, /^You lose\. .16 points\.$/)]);
+  await Promise.all([status(bob, /^You win\. Rating \+16\.$/), status(ann, /^You lose\. Rating .16\.$/)]);
   await bob.page.waitForTimeout(400);
   await shot(bob, 'won');
   // Another match with the same friend: one tap each, no code and no question.

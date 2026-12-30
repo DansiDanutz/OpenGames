@@ -3,6 +3,12 @@ import { PALETTE, SLOTS } from '../shared/config.js';
 export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
 const ASK_MS = 3000;
 const TOAST_MS = 2200;
+const RANK_NOTES = {
+  few: 'For the leaderboard, two people in the round have to choose it when they enter.',
+  near: 'Not for the leaderboard: you are on the same internet connection.',
+  same: 'Not for the leaderboard: you are signed in to the same account.',
+  often: 'Not for the leaderboard: you have played enough rounds of this game together for today.',
+};
 const $ = (id) => document.getElementById(id);
 
 /** Small helper: text always goes through textContent, so names cannot inject markup. */
@@ -41,8 +47,13 @@ export class Interface {
       event.preventDefault();
       const name = $('name').value.trim() || 'Player';
       localStorage.setItem('og-live-name', name);
-      actions.enter(name, this.pickedGame());
+      const isRanked = $('ranked')?.checked === true;
+      if ($('ranked')) localStorage.setItem('og-live-ranked', isRanked ? 'yes' : 'no');
+      actions.enter(name, this.pickedGame(), isRanked);
     });
+    if ($('ranked')) $('ranked').checked = localStorage.getItem('og-live-ranked') !== 'no';
+    $('board-open').addEventListener('click', actions.board);
+    $('board-close').addEventListener('click', () => this.closeBoard());
     for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => actions.pick(radio.value));
     $('start').addEventListener('click', actions.start);
     $('mute').addEventListener('click', actions.mute);
@@ -162,6 +173,7 @@ export class Interface {
     $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);
+    this.setRank(lobby);
     $('seats').replaceChildren(...lobby.seats.flatMap((seat, slot) => (seat ? [this.seatRow(seat, slot, mySlot)] : [])));
     $('chips').replaceChildren(...lobby.seats.map((seat, slot) => this.chip(seat, slot, mySlot, lobby.wins[slot])));
     this.chips = [...$('chips').children];
@@ -201,6 +213,42 @@ export class Interface {
       select.addEventListener('change', () => this.actions.option(option.id, select.value));
       label.append(make('span', '', option.label), select);
       return label;
+    }));
+  }
+
+  /** What counts for the leaderboard, said before anybody plays. */
+  setRank({ rank, seats }) {
+    $('rank-note').hidden = $('board-open').hidden = !rank;
+    if (!rank) return;
+    const names = rank.slots.map((slot) => seats[slot]?.name ?? '').filter(Boolean);
+    $('rank-note').textContent = rank.why ? RANK_NOTES[rank.why] : `🏆 Counts for the leaderboard: ${names.join(', ')}. Bots never count.`;
+  }
+
+  openBoard(game) {
+    this.boardGame = game;
+    $('board-title').textContent = `${this.gameName(game)} leaderboard`;
+    $('board-text').textContent = 'Loading';
+    $('board-table').hidden = true;
+    $('board').hidden = false;
+    $('board-title').focus();
+  }
+  closeBoard() {
+    if ($('board').hidden) return;
+    $('board').hidden = true;
+    $('board-open').focus();
+  }
+
+  /** players: as the server lists them, best first, or null when it did not answer. */
+  setBoard(game, players, mine) {
+    if (this.boardGame !== game) return;
+    $('board-text').textContent = !players ? 'The leaderboard cannot be reached. Please try again.' : players.length ? '' : 'Nobody is on it yet. The first round that counts puts you here.';
+    $('board-table').hidden = !players?.length;
+    $('board-rows').replaceChildren(...(players ?? []).map((p, i) => {
+      const row = make('tr', p.pub === mine ? 'is-me' : '');
+      const name = make('th', '', p.pub === mine ? `${p.name} (you)` : p.name);
+      name.scope = 'row';
+      row.append(make('td', '', i + 1), name, ...[p.rating, p.wins, p.losses].map((n) => make('td', '', n)));
+      return row;
     }));
   }
 
@@ -267,7 +315,11 @@ export class Interface {
     this.toastTimer = setTimeout(() => $('toast').classList.remove('is-on'), TOAST_MS);
   }
 
-  showResult({ w, columns, wins }, mySlot) {
+  showResult({ w, columns, wins, rank }, mySlot, earned = null) {
+    $('earned').hidden = !earned;
+    $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
+    $('rated').hidden = !rank;
+    if (rank) $('rated').textContent = rank.points === null ? '🏆 This round did not change your rating.' : `🏆 Rating ${rank.points < 0 ? '−' : '+'}${Math.abs(rank.points)}, now ${rank.rating}`;
     $('result-title').textContent = w < 0 ? 'A draw!' : w === mySlot ? 'You win!' : `${this.names[w]} wins`;
     $('result').style.setProperty('--c', w < 0 ? '#ffffff' : PALETTE[w]);
     const worth = (slot) => parseFloat(columns[0]?.values[slot]) || 0;

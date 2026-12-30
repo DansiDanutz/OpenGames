@@ -38,6 +38,8 @@ const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 const iconOf = (id) => (id === DEFAULT_GAME ? '/live/icon.svg' : `/icons/${id}`);
 const picks = (catalogue) => `<fieldset id="picks" aria-label="Game">${[...catalogue.values()].map(({ id, name }) => `<label><input type="radio" name="pick" value="${id}"${id === DEFAULT_GAME ? ' checked' : ''}><img src="${iconOf(id)}" alt="">${escape(name)}</label>`).join('')}</fieldset>`;
 
+const RANKED = '<label class="check"><input type="checkbox" id="ranked" checked> Count my results on the leaderboard</label><p class="soft small">It shows your name and rating to everybody. Only rounds with people who chose this too count.</p>';
+
 const WWW = path.join(ROOT, 'www'), BUILT = new Set(fs.readdirSync(WWW).map((f) => `/live/${f}`));
 function collect(games, catalogue) {
   const all = new Map(fs.readdirSync(WWW).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(WWW, f)))]));
@@ -56,16 +58,16 @@ function collect(games, catalogue) {
 }
 
 /* gameOf: the game that is on the table in a room, by its code, or null. Answers like createSite. */
-export function createLivePages({ games, catalogue, gameOf = () => null }) {
+export function createLivePages({ games, catalogue, isRanked = false, gameOf = () => null }) {
   const template = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
   const page = ({ code = null, asked = null, host }) => {
     const known = catalogue.get(code && gameOf(code)) ?? catalogue.get(asked), name = known?.name ?? 'OpenGames';
     const { picture, width, height } = previewOf(known?.id);
     const parts = {
       __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'Play as a group on OpenGames', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
-      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __ENTER__: code ? 'Join the game' : 'Open a room',
+      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __RANKED__: isRanked ? RANKED : '', __ENTER__: code ? 'Join the game' : 'Open a room',
     };
-    return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (mark === '__PICKS__' ? text : escape(text))), template);
+    return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (['__PICKS__', '__RANKED__'].includes(mark) ? text : escape(text))), template);
   };
   const shell = ({ code, asked, host }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
   const all = collect(games, catalogue);

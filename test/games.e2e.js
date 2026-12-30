@@ -14,11 +14,15 @@ async function until(what, check, ms = 8000) {
   const end = Date.now() + ms;
   while (!(await check())) { if (Date.now() > end) throw new Error(`waited for ${what}`); await new Promise((r) => setTimeout(r, 25)); }
 }
+/* On a phone the two seas of Avioane are cards: the one that is not shown is inert, and lies beside the page. */
 async function widths(p, ids) {
   for (const width of [360, 1080]) {
     await p.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 760), width);
     await p.page.waitForTimeout(300);
-    assert.ok(await inGame(p, `document.documentElement.scrollWidth <= innerWidth && ${JSON.stringify(ids)}.every((id) => document.getElementById(id).getBoundingClientRect().right <= innerWidth)`), `cut off at ${width}px`);
+    const look = () => inGame(p, `({ inner: innerWidth, wide: document.documentElement.scrollWidth, right: ${JSON.stringify(ids)}.filter((id) => !document.getElementById(id).closest('[inert]')).map((id) => document.getElementById(id).getBoundingClientRect().right) })`);
+    // The window takes a moment to get its new size, and then a card may still be moving.
+    await until(`everything to fit at ${width}px`, async () => { const { inner, wide, right } = await look(); return Math.abs(inner - width) <= 2 && wide <= inner && right.every((x) => x <= inner + 1); }, 4000)
+      .catch(async (error) => { throw new Error(`cut off at ${width}px: ${JSON.stringify(await look())}`, { cause: error }); });
     await shot(p, `game-${ids[0]}-${width}`);
   }
 }
@@ -42,8 +46,8 @@ async function gemhold(ann, bob) {
   await Promise.all([ann, bob].map((p) => status(p, WIN)));
   assert.notEqual((await ann.page.textContent('#status')).slice(0, 8), (await bob.page.textContent('#status')).slice(0, 8));
   assert.match(await text(ann, 'say'), /gem colours to/);
-  // A ranked result reaches the leaderboard, and the player sees the points.
-  await status(ann, /points\./);
+  // A ranked result reaches the leaderboard, and the player sees the rating.
+  await status(ann, /Rating .\d+\./);
   await shot(ann, 'gemhold-over');
 }
 const SHOOT = `(cell, n) => { const b = document.getElementById('theirs'), { x, y } = b.pointOf(Math.floor(cell / n), cell % n);
@@ -59,6 +63,11 @@ async function avioane(ann, bob) {
   assert.notDeepEqual((await inspect(bob, 'mine')).fleet, placed);
   for (const p of [ann, bob]) await inGame(p, "document.getElementById('go').click()");
   await until('the first shot', async () => /shot/i.test(await text(ann, 'whose')) && /shot/i.test(await text(bob, 'whose')));
+  // The other sea gets its size when the game starts. Before that, a place on the screen is not yet a cell.
+  for (const p of [ann, bob]) await until('the sea to be in its place', () => inGame(p, `(() => {
+    const b = document.getElementById('theirs'), { left, right, top, bottom } = b.getBoundingClientRect(), [from, to] = [b.pointOf(0, 0), b.pointOf(9, 9)];
+    return left < from.x && from.x < to.x && to.x < right && top < from.y && from.y < to.y && to.y < bottom;
+  })()`));
   // Nothing on Ann's computer shows where Bob's fleet is.
   assert.ok(!/plane|boat/.test(JSON.stringify((await inspect(ann, 'mine')).view)));
   const first = /^Your shot/.test(await text(ann, 'whose')) ? ann : bob, second = first === ann ? bob : ann;

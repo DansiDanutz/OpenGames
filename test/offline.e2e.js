@@ -76,6 +76,10 @@ try {
     await page.click('#next'); await solveBy(true);
     await page.waitForTimeout(1200); await shot(page, 'quest-won');
     assert.match(await page.textContent('#points'), /Hints/);
+    assert.match(await page.textContent('#earned'), /^\+\d+ points/);
+    const total = () => page.evaluate(() => JSON.parse(localStorage.getItem('progress')).points), first = await total();
+    await page.click('#again'); await solveBy(false);
+    assert.deepEqual([await page.isVisible('#earned'), await total()], [false, first], 'the same board brings points once');
     await page.click('#onward'); assert.match(await page.textContent('#name'), /^Zen Garden 2/);
     await page.click('#leave'); await page.click('.level >> nth=40'); await page.click('#hint'); await page.click('#hint'); await page.waitForTimeout(400); await shot(page, 'quest-board');
     // Back goes to the boards and not off the page. The board waits as it was left, also after the page was closed.
@@ -90,6 +94,7 @@ try {
     await page.mouse.up();
     await page.click('#leave'); await page.click('#day'); await solveBy(false);
     assert.match(await page.textContent('#wonTitle'), /streak/);
+    assert.ok(await total() >= first + 10);
     await page.goto(`${at}/quest`);
     await page.waitForSelector('.level.is-done');
     assert.match(await page.textContent('#dayText'), /comes tomorrow/);
@@ -166,6 +171,7 @@ try {
     } else await shot(page, `together-${id}`);
     await giveUp(page);
     assert.match(await page.textContent('#status'), /^Player 2 wins/);
+    assert.equal(await page.isVisible('#earned'), false);
     console.log(id, 'together');
   }
   // Hidden fleets: nobody sees a sea while the phone changes hands.
@@ -193,7 +199,9 @@ try {
     assert.deepEqual(views[0].log, views[1].log);
     assert.equal(views[0].log[1].length, 1);
     assert.notDeepEqual(views[0].fleet, views[1].fleet);
-    await giveUp(page);
+    await giveUp(page);                                  // by the second player, so the owner of the phone has won
+    assert.match(await page.textContent('#earned'), /^\+\d+ points .*Mission done: Play with another person/);
+    await shot(page, 'together-points');
   }
 
   // The first page of the site leads to the games, and the arena is played against bots.

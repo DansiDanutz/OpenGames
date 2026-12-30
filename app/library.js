@@ -83,7 +83,7 @@ export function readLibrary(root, kit, approved = null) {
   });
 }
 /* The part of the kit that game pages run. */
-const PAGE_KIT = ['board3d.js', 'computer.js', 'engine.js', 'sound.js', 'table.css', 'three.js', 'ui.js'];
+const PAGE_KIT = ['board3d.js', 'computer.js', 'engine.js', 'scenery.js', 'sound.js', 'table.css', 'three.js', 'ui.js'];
 /* Only some games use these. They count for those games alone, so the others still meet older apps. */
 const TURNS_KIT = ['turns.css', 'turns.js'];
 const usesTurns = (files) => [...files].some(([f, data]) => /\.(js|css)$/.test(f) && data.includes('/kit/turns.'));

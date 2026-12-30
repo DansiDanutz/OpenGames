@@ -22,6 +22,8 @@ export class ChestnutGame {
 
   isPlaying(slot) { return this.state.players[slot].on; }
   canTakeOver(slot) { return this.state.players[slot].alive; }
+  /** Knocked out: the others play on, and this player has lost already. */
+  isOut(slot) { return this.state.players[slot].on && !this.state.players[slot].alive; }
   arrive(slot) { this.controls[slot] = FRESH; }
 
   message(slot, message) {

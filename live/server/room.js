@@ -3,23 +3,26 @@
 import { SLOTS, DT } from '../shared/config.js';
 import { DEFAULT_GAME, usualOptions } from './arena.js';
 import { choosePair } from './pair.js';
+import { Stake } from './stake.js';
 
 const RESULT_TIME = 7;
 const AWAY_LIMIT_MS = 45_000;
 const BOT_NAMES = ['Wick', 'Ember', 'Spark', 'Lamp', 'Firefly', 'Lantern'];
 
 export class Room {
-  constructor(code, { catalogue, game = DEFAULT_GAME, random = Math.random, now = Date.now, startClock = 0 }) {
-    Object.assign(this, { code, catalogue, random, now, startClock });
+  constructor(code, { catalogue, game = DEFAULT_GAME, random = Math.random, now = Date.now, startClock = 0, ranks = null }) {
+    Object.assign(this, { code, catalogue, random, now, startClock, ranks });
     this.seats = Array(SLOTS).fill(null);
     this.wins = Array(SLOTS).fill(0);
     this.lastPlayed = Array(SLOTS).fill(0);
     this.arrivals = 0;
+    this.movers = new Set();                           // who did something in this round; the others only had the page open
     this.host = null;
     this.round = 0;
     this.left = 0;
     this.phase = 'lobby';
     this.game = null;
+    this.stake = null;                                   // who plays this round for the leaderboard
     this.emptySince = now();
     this.choose(catalogue.has(game) ? game : DEFAULT_GAME);
   }
@@ -48,7 +51,7 @@ export class Room {
     return here.sort((a, b) => a.order - b.order)[0]?.slot ?? -1;
   }
 
-  join({ token, name, send }) {
+  join({ token, name, send, isRanked = false }) {
     const known = this.seats.findIndex((seat) => seat?.token === token);
     const isFull = known < 0 && this.humans.length >= this.maxHumans;
     const slot = known >= 0 ? known : isFull ? -1 : this.pickSlot();
@@ -56,18 +59,37 @@ export class Room {
     const previous = this.seats[slot];
     if (previous?.send && previous.send !== send) previous.send({ t: 'moved' });
     if (known < 0) {
+      this.movers.delete(slot);
       this.wins[slot] = 0;
       this.lastPlayed[slot] = 0;
     }
     this.arrivals += 1;
     this.host ??= token;
-    this.seats[slot] = { token, name, send, order: previous?.order ?? this.arrivals, awaySince: 0 };
+    this.seats[slot] = { token, name, send, order: previous?.order ?? this.arrivals, awaySince: 0, person: isRanked ? previous?.person ?? null : null, isDozing: previous?.isDozing };
     this.setHumans(this.maxHumans);
     this.game?.arrive(slot, { isNew: known < 0 });
     send({ t: 'hi', slot, room: this.code });
     this.sendLobby();
     this.sendRound(slot);
     return slot;
+  }
+
+  /** Which device sits here, once it has proved that. It counts from the next round. */
+  prove(slot, send, person) {
+    if (!this.isHeldBy(slot, send)) return;
+    this.seats[slot] = { ...this.seats[slot], person };
+    this.sendLobby();
+  }
+
+  /** The people here who chose to play for the leaderboard. */
+  ranked(isIn = () => true) {
+    return this.seats.flatMap((seat, slot) => (seat?.send && seat.person && isIn(slot) ? [{ ...seat.person, slot, name: seat.name, isDozing: seat.isDozing === true }] : []));
+  }
+
+  /** What the page says about the leaderboard, or null where there is none. */
+  rankNote() {
+    if (!this.ranks) return null;
+    return (this.stake ?? new Stake({ ranks: this.ranks, game: this.kind.id, people: this.ranked() })).note;
   }
 
   /** The whole round as it is now, with its result when it has just ended. */
@@ -95,10 +117,22 @@ export class Room {
   quitSeat(slot, send) {
     if (this.seats[slot]?.send !== send) return;
     if (this.seats[slot].token === this.host) this.host = null;
+    this.vacate(slot);
     this.seats[slot] = null;
     this.wins[slot] = 0;
     this.goneAway();
   }
+
+  /** Whoever is out of the arena has lost and may go, as may everybody after the end. Others leave the round unfinished. */
+  vacate(slot) { this.stake?.leave(slot, { isDone: this.phase === 'end' || (this.game?.isOut?.(slot) ?? false) }); }
+
+  noteDozing() {
+    const { dozing = [], entrants } = this.stake ?? {};
+    this.seats = this.seats.map((seat, slot) => (seat && entrants?.has(slot) ? { ...seat, isDozing: dozing.includes(slot) } : seat));
+  }
+
+  /** The host ends a round that others play for the leaderboard. */
+  breakOff() { if (this.phase === 'play') this.stake?.breakOff(this.leader, { now: this.now(), isHere: (s) => this.isConnected(s) }); }
 
   goneAway() {
     if (!this.connected.length) this.emptySince = this.now();
@@ -119,7 +153,9 @@ export class Room {
   handle(slot, message) {
     if (!this.seats[slot]) return;
     if (message.t === 'i' || message.t === 'm') {
-      if (this.phase === 'play' && (message.t === 'i' || message.r === this.round)) this.game.message(slot, message, this);
+      if (this.phase !== 'play' || (message.t === 'm' && message.r !== this.round)) return;
+      if (message.t === 'm' || message.d || message.b) { this.movers.add(slot); this.stake?.acted(slot, this.now()); }
+      this.game.message(slot, message, this);
     } else if (message.t === 'start') {
       if (this.phase === 'lobby' || slot === this.leader) this.beginRound();
     } else if (message.t === 'sync') this.sendRound(slot);
@@ -131,8 +167,9 @@ export class Room {
     if (message.t === 'humans') this.setHumans(message.n);
     else if (message.t === 'bots') this.setBots(message.n);
     else if (message.t === 'option') this.setOption(message);
-    else if (message.t === 'stop') this.toLobby();
+    else if (message.t === 'stop') { this.breakOff(); this.toLobby(); }
     else if (message.t === 'game' && this.catalogue.has(message.id) && message.id !== this.kind.id) {
+      this.breakOff();
       this.choose(message.id);
       this.toLobby();
     }
@@ -152,6 +189,7 @@ export class Room {
   }
 
   beginRound() {
+    this.breakOff();
     const active = this.activeSlots();
     if (active.filter(Boolean).length < this.kind.minPlayers) {
       this.broadcast({ t: 'note', text: 'One more player or a bot is needed to start.' });
@@ -159,8 +197,11 @@ export class Room {
       return;
     }
     this.round += 1;
+    this.roundId = crypto.randomUUID();                       // a room that is opened again counts its rounds from one
+    this.movers = new Set();
     const pair = choosePair({ active, isHuman: (s) => this.isHuman(s), lastPlayed: this.lastPlayed, winner: this.winner, round: this.round });
     this.game = this.kind.create({ active, pair, round: this.round, options: this.options, random: this.random, now: this.now, startClock: this.startClock, nameOf: (s) => this.nameOf(s) });
+    this.stake = this.ranks && new Stake({ ranks: this.ranks, game: this.kind.id, round: this.roundId, people: this.ranked((slot) => this.game.isPlaying(slot)) });
     this.lastPlayed = this.lastPlayed.map((r, slot) => (this.game.isPlaying(slot) ? this.round : r));
     this.phase = this.kind.countdown ? 'count' : 'play';
     this.left = this.kind.countdown;
@@ -188,12 +229,14 @@ export class Room {
   toLobby() {
     this.phase = 'lobby';
     this.game = null;
+    this.stake = null;
     this.sendLobby();
   }
 
   dropAbsent() {
     const isExpired = (seat) => seat && !seat.send && this.now() - seat.awaySince > AWAY_LIMIT_MS;
     if (!this.seats.some(isExpired)) return;
+    this.seats.forEach((seat, slot) => { if (isExpired(seat)) this.vacate(slot); });
     this.seats = this.seats.map((seat) => (isExpired(seat) ? null : seat));
     this.sendLobby();
   }
@@ -202,6 +245,8 @@ export class Room {
     const { w } = this.game.result();
     this.winner = w;
     if (w >= 0) this.wins[w] += 1;
+    this.stake?.finish(w, { canDraw: this.kind.kind === 'duel' });
+    this.noteDozing();
     this.phase = 'end';
     this.left = RESULT_TIME;
     this.seats.forEach((seat, slot) => { if (seat) this.send(slot, this.endFor(slot)); });
@@ -212,13 +257,18 @@ export class Room {
     const active = this.game ? this.seats.map((_, slot) => this.game.isPlaying(slot)) : this.activeSlots();
     this.broadcast({
       t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,
-      leader: this.leader, wins: this.wins, round: this.round, scores: this.game?.scores?.() ?? null,
+      leader: this.leader, wins: this.wins, round: this.round, scores: this.game?.scores?.() ?? null, rank: this.rankNote(),
       seats: active.map((on, slot) => (on || this.seats[slot]
         ? { name: this.nameOf(slot), bot: !this.seats[slot], away: Boolean(this.seats[slot] && !this.seats[slot].send) } : null)),
     });
   }
 
-  endFor(slot) { return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot) }; }
+  /** `played` and `people` (how many others played) are for the points a page keeps for its own player. */
+  endFor(slot) {
+    const isMover = (s) => this.game.isPlaying(s) && this.isHuman(s) && this.movers.has(s);
+    const people = this.seats.filter((_, s) => s !== slot && isMover(s)).length;
+    return { t: 'end', ...this.game.result(), wins: this.wins, own: this.game.finish(slot), id: this.roundId, played: isMover(slot), people, rank: this.stake?.changeOf(slot) ?? null };
+  }
   roundFor(slot) { return { t: 'round', game: this.kind.id, phase: this.phase, left: this.left, round: this.round, ...this.game.start(slot) }; }
 
   send(slot, message) { this.seats[slot]?.send?.(message); }

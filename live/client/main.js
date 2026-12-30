@@ -5,9 +5,12 @@ import { Audio } from './audio.js';
 import { Net } from './net.js';
 import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
+import { earn, tell } from '../../app/shell/progress.js';
+import { sign } from '../../app/shell/session.js';
+import { account, identity } from '../../app/shell/store.js';
 
 const ARENA = 'chestnuts';
-const RESULT_AFTER_MS = 1200, REACH_MS = 2500;
+const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', isTouch);
 
@@ -21,16 +24,17 @@ let arenaAsked = null;
 let tableRound = null;
 let lastMove = null;
 let resultTimer = 0;
+let earned = { id: null, text: null };
 
 /** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
 const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
 /** The room on the server, or without internet the arena on this phone. */
-async function join(name, game) {
+async function join(name, game, ranked) {
   const room = roomInLink ?? net.room ?? null, isNear = room !== null || await isReachable();
   if (!isNear && game !== ARENA) { goHome('There is no internet. You can play this game alone or by two on one phone: open it from the list of games.'); return; }
   net = isNear ? online : new Alone({ onMessage: receive });
   ui.setAlone(!isNear);
-  net.join({ name, room, game });
+  net.join({ name, room, game, ranked });
 }
 
 const send = (message) => net.send(message);
@@ -40,14 +44,14 @@ const keepAwake = () => navigator.wakeLock?.request('screen').catch((error) => c
 
 const ui = new Interface({
   isTouch,
-  enter(name, game) {
+  enter(name, game, ranked) {
     document.activeElement?.blur();
     scrollTo(0, 0);
     audio.unlock();
     audio.effect('tap');
     board.play('tick');                                  // a phone lets it sound from now on, because this is a tap
     ui.show('game');
-    join(name, game);
+    join(name, game, ranked);
     keepAwake();
   },
   pick: (id) => setTable(id),
@@ -64,6 +68,7 @@ const ui = new Interface({
   stop: () => send({ t: 'stop' }),
   leave() { send({ t: 'leave' }); goHome(''); },
   emote,
+  board: showBoard,
 });
 ui.setMuted(audio.isMuted);
 board.setSound(!audio.isMuted);
@@ -119,6 +124,38 @@ function startTable(message) {
   if (message.scores) ui.setScores(message.scores);
 }
 
+/** The same points as on /play. The end of a round is told again after a lost line, and counts once. */
+function pointsFor({ id, w, played, people }) {
+  if (!played || id === earned.id) return played ? earned.text : null;
+  const outcome = w < 0 ? 'draw' : w === slot ? 'win' : 'loss';
+  const gain = earn({ game: lobby.game, outcome, withPeople: people > 0, isHard: lobby.options?.level === 'hard', key: id }, ui.games.filter((g) => g.id !== ARENA));
+  earned = { id, text: gain && tell(gain) };
+  return earned.text;
+}
+
+/** The server asks which device this is. Its key, the same one as on /play, never leaves the browser. */
+async function proveDevice({ nonce, room }) {
+  try {
+    const me = await identity();
+    send({ t: 'me', pub: me.pub, sig: await sign(me, { opengames: 'live', host: location.host, room, nonce }) });
+  } catch (error) { console.info('Rounds here do not count for the leaderboard:', error.message); }
+}
+
+async function showBoard() {
+  const { game } = lobby;
+  ui.openBoard(game);
+  try {
+    const answer = await fetch(`/leaderboard?game=${encodeURIComponent(game)}`, { cache: 'no-store', signal: AbortSignal.timeout(BOARD_MS) });
+    if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+    const { players } = await answer.json();
+    const mine = account.value?.id ?? await identity().then((me) => me.pub, () => null);
+    ui.setBoard(game, players, mine);
+  } catch (error) {
+    console.info('No leaderboard:', error.message);
+    ui.setBoard(game, null);
+  }
+}
+
 function clearTable() {
   clearTimeout(resultTimer);
   ui.hideResult();
@@ -129,6 +166,7 @@ function clearTable() {
 
 const onMessage = {
   games: ({ games }) => ui.setGames(games),
+  who: proveDevice,
   hi(message) {
     slot = message.slot;
     arena?.setSlot(slot);
@@ -160,7 +198,9 @@ const onMessage = {
   end(message) {
     if (lobby?.game === ARENA) arena?.end(message);
     else if (message.own.view) table.tell({ t: 'end', view: message.own.view, winner: message.own.winner, reason: message.own.reason });
-    resultTimer = setTimeout(() => ui.showResult(message, slot), RESULT_AFTER_MS);
+    const points = pointsFor(message);
+    clearTimeout(resultTimer);
+    resultTimer = setTimeout(() => ui.showResult(message, slot, points), RESULT_AFTER_MS);
   },
   emote({ p, e }) {
     if (lobby?.game === ARENA) arena?.emote(p, EMOTES[e]);

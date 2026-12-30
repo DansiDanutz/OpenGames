@@ -24,7 +24,16 @@ A game runs in a sandboxed frame with an origin of its own and no network. The t
 | Shikaku | up to six solve the same board |
 | All other games | two play, the winner stays, the others take turns |
 
-Here the server runs the game and everybody trusts it: it knows both hidden fleets, moves are not signed, and nothing counts for the leaderboards. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
+Here the server runs the game and everybody trusts it: it knows both hidden fleets, and moves are not signed. `/play` and the app stay player to player. The games in `games/` are used as they are; `live/server/pages.js` names the few lines that differ. After a change in `live/client` or `live/shared`: `pnpm live`.
+
+**Leaderboards.** A round counts on the same leaderboard as a match on `/play`; Hot Chestnuts has one of its own. Everybody chooses it when they enter (ticked at first, as on `/play`), and the menu says before a round whose results count.
+
+- **Who:** at least two people who chose it and were there when the round began. Their device proves its key, the one from `/play`, so an account has one rating everywhere and nobody needs one. Bots and late arrivals play along and never count.
+- **Groups:** the winner has beaten each of the others; nothing is said about the others among themselves. The whole round moves about as much rating as one match for two, so a bigger group is not a faster way up. When a bot wins, nothing changes. Who does nothing in a round still loses it, but only once in a row, so a page left open does not keep losing.
+- **Not against yourself:** two devices of one account or two people on one internet connection do not count against each other, and two people count five times a day per game, rounds and matches together.
+- **Leaving:** a round somebody leaves, or the host stops, costs no rating. It counts as unfinished for that person, and for one who stayed away or kept the host waiting for a minute. Whoever leaves more than one in five is not shown.
+
+`live/server/stake.js` holds these rules and `server/leaderboard.js` the numbers. The table `live` in `leaderboard.db` says what every round changed: `node server/undo-live.js <leaderboard.db>` makes a copy of the file and takes all of it back. Run it with the server stopped. An older server simply ignores that table.
 
 ## Try it
 ```sh
@@ -48,10 +57,12 @@ The player who starts a match chooses the rules: the board, easy or hard, heads-
 4. Every move is signed by its player and checked by the game's rules on both computers. The rules the players agreed on are part of what they sign. The moves form a signed chain, so a referee can replay the match.
 5. In a best of three or five the players change seats after every game.
 
-**Leaderboards.** Each game has one. After a ranked match the signed moves go to the match server, which replays the whole match before it moves any points (Elo, from 1200). It accepts only the two players it introduced. Two players can rank against each other five times a day, and not from the same internet address. Players who leave more than one match in five are not shown.
+**Leaderboards.** Each game has one. After a ranked match the signed moves go to the match server, which replays the whole match before it changes any rating (Elo, from 1200). It accepts only the two players it introduced. Two players can rank against each other five times a day, and not from the same internet address. Players who leave more than one match in five are not shown.
 
 ## Earning
 A creator may add `creator.json` to their game: a page where players can support them and one sponsor line (`.claude/skills/grow-game`). OpenGames takes nothing and never handles money. A line is text with an https page, marked “Sponsor”, on the game's card only, never inside a match. The app asks before it opens the browser, and counts nothing. Not allowed: gambling, crypto, adult content, alcohol, tobacco, loans, politics. The maintainers may refuse or remove a line.
+
+**Points.** Apart from the rating, every finished game brings points on `/play`, in the app and in the live rooms: more for a win, and most against another person. A bigger number of points is a higher level. Three missions a day, the same for everybody, bring a bonus, and so does the first game of the day with another person. Days in a row add a little, and one day off in seven does not end them. Two people on one phone play for the points of its owner, the first player. A board of Shikaku Quest counts as a game of Shikaku the first time it is solved, with hints as a draw; its own score and streak are apart from this. Giving up, or only having the page open, brings nothing. Points are kept on the device (`app/shell/progress.js`), are never sent anywhere, cannot be bought or lost and are worth nothing but fun. Anybody can change their own, so they are never compared with those of others.
 
 ## Alone
 **Play alone** uses the same boards and rules against the game's own bot. Nothing is sent anywhere, and it is never ranked. The easy bots are careless on purpose. In Shikaku the bot is slowed to about the pace of a person.
@@ -63,7 +74,7 @@ A game is a folder with `game.json`, `rules.js`, an icon and a page. Games are f
 
 - `rules.js` exports `setup`, `move`, `result`, `bot` and optionally `view` and `pace`. `bot` is also the opponent of a person who plays alone; it gets only what a player in its seat may see. Rules must give the same answer on every computer: no time, no random numbers of their own, no imports. See `kit/engine.js`.
 - `game.json` lists `options` (what a host may choose) and `howto` (the rules the other player reads).
-- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. `kit/turns.js` with `kit/turns.css` is a whole page for games where two players take turns, made for a thumb on a phone. Keep the keyboard and the text for screen readers working.
+- `kit/board3d.js` draws a 3D board with light, effects and the pointer; `kit/scenery.js` paints the places around it, and surfaces such as wood and marble, in code; `kit/sound.js` makes sound effects; `kit/table.css` is the common look. `kit/turns.js` with `kit/turns.css` is a whole page for games where two players take turns, made for a thumb on a phone. Keep the keyboard and the text for screen readers working.
 - Treat the other player's name as untrusted text: use `textContent`, never `innerHTML`.
 - A game page has no network, files, camera or other permissions. Its only way out is the message port in `kit/ui.js`.
 
@@ -82,7 +93,7 @@ Node 26 or newer. Put a proxy with TLS in front of it, so players use `wss://`. 
 The server also has public pages without scripts: `/` (the games), `/games/<id>` (a page to share), `/creators` (how to start) and `/creators/<author>` (a dashboard with matches per day). For play it keeps one number per game and day, nothing about players. A match counts when two players at different addresses stay for a minute, at most 20 a day per address and game; play against the computer is never counted. Visits are counted the same way: each time `/`, `/play`, `/creators` or a `/games/<id>` page is shown adds one to that page's number for the UTC day. No address, browser, cookie or anything else about the visitor is kept.
 
 ## Sign-in
-Optional, with Google or with an email code; each is offered only when it is set up. With Google the page leaves for Google and comes back (no script of Google runs here); only addresses Google itself is in charge of count, and only the device that left can use what comes back. The Mac and Windows apps offer the email code only. With a code the player types an email address and the six digits sent to it. The device then stays signed in, and all devices of an account share a name and points. There are no passwords or cookies: every request is signed with the device's own key. The server keeps the address, the name and the public keys of the devices, until the player deletes the account. It is off unless `PRIVACY_CONTACT` and `PLAY_DOMAIN` are set, with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (redirect address `https://<PLAY_DOMAIN>/account/google`), or `RESEND_API_KEY` and `MAIL_FROM`, or both; then `/privacy` is shown too, which the operator has to read and answer for. Back up `accounts.db` and keep it private. A server sends at most 90 codes a day, so many requests can use them up. With `deploy/compose.traefik.yml`, put these settings in a file only you can read and set `MAIL_ENV` to its path.
+Optional, with Google or with an email code; each is offered only when it is set up. With Google the page leaves for Google and comes back (no script of Google runs here); only addresses Google itself is in charge of count, and only the device that left can use what comes back. The Mac and Windows apps offer the email code only. With a code the player types an email address and the six digits sent to it. The device then stays signed in, and all devices of an account share a name and a rating. There are no passwords or cookies: every request is signed with the device's own key. The server keeps the address, the name and the public keys of the devices, until the player deletes the account. It is off unless `PRIVACY_CONTACT` and `PLAY_DOMAIN` are set, with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (redirect address `https://<PLAY_DOMAIN>/account/google`), or `RESEND_API_KEY` and `MAIL_FROM`, or both; then `/privacy` is shown too, which the operator has to read and answer for. Back up `accounts.db` and keep it private. A server sends at most 90 codes a day, so many requests can use them up. With `deploy/compose.traefik.yml`, put these settings in a file only you can read and set `MAIL_ENV` to its path.
 
 **Admin view.** `ADMIN_EMAILS` (addresses separated by commas; empty means nobody) names the accounts that see **Admin** in the Account panel of the browser app: visits per day and page for 30 days, matches per game, the number of accounts and ranked players, and public facts from GitHub (stars, forks, watchers, open and recently merged pull requests). The server checks the address on every signed request, so removing it from the list is enough. An address that is not valid stops the server. GitHub is read without a token, at most every ten minutes; when it fails, the rest is still shown. The Mac and Windows apps do not show the admin view.
 
@@ -100,7 +111,8 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **The host** puts moves in order, so it has a small advantage when both finish at almost the same moment, and it can ignore the other player's moves. Neither computer can prove that.
 - **Choosing a board by leaving:** the host learns the board a moment before the guest does. A changed host could leave before the first move until it likes the board; that is not counted against it. The server only limits how many players one address meets in a minute.
 - **Matchmaking:** somebody with many addresses can still get in the way of random matches. Invite codes are not affected.
-- **Leaving:** a lost connection costs nobody points. It is counted for both players of a ranked match, because the server cannot know who left.
+- **Leaving:** a lost connection costs nobody any rating. It is counted for both players of a ranked match, because the server cannot know who left.
+- **A friend as host:** the host of a live room who only watches can stop a round for somebody who is losing. That costs the other player the win, but no rating.
 - **Several computers:** somebody with two internet connections can play against themselves. The daily limit and the rating keep that slow, not impossible.
 - **Gemhold 5 × 5 and 6 × 6, hard:** the player who goes second wins about 60% of bot matches. Seats change in a best of three or five.
 - **Flipside 8 × 8:** the player who goes second wins about 59% of bot matches. Seats change here too.
@@ -108,7 +120,7 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, live rooms, nearby phones, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, and two nearby phones with a Bluetooth of the test's own; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, series, session, live rooms and their leaderboards, nearby phones, server, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, and two nearby phones with a Bluetooth of the test's own; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.
