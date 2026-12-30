@@ -1,6 +1,6 @@
 /* "Tell me when my friend arrives": a notification on this device, only after the player asked for it here and the browser
-   agreed. /play and the live rooms share it. The match server sends it (server/push.js) and web/sw.js shows it. */
-const SAVED = 'alerts', READY_MS = 60_000, ASK_MS = 15_000;
+   agreed. /play and the live rooms share it. The match server sends it (server/push.js) and web/alerts-sw.js shows it. */
+const SCOPE = '/alerts/', SAVED = 'alerts', READY_MS = 60_000, ASK_MS = 15_000;
 const isWanted = () => localStorage.getItem(SAVED) === 'on';
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let key = null, address = null;
@@ -16,9 +16,16 @@ export async function alertState() {
   return isWanted() && Notification.permission === 'granted' ? 'on' : 'off';
 }
 const bytesOf = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+/* `navigator.serviceWorker.ready` is about the worker of this page, which is another one. */
+async function isActive(worker) {
+  for (const until = Date.now() + READY_MS; !worker.active;) {
+    if (Date.now() > until) throw new Error('the worker did not start');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+}
 async function subscribe() {
-  await navigator.serviceWorker.register('/sw.js');
-  const worker = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => { setTimeout(() => no(new Error('the worker did not start')), READY_MS); })]);
+  const worker = await navigator.serviceWorker.register('/alerts-sw.js', { scope: SCOPE });
+  await isActive(worker);
   const options = { userVisibleOnly: true, applicationServerKey: bytesOf(key) };
   try { return await worker.pushManager.subscribe(options); } catch (error) {
     const old = await worker.pushManager.getSubscription();
@@ -46,7 +53,7 @@ export async function turnOn() {
 export async function turnOff() {
   localStorage.removeItem(SAVED);
   address = null;
-  const worker = await navigator.serviceWorker.getRegistration();
+  const worker = await navigator.serviceWorker.getRegistration(SCOPE);
   await (await worker?.pushManager.getSubscription())?.unsubscribe();
   return alertState();
 }
