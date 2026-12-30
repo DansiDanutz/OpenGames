@@ -19,6 +19,8 @@ const NAMES = ['POC! Hot Chestnuts'];
 const hold = (text) => NAMES.reduce((all, name) => all.replaceAll(name, name.replaceAll(' ', '\u00a0')), text);
 const release = (text) => NAMES.reduce((all, name) => all.replaceAll(name.replaceAll(' ', '\u00a0'), name), text);
 const quote = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The name of somebody who has not chosen one. A chosen name is never translated. */
+const UNNAMED = /^Player \d+$/;
 const tidy = (text) => text.replace(/\s+/g, ' ').trim();
 
 function formOf(n, one, few, many) {
@@ -55,7 +57,7 @@ export function createTranslator(words, isStrict = false) {
       if (!found) continue;
       const parts = Object.fromEntries(names.map((name, i) => [name, found[i + 1]]));
       if (isStrict && names.some((name, i) => kinds[i] !== 'd' && ENGLISH.test(parts[name]) && !(kinds[i] && say(parts[name])))) continue;
-      const said = Object.fromEntries(names.map((name, i) => [name, 'ta'.includes(kinds[i] ?? '-') ? say(parts[name]) ?? parts[name] : kinds[i] === 'd' ? parts[name].replace(/,(?=\d{3})/g, '.') : parts[name]]));
+      const said = Object.fromEntries(names.map((name, i) => [name, 'ta'.includes(kinds[i] ?? '-') ? say(parts[name]) ?? parts[name] : kinds[i] === 'd' ? parts[name].replace(/,(?=\d{3})/g, '.') : UNNAMED.test(parts[name]) ? say(parts[name]) ?? parts[name] : parts[name]]));
       return value.replace(WORD_FOR, (_, name, ...forms) => formOf(Number(parts[name].replace(/\D/g, '')), ...forms)).replace(HOLE, (_, name) => said[name]);
     }
     return null;
