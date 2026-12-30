@@ -23,7 +23,7 @@ saved.hidden = false;
 
 /* Only equal versions of a game can meet online. An app that is older than the website says so, and where the new one is.
    Nearby and alone it plays on. Without internet there is nothing to compare. */
-const newer = document.getElementById('getApp');
+const newer = document.getElementById('androidApp');
 async function compare() {
   const answers = await Promise.all(['/web/games.json', '/android/games.json'].map((where) => fetch(where, { cache: 'no-store', credentials: 'omit' })));
   if (!answers.every((r) => r.ok)) return;

@@ -57,7 +57,7 @@ const whose = async (p, text) => (await seat(p)).waitForFunction((t) => document
 try {
   const ann = await open('00000001', 'Ann'), bob = await open('00000002', 'Bob');
   assert.equal(await ann.isVisible('#nearbyOpen'), true);
-  assert.equal(await ann.isVisible('#getApp'), false);
+  assert.equal(await ann.isVisible('#androidApp'), false);
   await shot(ann, 'home');
   await ann.click('#nearbyOpen');
   await ann.waitForSelector('text=Looking for phones');
@@ -137,12 +137,12 @@ try {
   const own = Object.fromEntries((await cat.evaluate(async () => (await fetch('/web/games.json')).json())).games.map((g) => [g.id, g.hash]));
   const again = async (games) => { newest = games; await cat.goto(`http://${host}/play`); await cat.waitForTimeout(600); };
   await again({ ...own, checkers: 'f'.repeat(64) });
-  assert.equal(await cat.textContent('#getApp'), 'This app is too old to play Checkers online. Get the new one');
+  assert.equal(await cat.textContent('#androidApp'), 'This app is too old to play Checkers online. Get the new one');
   await shot(cat, 'old');
   await again({ ...own, checkers: 'f'.repeat(64), shikaku: 'f'.repeat(64) });
-  assert.match(await cat.textContent('#getApp'), /2 of the games online/);
+  assert.match(await cat.textContent('#androidApp'), /2 of the games online/);
   await again(own);
-  assert.equal(await cat.isVisible('#getApp'), false);
+  assert.equal(await cat.isVisible('#androidApp'), false);
   console.log('NEARBY OK');
 } finally {
   await browser.close();

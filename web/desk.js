@@ -171,6 +171,6 @@ if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   /
 }
 
 /* Only an app can find the phones nearby, so the page in a browser says where it is. */
-document.getElementById('getApp').hidden = !/Android/.test(navigator.userAgent) || Boolean(document.documentElement.dataset.app);
+document.getElementById('androidApp').hidden = !/Android/.test(navigator.userAgent) || Boolean(document.documentElement.dataset.app);
 
 install.useButton(document.getElementById('install'));
