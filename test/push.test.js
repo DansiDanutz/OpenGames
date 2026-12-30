@@ -118,6 +118,36 @@ test('a host whose page is gone comes back to the same seat', () => withPush({ a
   const back = player(s.port, { t: 'back', back: ann.seat.back });
   await until(() => back.paired && bob.paired);
 }));
+test('a friend can neither put words on the phone of the host nor learn its address', async () => {
+  const sent = [], push = { publicKey: 'key', send: async (to, message) => { sent.push({ to, message }); return true; } };
+  const s = await startMatchServer({ push });
+  try {
+    const ann = player(s.port, { t: 'create' });
+    await until(() => ann.seat);
+    ann.alert(ASKS);
+    ann.see(false);
+    await calm();
+    const heard = [], ws = new WebSocket(`ws://127.0.0.1:${s.port}`), say = (msg) => ws.send(JSON.stringify(msg));
+    ws.onmessage = ({ data }) => heard.push(data);
+    await until(() => ws.readyState === 1);
+    const own = { t: 'alert', to: { ...ASKS.to, endpoint: `${ASKS.to.endpoint}-of-the-friend` }, arrived: { title: 'Evil words', body: 'evil' }, again: { title: 'Evil words', body: 'evil' }, seat: 0, back: ann.seat.back.split('.')[0] };
+    say(own);
+    say({ t: 'join', code: ann.code.code, key: KEY, arrived: own.arrived, title: 'Evil words' });
+    await until(() => sent.length);
+    say(own);
+    ann.see(true);
+    await until(() => ann.paired);
+    ann.see(false);
+    await calm();
+    const { epoch } = heard.map((text) => JSON.parse(text)).findLast((msg) => msg.t === 'paired');
+    say({ t: 'again', epoch, title: 'Evil words', arrived: own.arrived, again: own.again });
+    await until(() => sent.length > 1);
+    for (const { to, message } of sent) { assert.equal(to.endpoint, ASKS.to.endpoint); assert.doesNotMatch(JSON.stringify(message), /evil/i); }
+    assert.ok(heard.length > 1);
+    for (const secret of [ASKS.to.endpoint, ASKS.to.keys.auth, ASKS.to.keys.p256dh]) assert.ok(!heard.join().includes(secret));
+    ws.close();
+  } finally { await s.close(); }
+});
 test('nobody is told who looks, did not ask, or took it back', () => withPush({}, async (s, sent) => {
   for (const [asks, isSeen] of [[[ASKS], true], [[], false], [[ASKS, null], false]]) {
     const ann = player(s.port, { t: 'create' });
