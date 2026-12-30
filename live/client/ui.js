@@ -327,7 +327,7 @@ export class Interface {
   }
 
   setWaiting(players) {
-    $('wait-who').textContent = players.join(' & ');
+    $('wait-who').textContent = players.join(globalThis.language?.now === 'ro' ? ' și ' : ' and ');
   }
 
   /** Runs every frame, but touches the page only when something really changed. */

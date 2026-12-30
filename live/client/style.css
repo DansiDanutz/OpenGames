@@ -213,10 +213,12 @@ body:not([data-game=chestnuts]) #result { top: auto; bottom: 16px; transform: tr
 }
 @media (prefers-reduced-motion: reduce) { #panel, #result, .main { transition: none; } }
 
-/* Ten games on a small screen: three in a row, the picture above the name. */
+/* Ten games on a small screen: four in a row, the picture above the name, so that the name and the button stay in sight. */
 @media (max-width: 560px) {
-  #home { gap: 14px; padding: 16px; }
-  #picks { grid-template-columns: repeat(3, 1fr); }
-  #picks label { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 10px 4px 8px; font-size: 13px; text-align: center; }
-  #picks img { width: 52px; height: 52px; }
+  #home { gap: 10px; padding: 12px; }
+  #home h1 { font-size: 30px; }
+  #enter { gap: 8px; }
+  #picks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  #picks label { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 0; padding: 6px 1px; font-size: 12px; text-align: center; }
+  #picks img { width: 40px; height: 40px; }
 }
