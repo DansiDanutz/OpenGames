@@ -1,0 +1,15 @@
+/* The card of web/install.js, on /play and in the live rooms. */
+#getApp{position:fixed;z-index:30;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;padding:16px;border:1px solid #6a5590;border-radius:20px;background:#2a1d48;color:#f6f1ff;box-shadow:0 12px 40px #000a;text-align:left;animation:getApp .3s ease-out}
+#getApp .head{display:flex;align-items:center;gap:12px}#getApp img{flex:none;width:52px;height:52px;border-radius:13px}
+#getApp h2{margin:0;font-size:19px;line-height:1.2}#getApp p{margin:2px 0 0;color:#c3b6dc;font-size:15px;line-height:1.35}
+#getApp ol{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none;counter-reset:step}
+#getApp li{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.35;counter-increment:step}#getApp li span{flex:1}
+#getApp li::before{content:counter(step);flex:none;width:26px;border-radius:50%;background:#43355f;color:#ffcf6b;font-weight:800;line-height:26px;text-align:center}
+#getApp svg{flex:none;width:24px;height:28px;fill:none;stroke:#6db7ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#getApp .choice{display:flex;gap:10px;margin-top:14px}
+#getApp button{flex:1;min-height:46px;padding:8px 12px;border:1px solid #6a5590;border-radius:12px;background:none;color:inherit;font-size:16px;line-height:1.2}
+#getApp .yes{flex:1.6;border:0;background:linear-gradient(#ffe0a0,#ffb52e 55%,#f39200);color:#241703;font-weight:800}
+@keyframes getApp{from{opacity:0;transform:translate(-50%,24px)}}
+@media (prefers-reduced-motion:reduce){#getApp{animation:none}}
+/* On a small phone the result of a round in a live room keeps its place above the card. */
+@media (max-height:620px){#getApp.brief .head p{display:none}}

@@ -1,4 +1,5 @@
 /* Baloo 2 by Ek Type, SIL Open Font License 1.1. */
+@import '../../web/install.css';
 @font-face{font-family:"Baloo 2 Variable";font-display:swap;font-weight:400 800;src:url("./fonts/baloo-2-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+1A0-1B0,U+1FA-21B,U+1E08-1EF9,U+20A0-20BF}
 @font-face{font-family:"Baloo 2 Variable";font-display:swap;font-weight:400 800;src:url("./fonts/baloo-2-latin-wght-normal.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2013-2014,U+2018-201E,U+2022,U+2026,U+20AC,U+2212}
 :root {
@@ -142,6 +143,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #result p { color: var(--mist); }
 #result #earned { margin-bottom: 8px; color: var(--snow); font-size: 16px; line-height: 1.35; }
 #result #rated { margin-bottom: 8px; color: var(--snow); font-size: 17px; font-weight: 700; }
+/* The card that offers the app comes from below, so the result moves up. */
+[data-screen=game]:has(#getApp) #result { top: 12px; bottom: auto; transform: translate(-50%, 0); }
 #board { position: fixed; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; touch-action: pan-y; padding: 20px; border-radius: 20px; background: var(--deep); box-shadow: 0 0 0 100vmax rgb(16 10 32 / .7); }
 [data-screen=home] #board { display: none; }
 #board h2 { margin-right: 44px; font-size: 22px; line-height: 1.2; outline: none; }
