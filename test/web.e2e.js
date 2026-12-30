@@ -286,7 +286,7 @@ try {
   }
   await shot(ann, 'taken-up');
   // When nothing was kept, the match is lost, and the room is not.
-  await ann.addInitScript(() => { if (!globalThis.name) { globalThis.name = 'forgot'; sessionStorage.removeItem('match'); } });
+  await ann.addInitScript(() => { if (globalThis === globalThis.top && !globalThis.name) { globalThis.name = 'forgot'; sessionStorage.removeItem('match'); } });
   await ann.reload();
   await bob.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
   await ann.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
