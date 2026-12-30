@@ -23,6 +23,8 @@ async function open(device, where, more = {}) {
   const page = await (await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', ...device, ...more })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...x) { super(...x); globalThis.lines.push(this); } }; });
+  // Android's own question is Chrome's; Safari's engine stands in for the rest of that phone.
+  if (isWebkit && /Android/.test(device.userAgent)) await page.addInitScript(() => { globalThis.onbeforeinstallprompt = null; });
   await page.goto(at + where);
   return page;
 }
@@ -101,8 +103,12 @@ try {
       await eve.click('#leave');
       await over(eve);
       await shown(eve);
+      // The screen is low, so the board and the way to report somebody stay in sight until the steps are asked for.
+      assert.equal(await eve.locator(`${CARD} li:visible`).count(), 0);
+      assert.ok(await isClear(eve, 'status', 'again', 'after', 'personOpen'), `${name}: the buttons stay in sight`);
+      await shot(eve, `${name}-brief`);
+      await eve.click(`${CARD} .yes:visible`);
       assert.equal(await eve.locator(`${CARD} li:visible`).count(), 3);
-      assert.ok(await isClear(eve, 'status', 'again', 'after'), `${name}: the buttons stay in sight`);
       if (more.locale) assert.match(await eve.innerText(CARD), /Pune OpenGames pe telefonul tău[\s\S]*Partajare[\s\S]*Nu acum/);
       await shot(eve, name);
       await eve.click(`${CARD} .choice button`);

@@ -4,6 +4,8 @@
 const KEY = 'language', SHOWN = ['aria-label', 'placeholder', 'title', 'alt'], WORDS = '/web/words-ro.js';
 /* Never a text of the site: what a player typed, codes and links. */
 const AS_IS = 'script, style, textarea, .mark, #code, #link, span#room, [translate=no]';
+/* The name of a person stays as it is, even when it is also a word of the site. Only a hidden name and "(you)" are ours. */
+const PERSON = '.person', OURS = /^Player(?: \d+)?$| \(you\)$/;
 const isInFrame = parent !== globalThis;
 const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const store = (language) => { try { localStorage.setItem(KEY, JSON.stringify(language)); } catch { /* a private window: this visit only */ } };
@@ -32,7 +34,7 @@ globalThis.language = Object.freeze({
 const english = new WeakMap();                          // a text of the page -> what the code wrote there
 const isAsIs = (element) => !element || element.closest(AS_IS) !== null;
 function showText(node) {
-  if (english.get(node)?.shown === node.data || isAsIs(node.parentElement)) return;
+  if (english.get(node)?.shown === node.data || isAsIs(node.parentElement) || (!OURS.test(node.data) && node.parentElement.closest(PERSON))) return;
   const shown = say(node.data, node.parentElement.localName);
   if (shown === null) { english.delete(node); return; }
   english.set(node, { source: node.data, shown });
