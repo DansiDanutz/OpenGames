@@ -37,14 +37,15 @@ const MAX_WAITING = 128, MAX_ENTRIES = 2000, MAX_PROPOSALS_PER_SECOND = 40, HAND
      start({ seed, me, players, terms, sound }) -> fingerprint
      tryMove(player, move)        -> { ok, error, result, fingerprint }
      refused(error)
-   on: { opponent, terms, started, entry, ended, over, failed }
+   on: { opponent, terms, started, entry, ended, over, failed, changed }
+   `on.changed` says that what `saved()` gives is new: a page that keeps it can go on with `goOn` after a reload.
    `on.terms` is asked on the guest's side and answers true or false. */
 export class Session {
   #wire; #table; #on; #identity; #host; #game;
   #me; #them; #name; #secret; #commit; #match; #head; #seq = 0; #sentN = 0; #seenN = [0, 0];
   #queue = Promise.resolve(); #inbox = Promise.resolve(); #waiting = 0; #closed = false; #over = false; #log = [];
   #sending = Promise.resolve(); #handshakeMs; #openingMs; #termsMs; #terms = null; #ticket; #theirPub; #sound; #accepted = false; #reviewing = false; #timer = null; #rate = { second: 0, used: 0 };
-  #unseen = new Map(); #isCaughtUp = true; #isAsked = false;
+  #unseen = new Map(); #isCaughtUp = true; #isAsked = false; #score = [0, 0];
 
   constructor({ wire, table, identity, host, game, name, on, terms = {}, ticket = null, theirPub = null, sound = true, handshakeMs = HANDSHAKE_MS, openingMs = OPENING_MS, termsMs = TERMS_MS }) {
     this.#handshakeMs = handshakeMs; this.#openingMs = openingMs; this.#termsMs = termsMs; this.#ticket = ticket; this.#theirPub = theirPub; this.#sound = sound;
@@ -85,12 +86,38 @@ export class Session {
 
   get match() { return this.#match ?? null; }
 
+  /* What a page needs to go on with this match after a phone has thrown it away. Nothing while there is no match, or after its end. */
+  saved() {
+    if (!this.#match || this.#over || this.#closed) return null;
+    return { seed: this.seed, terms: this.#terms, players: this.players, entries: this.#log.slice(), sent: this.#sentN, unseen: [...this.#unseen.values()], score: this.#score };
+  }
+  /* The same match in a new page, without a line yet: `resume` brings one. False when what was kept is not a match of this player. */
+  async goOn({ seed, terms, players, entries, sent, unseen, score }) {
+    this.#isCaughtUp = false;
+    if (players[this.#me].pub !== this.#identity.pub) return false;
+    const match = await sha256(canonical({ game: this.#game.id, hash: this.#game.hash, seed, terms, players }));
+    const past = entries.map(({ player, move }) => ({ player, move })), last = entries.at(-1);
+    const fingerprint = await this.#table.start({ seed, me: this.#me, players: players.map((p) => ({ name: p.name })), terms, sound: this.#sound, past });
+    if (this.#closed || (last && last.fingerprint !== fingerprint)) return false;
+    Object.assign(this, { seed, players });
+    this.#them = players[1 - this.#me];
+    this.#terms = terms; this.#accepted = true; this.#score = score;
+    this.#log = entries.slice(); this.#seq = entries.length;
+    for (const e of entries) this.#seenN[e.player] = e.n;
+    this.#sentN = Math.max(sent, this.#seenN[this.#me]);
+    if (!this.#host) this.#unseen = new Map(unseen.filter((p) => p.n > this.#seenN[1]).map((p) => [p.n, p]));
+    this.#head = last ? await sha256(canonical(signedEntry(last))) : await sha256(`${match}|${fingerprint}`);
+    this.#match = match;
+    this.#on.started?.({ me: this.#me, players, terms, score, entries });
+    return true;
+  }
+
   /* The same match over a new line. The guest says how far it is; the host sends what is missing. */
   resume(wire) {
     this.#isCaughtUp = false;
     this.#inbox = this.#inbox.then(() => {
       if (this.#closed) { wire.close(); return; }
-      this.#wire.close();
+      this.#wire?.close();
       this.#wire = wire;
       this.#isAsked = false;
       if (!this.#host) wire.send({ t: 'resume', match: this.#match, seq: this.#seq });
@@ -161,11 +188,12 @@ export class Session {
     if (this.#host) this.#enqueue(proposal);
     else {
       this.#unseen.set(n, { t: 'propose', n, move, sig });
+      this.#on.changed?.();
       if (this.#isCaughtUp) this.#wire.send(this.#unseen.get(n));
     }
   }
 
-  close() { this.#closed = true; clearTimeout(this.#timer); this.#wire.close(); }
+  close() { this.#closed = true; clearTimeout(this.#timer); this.#wire?.close(); }
 
   /* Everything a referee needs to play the match again. */
   transcript() {
@@ -239,6 +267,7 @@ export class Session {
     this.#match = match;
     clearTimeout(this.#timer);
     this.#on.started?.({ me: this.#me, players: this.players, terms: this.#terms });
+    this.#on.changed?.();
     return undefined;
   }
 
@@ -296,10 +325,12 @@ export class Session {
     this.#head = await sha256(canonical(signedEntry(entry)));
     this.#log.push(entry);
     if (this.#log.length >= MAX_ENTRIES && !out.result) return this.#fail('The match is too long.');
+    if (out.score) this.#score = out.score;
+    if (out.result) this.#over = true;
+    this.#on.changed?.();                                // before the other player can hear of it
     this.#on.entry?.(entry);
     if (out.score) this.#on.ended?.({ score: out.score });
     if (!out.result) return undefined;
-    this.#over = true;
     this.#on.over?.({ result: out.result, me: this.#me, transcript: this.transcript() });
     return undefined;
   }

@@ -32,6 +32,14 @@ export const calledRoom = {
   get value() { return read('calledRoom', null); },
   set value(v) { if (v) write('calledRoom', v); else localStorage.removeItem('calledRoom'); },
 };
+/* The match of that room as far as it has come, so that it goes on in the new page. */
+export const myMatch = {
+  get value() { try { return JSON.parse(sessionStorage.getItem('match')); } catch { return null; } },
+  set value(v) {
+    sessionStorage.removeItem('match');
+    try { if (v) sessionStorage.setItem('match', JSON.stringify(v)); } catch (error) { console.info('A reload would end this match:', error.message); }
+  },
+};
 /* The last rules a player chose for a game. */
 export const lastTerms = (gameId) => read(`terms:${gameId}`, {});
 export const saveTerms = (gameId, terms) => write(`terms:${gameId}`, terms);
