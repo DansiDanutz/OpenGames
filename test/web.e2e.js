@@ -108,7 +108,7 @@ try {
   const ann = await open();
   assert.ok(await ann.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await ann.locator('#install').isVisible(), isWebkit);
-  if (isWebkit) { await ann.click('#install'); await ann.waitForSelector('text=Add to Home Screen'); }
+  if (isWebkit) { await ann.click('#install'); await ann.waitForSelector('text=Add to Home Screen'); await ann.click('text=Not now'); }
   await shot(ann, 'library');
   // The page of a game leads here: its game is open at once, for one friend, for a group or alone.
   const direct = await open('', '/play/checkers');
