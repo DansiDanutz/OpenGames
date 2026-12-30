@@ -18,9 +18,9 @@ export const isHosted = (id) => Object.hasOwn(PLAYS, id);
 /* library: the approved games, from readLibrary. Only those can be played here, and no rules run before that. */
 export async function createCatalogue(library) {
   const own = [DEFAULT_GAME, ARENA];
-  const others = library.filter((g) => isHosted(g.id)).map(async ({ id, name, options, dir, rules }) => {
+  const others = library.filter((g) => isHosted(g.id)).map(async ({ id, name, options, howto, dir, rules }) => {
     const play = PLAYS[id](await import(pathToFileURL(path.join(dir, rules)).href));
-    return [id, { id, name, options, ...play }];
+    return [id, { id, name, options, howto, ...play }];
   });
   return new Map([own, ...await Promise.all(others)]);
 }

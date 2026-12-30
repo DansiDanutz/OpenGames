@@ -59,6 +59,7 @@ test('the public pages come in both languages, and links keep what was chosen', 
   assert.match(site('/', ask(german)).body, /<html lang="en">[\s\S]*Pick a game[\s\S]*/);
   assert.equal(site('/site.css', ask(romanian)).headers['content-language'], undefined);
   assert.equal(site('/nothing', ask(romanian)), null);
+  assert.match(site('/404', ask(romanian)).body, /Pagina nu există/);
 });
 test('an invite speaks the language of who sends it, and its preview too', () => {
   const text = 'Play Țintar with me on OpenGames!\nTap to play: https://x.org/play/tintar#tintar=ABCDEFGH&by=Dan\nOr type this code in the app: ABCDEFGH';

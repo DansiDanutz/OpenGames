@@ -97,8 +97,7 @@ try {
   assert.equal(await placed(), chosen, 'a lost line keeps the ships that are being placed');
   await annSea.click('#go');
   const hidden = await annSea.evaluate(() => JSON.stringify(document.getElementById('mine').inspect().fleet));
-  await ann.reload();
-  await enter(ann, 'Ann');
+  await ann.reload();                                    // as when a phone throws the page away: it goes back to its seat by itself
   const back = await frameOf(ann, 'avioane');
   await back.waitForFunction((f) => { const s = document.getElementById('mine').inspect?.(); return s && !s.placing && JSON.stringify(s.fleet) === f; }, hidden);
   step('Avioane: a reloaded page has its fleet back');
