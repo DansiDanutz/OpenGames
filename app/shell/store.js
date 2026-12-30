@@ -27,6 +27,11 @@ export const myRoom = {
   get value() { try { return JSON.parse(sessionStorage.getItem('room')); } catch { return null; } },
   set value(v) { if (v) sessionStorage.setItem('room', JSON.stringify(v)); else sessionStorage.removeItem('room'); },
 };
+/* The room whose host is told by a notification: a new page takes its seat again, when the phone has closed the old one. */
+export const calledRoom = {
+  get value() { return read('calledRoom', null); },
+  set value(v) { if (v) write('calledRoom', v); else localStorage.removeItem('calledRoom'); },
+};
 /* The last rules a player chose for a game. */
 export const lastTerms = (gameId) => read(`terms:${gameId}`, {});
 export const saveTerms = (gameId, terms) => write(`terms:${gameId}`, terms);

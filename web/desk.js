@@ -1,6 +1,7 @@
 /* What the app's main process does on a computer, done by the browser: opens games in a locked frame, asks the
    match server, copies invites, and offers to install the app. */
-import { inviteText, whatsappUrl } from '/app/shell/invite.js';
+import * as alerts from '/web/alerts.js';
+import { inviteText, resultText, whatsappUrl } from '/app/shell/invite.js';
 import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
 
@@ -101,6 +102,10 @@ globalThis.desk = {
     if (how === 'whatsapp') open(whatsappUrl(text), '_blank', 'noopener,noreferrer');
     else await navigator.clipboard.writeText(how === 'code' ? code : text);
   },
+  /* The result of a match, for a friend the player picks in WhatsApp. */
+  async tell(id, result) { open(whatsappUrl(resultText({ game: find(id), server: location.origin, result })), '_blank', 'noopener,noreferrer'); },
+  /* A notification when the friend arrives. The app on a phone (web/phone.js) has none. */
+  alerts: document.documentElement.dataset.app ? null : alerts,
   onGame(fn) { onGame = fn; },
   onGameGone(fn) { onGone = fn; },
 };

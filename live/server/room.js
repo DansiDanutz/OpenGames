@@ -7,11 +7,13 @@ import { Stake } from './stake.js';
 
 const RESULT_TIME = 7;
 const AWAY_LIMIT_MS = 45_000;
+const RING_MS = 60_000, MAX_RINGS = 10;
 const BOT_NAMES = ['Wick', 'Ember', 'Spark', 'Lamp', 'Firefly', 'Lantern'];
 
 export class Room {
-  constructor(code, { catalogue, game = DEFAULT_GAME, random = Math.random, now = Date.now, startClock = 0, ranks = null }) {
-    Object.assign(this, { code, catalogue, random, now, startClock, ranks });
+  constructor(code, { catalogue, game = DEFAULT_GAME, random = Math.random, now = Date.now, startClock = 0, ranks = null, ring = null }) {
+    Object.assign(this, { code, catalogue, random, now, startClock, ranks, ring });
+    this.alert = null;                                   // how to reach the host who looks at something else, if they asked for it
     this.seats = Array(SLOTS).fill(null);
     this.wins = Array(SLOTS).fill(0);
     this.lastPlayed = Array(SLOTS).fill(0);
@@ -51,7 +53,7 @@ export class Room {
     return here.sort((a, b) => a.order - b.order)[0]?.slot ?? -1;
   }
 
-  join({ token, name, send, isRanked = false }) {
+  join({ token, name, send, isRanked = false, isHidden = false }) {
     const known = this.seats.findIndex((seat) => seat?.token === token);
     const isFull = known < 0 && this.humans.length >= this.maxHumans;
     const slot = known >= 0 ? known : isFull ? -1 : this.pickSlot();
@@ -65,13 +67,30 @@ export class Room {
     }
     this.arrivals += 1;
     this.host ??= token;
-    this.seats[slot] = { token, name, send, order: previous?.order ?? this.arrivals, awaySince: 0, person: isRanked ? previous?.person ?? null : null, isDozing: previous?.isDozing };
+    this.seats[slot] = { token, name, send, isHidden, order: previous?.order ?? this.arrivals, awaySince: 0, person: isRanked ? previous?.person ?? null : null, isDozing: previous?.isDozing };
     this.setHumans(this.maxHumans);
     this.game?.arrive(slot, { isNew: known < 0 });
     send({ t: 'hi', slot, room: this.code });
     this.sendLobby();
     this.sendRound(slot);
+    if (known < 0) this.callHost(slot);
     return slot;
+  }
+
+  /** Somebody new is here. The host hears it on their phone, unless they look at the page anyway. */
+  callHost(slot) {
+    const { alert } = this, now = this.now();
+    if (!alert || !this.ring || this.seats[slot].token === this.host || this.seats.some((seat) => seat?.send && seat.token === this.host && !seat.isHidden)) return;
+    if (now - alert.at < RING_MS || alert.count >= MAX_RINGS) return;
+    this.alert = { ...alert, at: now, count: alert.count + 1 };
+    const fill = (text) => text.replaceAll('%name%', () => this.nameOf(slot));
+    this.ring(alert.to, { title: fill(alert.arrived.title), body: fill(alert.arrived.body), tag: 'room', url: `/live/${this.code}/${this.kind.id}#room` });
+  }
+
+  /** Only whoever opened the room is told. */
+  setAlert(slot, alert) {
+    if (this.seats[slot].token !== this.host) return;
+    this.alert = alert && { at: -Infinity, count: 0, ...this.alert, ...alert };
   }
 
   /** Which device sits here, once it has proved that. It counts from the next round. */
@@ -116,7 +135,7 @@ export class Room {
   /** Leaving on purpose frees the seat at once; a bot finishes the round. */
   quitSeat(slot, send) {
     if (this.seats[slot]?.send !== send) return;
-    if (this.seats[slot].token === this.host) this.host = null;
+    if (this.seats[slot].token === this.host) this.host = this.alert = null;
     this.vacate(slot);
     this.seats[slot] = null;
     this.wins[slot] = 0;
@@ -158,7 +177,9 @@ export class Room {
       this.game.message(slot, message, this);
     } else if (message.t === 'start') {
       if (this.phase === 'lobby' || slot === this.leader) this.beginRound();
-    } else if (message.t === 'sync') this.sendRound(slot);
+    } else if (message.t === 'alert') this.setAlert(slot, message.alert);
+    else if (message.t === 'look') this.seats[slot].isHidden = message.isHidden;
+    else if (message.t === 'sync') this.sendRound(slot);
     else if (message.t === 'emote') this.broadcast({ t: 'emote', p: slot, e: message.e });
     else if (slot === this.leader) this.lead(message);
   }

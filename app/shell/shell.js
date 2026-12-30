@@ -6,7 +6,7 @@ import { meet, link } from './wire.js';
 import { createNearby } from './nearby.js';
 import { createAccount } from './account.js';
 import { showAdmin } from './admin.js';
-import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom } from './store.js';
+import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom, calledRoom } from './store.js';
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
 import { earn, tell } from './progress.js';
@@ -74,7 +74,7 @@ for (const button of document.querySelectorAll('#share button')) {
   button.onclick = async () => {
     const { how } = button.dataset, mine = current;
     try {
-      await desk.invite(mine.game.id, mine.code, how, { terms: mine.terms, name: settings.name });
+      await desk.invite(mine.game.id, mine.code, how, { terms: mine.terms, name: settings.name, result: mine.boast ?? null });
       $('shared').textContent = SHARED[how];
     } catch { $('shared').textContent = `That did not work. You can send this code: ${mine.code}`; }
   };
@@ -87,7 +87,7 @@ function waiting(title, text) {
 function leave(text) {
   const was = current;
   current = null;
-  myRoom.value = null;
+  forget(was);
   was?.meeting?.cancel();
   was?.session?.close();
   was?.wire?.close();
@@ -99,13 +99,13 @@ function leave(text) {
 }
 /* A player is in the game first. The room is open at once, so that one tap sends the invite; whoever opened it chooses
    the rules. */
-function readRules(game) {
+function readRules(game, isChoice = true) {
   const terms = { ...readChoices($('choices')), ranked: $('ranked').checked };
-  saveTerms(game.id, terms);
+  if (isChoice) saveTerms(game.id, terms);
   $('roomTerms').textContent = describe(game, terms);
   return terms;
 }
-function drawRoom(game) {
+function drawRoom(game, terms = null) {
   $('roomTitle').textContent = game.name;
   $('roomArt').src = `/icons/${game.id}`;
   $('joinCode').value = $('shared').textContent = '';
@@ -113,7 +113,8 @@ function drawRoom(game) {
   drawGroup(game);
   if ($('together')) $('together').hidden = !canShare(game);
   $('roomRules').open = false;
-  const last = lastTerms(game.id);
+  drawAlerts();
+  const last = terms ?? lastTerms(game.id);
   drawChoices($('choices'), game, last);
   $('ranked').checked = last.ranked !== false;
   screen('room');
@@ -127,11 +128,56 @@ function drawGroup(game) {
   link.href = `/live?game=${game.id}`;
   link.onclick = () => leave();
 }
-function enter(game, ask = { t: 'create' }) {
+/* terms: those of an earlier match or of a link. boast: what to say about the match before; then WhatsApp opens by itself. */
+function enter(game, { terms = null, text = null, boast } = {}) {
   if (current) return;
-  drawRoom(game);
+  drawRoom(game, terms);
   $('roomText').textContent = 'Opening your game';
-  begin(game, ask, readRules(game));
+  begin(game, { t: 'create' }, readRules(game, !terms));
+  Object.assign(current, { text, boast });
+}
+/* The room of an old invite is gone. The friend is in the right game all the same, and one tap invites back. */
+function openOwn(game, terms) {
+  leave();
+  enter(game, { terms, text: 'That invite is no longer open, so this is a new game with the same rules. Invite your friend back.' });
+}
+/* A notification when the friend arrives, for a player who asked for it. Only a browser has them. */
+const ALERTS = {
+  on: ['You will get a notification when your friend arrives.', 'Turn it off'],
+  off: ['', 'Tell me when my friend arrives'],
+  blocked: ['Notifications are blocked for this site. You can allow them in the settings of your browser.', ''],
+  install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when your friend arrives.', ''],
+};
+const ARRIVED = 'Your friend is here';
+let alertsNow = 'none';
+function showAlerts(state, note = null) {
+  alertsNow = state;
+  const [text, button] = ALERTS[state] ?? ['', ''];
+  $('alerts').hidden = !ALERTS[state];
+  $('alertsText').textContent = note ?? text;
+  $('alertsGo').textContent = button;
+  $('alertsGo').hidden = !button;
+  $('alertsGo').classList.toggle('link', state === 'on');
+}
+async function drawAlerts() { if (desk.alerts) showAlerts(await desk.alerts.alertState()); }
+$('alertsGo').onclick = async () => {
+  const wasOn = alertsNow === 'on';
+  $('alertsGo').disabled = true;
+  if (!wasOn) $('alertsText').textContent = 'Turning it on';
+  try {
+    showAlerts(await (wasOn ? desk.alerts.turnOff() : desk.alerts.turnOn()));
+    if (current?.meeting) await askAlert(current);
+  } catch { showAlerts('off', 'That did not work. This browser may not allow notifications.'); }
+  finally { $('alertsGo').disabled = false; }
+};
+/* Tells the server how to reach this device, or no longer to. */
+async function askAlert(mine) {
+  if (!desk.alerts || mine.nearby) return;
+  const to = await desk.alerts.alertAddress().catch(() => null), { name } = mine.game;
+  if (current !== mine || (!to && !mine.isCalled)) return;
+  mine.isCalled = !!to;
+  mine.meeting.alert(to && { to, arrived: { title: ARRIVED, body: `Tap to play ${name}.` }, again: { title: 'Another match?', body: `The other player wants to play ${name} again.` } });
+  if (mine.back) keep(mine);
 }
 /* From the room to something else: the room closes, the game stays. */
 function instead(then) {
@@ -261,44 +307,61 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
   if (ask.t !== 'create') waiting('Connecting', game.name);
   const { pub } = await identity();
   if (!still()) return;
+  const { isInvite } = ask;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
-  const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, on: {
+  const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
     seat: when(({ back, met }) => {
       mine.hasRoom = true;
       mine.back = back;
       keep(mine);
+      askAlert(mine);
       if (met && !mine.isLive && !(mine.over && mine.started)) meeting.link();   // this page was asleep, or was thrown away and came back
       if (mine.over && mine.iAsk) meeting.again();       // the server forgets a question when the line is cut
     }),
     code: when(({ code }) => {
       mine.code = $('code').textContent = code;
       if ($('room').hidden && !mine.met) drawRoom(game);
-      $('roomText').textContent = 'Your game is open. It starts when your friend taps the invite.';
+      $('roomText').textContent = mine.text ?? 'Your game is open. It starts when your friend taps the invite.';
       $('share').hidden = false;
+      // The tap that asked for a rematch still counts as this one. Where it does not, the button is on the screen.
+      if (mine.boast !== undefined && !mine.isSent && navigator.userActivation?.isActive) $('share').querySelector('[data-how=whatsapp]').click();
+      mine.isSent = true;
     }),
-    waiting: when(() => waiting('Your friend is on the way', 'Your friend has left OpenGames for a moment. The match starts when they come back.')),
-    searching: when(() => waiting('Looking for a player', `The match starts when somebody else wants to play ${game.name}.`)),
+    waiting: when(({ isTold }) => waiting('Your friend is on the way', `Your friend has left OpenGames for a moment${isTold === true ? ' and gets a notification now' : ''}. The match starts when they come back.`)),
+    arrived: when(() => { $('roomText').textContent = `${ARRIVED}.`; desk.alerts?.markTab(ARRIVED); }),
+    searching: when(() => { askAlert(mine); waiting('Looking for a player', `The match starts when somebody else wants to play ${game.name}.`); }),
     error: when(({ error, game: id }) => {
+      if (isInvite && error === 'no_match' && !id) { openOwn(game, accepted); return; }
       const right = !ask.isMoved && ask.t === 'join' && library.find((g) => g.id === id);   // the code belongs to another game: go there
       leave(right ? undefined : TEXT[error] ?? TEXT.bad_request);
       if (right) begin(right, { t: 'join', code: ask.code, isMoved: true });
     }),
-    closed: when((reason) => closed(mine, reason === 'expired' && ask.t === 'back' && !mine.back ? 'gone' : reason)),
+    closed: when((reason) => { if (isInvite && !mine.met && reason === 'expired') openOwn(game, accepted); else closed(mine, reason === 'expired' && ask.t === 'back' && !mine.back ? 'gone' : reason); }),
     cut: when(() => { if (mine.code && !mine.met) $('roomText').textContent = 'Connecting again'; }),
     away: when(() => { if (mine.started && !mine.over && !mine.isLive) say(`${theirName(mine)} left the app for a moment. The match waits.`); }),
     here: when(() => { if (!mine.isLive && !mine.over) meeting.link(); }),
     link: when(() => { mine.isLive = false; meeting.link(); }),
-    again: when(() => { mine.theyAsk = true; if (mine.over && !mine.iAsk) say(`${theirName(mine)} wants to play again.`); }),
-    paired: when((met) => { mine.met = true; mine.hasRoom = true; play(mine, met, still); }),
+    again: when(() => { mine.theyAsk = true; if (mine.over && !mine.iAsk) showAsked(mine); }),
+    paired: when((met) => { if (!mine.met) desk.alerts?.markTab(ARRIVED); mine.met = true; mine.hasRoom = true; play(mine, met, still); }),
   } });
 }
 /* For a page that a phone throws away: the room, and which of its matches this page had begun. */
-const keep = (mine) => { if (mine.nearby) return; myRoom.value = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo }; };
+const keep = (mine) => {
+  if (mine.nearby) return;
+  const room = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo };
+  myRoom.value = room;
+  if (mine.isCalled) calledRoom.value = room;
+};
+function forget(mine) {
+  myRoom.value = null;
+  if (mine?.back && calledRoom.value?.back === mine.back) calledRoom.value = null;
+}
 const theirName = (mine) => mine.them ?? 'The other player';
 /* The room is gone: the other player left it, or it waited too long. */
 function closed(mine, reason) {
   mine.hasRoom = false;
-  myRoom.value = null;
+  forget(mine);
+  if (mine.over) offerTell(mine);
   if (mine.nearby) nearby.end();
   $('again').hidden = true;
   if (mine.code && !mine.met && reason === 'offline') { $('roomText').textContent = TEXT.offline; $('share').hidden = true; return; }
@@ -323,7 +386,7 @@ async function openTable(mine, mode, still, beside = false) {
   say('Starting the game');
   $('leave').textContent = 'Leave';
   $('again').hidden = true;
-  $('earned').hidden = true;
+  $('earned').hidden = $('after').hidden = true;
   for (const id of ['p0', 'p1', 'score', 'rules']) $(id).textContent = '';
   $('cover').hidden = true;
   await desk.openGame(mine.game.id, token, { beside });
@@ -338,6 +401,7 @@ const during = (mine, still) => ({
     if (!still()) return;
     screen('match');
     $('rules').textContent = describe(mine.game, agreed, mine.solo);
+    mine.agreed = agreed; mine.result = null;
     mine.ranked = agreed.ranked; mine.rounds = agreed.rounds; mine.seat = seat; mine.heard = Date.now();
     drawScore(mine, [0, 0]);
     players.forEach((p, i) => { $(`p${i}`).textContent = `${p.name}${i === seat ? ' (you)' : ''}`; });
@@ -496,8 +560,31 @@ async function playNew(mine, met, { wire, me, mode, still, isNow }) {
 function offerAgain(mine) {
   $('leave').textContent = 'Back to games';
   $('again').hidden = !(mine.solo || mine.together || mine.hasRoom);
-  if (mine.theyAsk) say(`${theirName(mine)} wants to play again.`);
+  $('again').textContent = 'Play again';
+  offerTell(mine);
+  if (mine.theyAsk) showAsked(mine);
 }
+function showAsked(mine) {
+  say(`${theirName(mine)} wants to play again.`);
+  $('again').textContent = 'Yes, play again';
+}
+/* While both are here a rematch is one tap for each. Once the other one has left, or after a match against the computer,
+   one tap opens a new game with the same rules and WhatsApp to send it. */
+function offerTell(mine) {
+  const isAlone = mine.solo || mine.together || !mine.hasRoom;
+  $('after').hidden = mine.nearby || navigator.onLine === false || !(isAlone || mine.result);
+  $('tell').textContent = mine.solo || mine.together ? 'Challenge a friend on WhatsApp' : isAlone ? 'Rematch on WhatsApp' : 'Send the result on WhatsApp';
+  $('tell').classList.toggle('go', isAlone);              // while both are here, playing again comes first
+}
+$('tell').onclick = () => {
+  const mine = current;
+  if (!mine?.over) return;
+  if (!mine.solo && !mine.together && mine.hasRoom) { desk.tell(mine.game.id, mine.result).then(() => notice(SHARED.whatsapp), () => notice('That did not work.')); return; }
+  const { options, rounds, ranked } = { ...mine.agreed, ...mine.terms, ...(mine.agreed && { options: mine.agreed.options, rounds: mine.agreed.rounds }) };
+  const boast = mine.result ?? (mine.solo || mine.together ? null : { outcome: null });
+  leave();
+  enter(mine.game, { terms: { options, rounds, ranked }, boast });
+};
 $('again').onclick = () => {
   const mine = current;
   if (!mine?.over) return;
@@ -535,6 +622,8 @@ function finish(mine, result, seat, transcript) {
   const words = { draws: 'It is a draw.', wins: result.reason === 'resigned' ? 'You win. The other player gave up.' : 'You win.', losses: result.reason === 'resigned' ? 'You gave up.' : 'You lose.' };
   say(words[outcome]);
   drawScore(mine, result.score);
+  const [own, other] = seat ? [...result.score].reverse() : result.score;
+  mine.result = { outcome: { wins: 'win', draws: 'draw', losses: 'loss' }[outcome], score: mine.rounds > 1 ? `${own} : ${other}` : '', computer: !!mine.solo, isHard: mine.isHard };
   if (!(outcome === 'losses' && result.reason === 'resigned')) showEarned(mine, outcome);
   report(mine, transcript);
   offerAgain(mine);
@@ -585,11 +674,11 @@ function rulesOf(game, terms) {
 }
 /* A link from an invite. A link alone connects nobody: the other player would learn this player's address. */
 const ticket = /^#google=([0-9a-f]{64}|failed)$/.exec(location.hash)?.[1];   // back from Google, perhaps to an invite
-const inviteHash = ticket ? myInvite.value : location.hash, invite = readInvite(inviteHash, library);
+const inviteHash = ticket ? myInvite.value : location.hash, invite = readInvite(inviteHash, library), isCalledBack = location.hash === '#room';
 myInvite.value = null;
 const asked = /^\/play\/([a-z0-9-]+)$/.exec(location.pathname)?.[1], askedGame = library.find((g) => g.id === asked);
 if (location.hash || asked) history.replaceState(null, '', asked ? '/play' : location.pathname);
-const saved = myRoom.value, savedGame = saved && library.find((g) => g.id === saved.game && g.hash === saved.hash);
+const saved = (isCalledBack && calledRoom.value) || myRoom.value, savedGame = saved && library.find((g) => g.id === saved.game && g.hash === saved.hash);
 myRoom.value = null;
 let isInvited = !!invite;
 if (invite) {
@@ -599,12 +688,22 @@ if (invite) {
   $('invitedArt').src = `/icons/${game.id}`;
   $('invitedTerms').hidden = !terms;
   drawTerms($('invitedTerms'), $('invitedRules'), game, terms ?? cleanTerms(game.options, {}));
-  $('invitedYes').onclick = () => { isInvited = false; begin(game, { t: 'join', code }, {}, terms); };
+  $('invitedYes').onclick = () => { isInvited = false; begin(game, { t: 'join', code, isInvite: true }, {}, terms); };
   $('invitedNo').onclick = () => { isInvited = false; screen('library'); };
   screen('invited');
   $('invitedTitle').focus();
 } else if (savedGame && !ticket && (!askedGame || askedGame === savedGame)) begin(savedGame, { t: 'back', back: saved.back }, rulesOf(savedGame, saved.terms) ?? lastTerms(savedGame.id), rulesOf(savedGame, saved.accepted), saved.matchNo);
 else if (askedGame && !ticket) enter(askedGame);
+/* The player tapped a notification and this page was still there. If it waits in another room by now, it goes to the right one. */
+desk.alerts?.onCalled((url) => {
+  if (current && current.back === calledRoom.value?.back) return;
+  if (current?.started && !current.over) { notice('Somebody waits for you in another game.'); return; }
+  if (!/^\/play\/[a-z0-9-]+#room$/.test(url)) return;
+  const room = calledRoom.value;
+  leave();
+  calledRoom.value = room;
+  location.assign(url);
+});
 /* Optional, and only where the server offers it. */
 desk.accountOn().then((ways) => {
   if (!ways) return undefined;

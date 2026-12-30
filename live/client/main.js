@@ -2,12 +2,13 @@
 import * as board from '../../kit/sound.js';
 import { Alone } from './alone.js';
 import { Audio } from './audio.js';
-import { Net } from './net.js';
+import { Net, playerToken, storage } from './net.js';
 import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
 import { earn, tell } from '../../app/shell/progress.js';
 import { sign } from '../../app/shell/session.js';
 import { account, identity } from '../../app/shell/store.js';
+import * as alerts from '../../web/alerts.js';
 
 const ARENA = 'chestnuts';
 const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
@@ -16,6 +17,8 @@ document.body.classList.toggle('is-touch', isTouch);
 
 const audio = new Audio();
 const roomInLink = location.pathname.match(/^\/live\/([a-z0-9]{6})(?:\/[a-z0-9-]+)?$/i)?.[1].toUpperCase() ?? null;
+/** The room this person opened with a notification asked for, and their seat in it, for a page that a phone has thrown away. */
+const CALLED = 'og-live-called';
 let slot = -1;
 let round = 0;
 let lobby = null;
@@ -68,6 +71,7 @@ const ui = new Interface({
   stop: () => send({ t: 'stop' }),
   leave() { send({ t: 'leave' }); goHome(''); },
   emote,
+  alerts: switchAlerts,
   board: showBoard,
 });
 ui.setMuted(audio.isMuted);
@@ -141,6 +145,34 @@ async function proveDevice({ nonce, room }) {
   } catch (error) { console.info('Rounds here do not count for the leaderboard:', error.message); }
 }
 
+const isHost = () => net === online && lobby?.leader === slot && slot >= 0;
+/** Tells the server how to reach the host of this room, or no longer to. */
+async function askAlert(wasOn = false) {
+  const to = await alerts.alertAddress().catch(() => null);
+  if (!isHost() || (!to && !wasOn)) return;
+  send({ t: 'alert', to, arrived: { title: '%name% is here', body: `Tap to play ${ui.gameName(lobby.game)} together.` } });
+  if (to) localStorage.setItem(CALLED, JSON.stringify({ room: net.room, token: playerToken() }));
+  else localStorage.removeItem(CALLED);
+}
+async function drawAlerts() { ui.setAlerts(await alerts.alertState()); }
+async function switchAlerts(isOn) {
+  try {
+    ui.setAlerts(await (isOn ? alerts.turnOff() : alerts.turnOn()));
+    await askAlert(isOn);
+  } catch (error) {
+    console.info('No notifications:', error.message);
+    ui.setAlerts('off', 'That did not work. This browser may not allow notifications.');
+  }
+}
+/** Back from a notification: the same seat, without a question. */
+function comeBack() {
+  let called = null;
+  try { called = JSON.parse(localStorage.getItem(CALLED)); } catch { /* as if there were none */ }
+  if (location.hash !== '#room' || !roomInLink || called?.room !== roomInLink) return;
+  storage.setItem('og-live-token', called.token);
+  ui.enter();
+}
+
 async function showBoard() {
   const { game } = lobby;
   ui.openBoard(game);
@@ -175,7 +207,10 @@ const onMessage = {
     ui.setRoom(message.room);
   },
   lobby(message) {
+    const wasHost = isHost(), before = lobby;
     lobby = message;
+    if (isHost() && (!wasHost || before.game !== message.game)) askAlert();
+    if (before && message.present > before.present) alerts.markTab('Somebody is here');
     net.game = message.game;                             // what to open again when the room is gone
     if (document.body.dataset.game !== message.game) setTable(message.game);
     if (message.phase === 'lobby') clearTable();
@@ -221,6 +256,7 @@ let net = online;
 
 function goHome(text) {
   net.stop();
+  lobby = null;
   clearTable();
   arena?.lobby({ phase: 'lobby', seats: [] });
   ui.setOnline(true);
@@ -239,3 +275,6 @@ addEventListener('pointerdown', () => audio.wake());
 document.addEventListener('gesturestart', (event) => event.preventDefault());
 ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());
+drawAlerts();
+alerts.onCalled((url) => { if (/^\/live\/[A-Z0-9]{6}\/[a-z0-9-]+#room$/.test(url) && !url.includes(`/${net.room}/`)) location.assign(url); });
+comeBack();

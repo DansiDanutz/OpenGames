@@ -37,9 +37,9 @@ const parse = (text) => {
 };
 
 /* The line to the match server, for a whole room: it comes back by itself when a phone has cut it. `on` gets code,
-   seat, searching, waiting, paired, away, here, link, again, left, error, closed. */
-const PASSED = ['searching', 'waiting', 'error', 'away', 'here', 'link', 'again'];
-export function meet({ url, key, ask, on, Socket = globalThis.WebSocket, againMs = AGAIN_MS, page = globalThis.document }) {
+   seat, searching, waiting, arrived, paired, away, here, link, again, left, error, closed. saysLooking: tells the server whether the player sees this page. */
+const PASSED = ['searching', 'waiting', 'arrived', 'error', 'away', 'here', 'link', 'again'];
+export function meet({ url, key, ask, on, Socket = globalThis.WebSocket, againMs = AGAIN_MS, page = globalThis.document, saysLooking = false }) {
   let ws, ended = false, peer = null, epoch = 0, back = ask.back ?? null, soon = null;
   const say = (msg) => { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); };
   const end = (reason) => { if (ended) return; ended = true; clearTimeout(soon); page?.removeEventListener?.('visibilitychange', wake); peer?.lost(); if (ws.readyState < 2) ws.close(); on.closed?.(reason); };
@@ -77,18 +77,23 @@ export function meet({ url, key, ask, on, Socket = globalThis.WebSocket, againMs
     ws = mine;
     let isCut = false;
     const lost = () => { if (isCut || ws !== mine) return; isCut = true; cut(); };
-    mine.onopen = () => say(back ? { t: 'back', key, back, pub: ask.pub } : { ...ask, key });
+    mine.onopen = () => say(back ? { t: 'back', key, back, pub: ask.pub, ...(saysLooking && page.hidden ? { hidden: true } : {}) } : { ...ask, key });
     mine.onerror = lost;
     mine.onclose = lost;
     mine.onmessage = (event) => { if (ws === mine) receive(event); };
   }
   /* Whoever looks at the page again should not wait. */
-  function wake() { if (!ended && !page.hidden && back && ws.readyState > 1) connect(); }
+  function wake() {
+    if (saysLooking) say({ t: 'look', hidden: page.hidden });
+    if (!ended && !page.hidden && back && ws.readyState > 1) connect();
+  }
   page?.addEventListener?.('visibilitychange', wake);
   connect();
   return {
     link: () => say({ t: 'link', epoch }),
     again: () => say({ t: 'again', epoch }),
+    /* What the server may tell this device while the player looks at something else, or null for nothing. */
+    alert: (what) => say({ t: 'alert', ...what }),
     isOpen: () => !ended && ws.readyState === 1,
     /* Leaves the room for good, also when the connection is just being cut. */
     cancel() {

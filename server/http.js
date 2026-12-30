@@ -79,13 +79,15 @@ async function backFromGoogle({ res, url, from, limits, accounts }) {
   return send(res, { status: 302, headers: { location: `/play#google=${ticket ?? 'failed'}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', connection: 'close' }, body: '' });
 }
 export function answerHttp(context) {
-  const { req, res, from, limits, leaderboard, site, accounts } = context;
+  const { req, res, from, limits, leaderboard, site, accounts, push } = context;
   if (!URL.canParse(req.url, 'http://server')) return reply(res, 400, { error: 'bad_request' });
   const url = new URL(req.url, 'http://server');
   const fail = (error) => { console.error('A request failed:', error.message); reply(res, 500, { error: 'failed' }); };
   req.on('error', () => res.destroy());
   if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { ok: true });
   if (req.method === 'GET' && url.pathname === '/account') return reply(res, 200, { on: !!accounts, ...accounts?.ways });
+  // The key a browser wants before it takes notifications from here; null where there are none.
+  if (req.method === 'GET' && url.pathname === '/alerts') return reply(res, 200, { key: push?.publicKey ?? null });
   if (accounts?.ways.google && req.method === 'GET' && url.pathname === '/account/google') return backFromGoogle({ ...context, url }).catch(fail);
   const action = accounts && req.method === 'POST' && /^\/account\/([a-z]{1,20})$/.exec(url.pathname)?.[1];
   if (action && accounts.has(action)) return takeAccount({ ...context, action }).catch(fail);
