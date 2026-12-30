@@ -100,7 +100,7 @@ const evil = { ...games[0], author: 'A & "B" <script>', name: '<img src=x>', sum
 const bodyOf = (site, p) => site(p).body.toString();
 test('every page is there, and nothing else is', () => {
   const site = createSite({ games, stats: stats(), ranked: () => 3 });
-  for (const p of ['/', '/creators', '/site.css', '/icon.svg', '/creators/DansiDanutz', ...games.flatMap((g) => [`/games/${g.id}`, `/games/${g.id}/icon`])]) assert.equal(site(p).status, 200, p);
+  for (const p of ['/', '/creators', '/android', '/site.css', '/icon.svg', '/creators/DansiDanutz', ...games.flatMap((g) => [`/games/${g.id}`, `/games/${g.id}/icon`])]) assert.equal(site(p).status, 200, p);
   for (const p of ['/games/nothing', '/games/nothing/icon', '/creators/nobody', '/creators/%', '/creators/__proto__']) assert.equal(site(p).status, 404, p);
   for (const p of ['/leaderboard', '/result', '/health', '/games', '/games/shikaku/rules.js', '/games/../package.json']) assert.equal(site(p), null, p);
 });
@@ -222,4 +222,11 @@ test('the creators page asks for a star, explains each step and the Creators roo
   assert.ok(body.indexOf('Star OpenGames') < body.indexOf('Creator dashboards'));
   assert.match(createSite({ games })('/creators').headers['content-security-policy'], /default-src 'none'/);
   assert.doesNotMatch(body, /<script/);
+});
+test('the Android app is offered on the first page, and its page links to the newest build', () => {
+  const site = createSite({ games });
+  assert.match(bodyOf(site, '/'), /href="\/android"/);
+  assert.match(bodyOf(site, '/android'), /href="https:\/\/github\.com\/DansiDanutz\/OpenGames\/releases\/latest\/download\/OpenGames\.apk"/);
+  assert.doesNotMatch(bodyOf(site, '/android'), /<script/);
+  assert.deepEqual(JSON.parse(bodyOf(site, '/android/games.json')), Object.fromEntries(games.map((g) => [g.id, g.hash])));
 });

@@ -8,6 +8,8 @@ import { isHosted } from '../live/server/games.js';
 import { covers } from './pictures.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
+/* Always the newest build; tools/pack-android.js makes it, and it is put there by hand under this name. */
+const ANDROID_APP = `${SOURCE}/releases/latest/download/OpenGames.apk`;
 /* Every card has the light of its game, and a picture keeps its name on the way to the page of the game. */
 const CSS = Buffer.concat([fs.readFileSync(path.join(import.meta.dirname, 'site.css')), Buffer.from(
   Object.entries(TINTS).map(([id, tint]) => `.games a[href*="${id}"],.of-${id}{--tint:${tint}}`).join('') + [...covers.keys()].map((id) => `:is(.games,.game) .cover[src$="/${id}"]{view-transition-name:cover-${id}}`).join(''))]);
@@ -86,11 +88,17 @@ const BEST = 5;
 const best = (overall) => { const { players } = overall?.() ?? { players: [] }; return players.length ? `<h2>Best players</h2>${ranks(players.slice(0, BEST))}<p><a href="/players">See all players</a></p>` : ''; };
 
 const home = (games, overall) => page('OpenGames', 'Free games to play with a friend. Send a link, tap it, and you are both in.', `<div class="hero"><div><h1>${COUNT[games.length + 1] ?? games.length + 1} games.<br>One link.<br>You\u2019re in.</h1><p class="lead">Pick a game, send the link on WhatsApp, and play together in seconds. Made for your phone.</p>
-<p class="ways"><a class="go" href="#games">Play</a></p><p class="soft">With a friend, a group or alone. Free, nothing to install and no account.</p></div>
+<p class="ways"><a class="go" href="#games">Play</a><a class="go quiet" href="/android">Get the Android app</a></p><p class="soft">With a friend, a group or alone. Free, nothing to install and no account.</p></div>
 <div class="hand" aria-hidden="true">${HAND.map((id) => games.find((g) => g.id === id && covers.has(id))).filter(Boolean).map((g) => `<span><i class="of-${g.id}"><img src="/covers/${g.id}" alt="" width="720" height="480"><b translate="no">${escape(g.name)}</b></i></span>`).join('')}</div></div>
 <h2 id="games">Pick a game</h2><ul class="games">${CHESTNUTS}${games.map((g) => card({ ...g, url: gameUrl(g), note: `2 players, ${g.minutes} min`, fallback: `${gameUrl(g)}/icon` })).join('')}</ul>
 ${best(overall)}<h2>How it works</h2><ol class="how"><li><b>Pick a game</b><span>Tap Play. Your game is open at once.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Or play alone against the computer.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
 <section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);
+
+const android = page('OpenGames for Android', 'Find a phone next to you and play without internet, also in an airplane.', `<h1>Play without internet.</h1><p class="lead">The Android app finds a friend\u2019s phone next to you by Bluetooth. No internet and no account, also in an airplane.</p>
+<p class="ways"><a class="go" href="${escape(ANDROID_APP)}" rel="noopener noreferrer nofollow">Download the Android app</a></p><p class="soft">Free, about 2 MB, for Android 10 or newer. The file comes from our page on GitHub.</p>
+<h2>Install it</h2><ol class="rules"><li>Tap the button above and open the downloaded file.</li><li>Android asks whether your browser may install apps. Allow it for this one, then tap Install.</li><li>If Android offers to check the app first, let it.</li></ol>
+<h2>Play with a friend next to you</h2><ol class="rules"><li>Both install the app and turn Bluetooth on. Airplane mode is fine.</li><li>Both open OpenGames and tap <b>Find nearby phones</b>.</li><li>One picks a game and taps the other\u2019s name. The other taps <b>Accept and play</b>.</li></ol>
+<h2>Good to know</h2><ul><li>A phone is found only while that screen is open. Anybody near can then read the name you play under.</li><li>Both phones need the same version. The app does not update by itself: for a newer one, download it here again. Your name and results stay.</li><li>Install it only from this page.</li><li>There is no app for the iPhone yet. <a href="/play">Play in the browser</a> works there, with a link to your friend.</li></ul>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="game"><div>${cover(g.id, `${gameUrl(g)}/icon`)}</div><div><div class="title">${icon(g, 64)}<div><h1>${escape(g.name)}</h1><p class="soft">by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
 <p class="ways"><a class="go" href="/play/${g.id}">Play</a></p><p class="soft">With a friend, ${isHosted(g.id) ? 'a group of up to six, ' : ''}anybody online, or alone.</p></div></div>
@@ -148,6 +156,9 @@ export function createSite({ games, stats = null, ranked = null, overall = null,
       return g && { status: 200, headers: { ...CONTENT, 'content-type': TYPES[path.extname(g.icon)], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: g.files.get(g.icon) };
     }],
     ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways, isAlerting))]] : []),
+    [/^\/android$/, () => html(200, android)],
+    // The app has its own games inside. This is how it learns that the ones here are newer (web/phone.js).
+    [/^\/android\/games\.json$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(Object.fromEntries(games.map((g) => [g.id, g.hash]))) })],
     [/^\/creators$/, () => html(200, creators(games))],
     [/^\/creators\/([^/]{1,400})$/, (text) => {
       const name = part(text), own = games.filter((g) => g.author === name);
