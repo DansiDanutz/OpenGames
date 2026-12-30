@@ -262,9 +262,10 @@ try {
   assert.equal(server.counts().open, 1);
   assert.equal(await ann.evaluate(() => document.body.dataset.screen), 'room');       // nobody is connected by a link alone
   await shot(bob, 'invited');
-  assert.equal(new URL(bob.url()).hash, '');
+  assert.notEqual(new URL(bob.url()).hash, '');          // a page loaded again still has the invite
   const began = Date.now();
   await bob.click('#invitedYes');
+  assert.equal(new URL(bob.url()).hash, '');
   for (const p of [ann, bob]) await playing(p);
   console.log('connection:', await bob.textContent('#mode'), `${Date.now() - began} ms after one tap`);
   // The line is lost in the middle of a match, on either side, and the match goes on.

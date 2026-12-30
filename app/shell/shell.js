@@ -866,7 +866,8 @@ const ticket = /^#google=([0-9a-f]{64}|failed)$/.exec(location.hash)?.[1];   // 
 const inviteHash = ticket ? myInvite.value : location.hash, invite = readInvite(inviteHash, library), isCalledBack = location.hash === '#room';
 myInvite.value = null;
 const asked = /^\/play\/([a-z0-9-]+)$/.exec(location.pathname)?.[1], askedGame = library.find((g) => g.id === asked);
-if (location.hash || asked) history.replaceState(null, '', asked ? '/play' : location.pathname);
+const cleanAddress = () => { if (location.hash || asked) history.replaceState(null, '', asked ? '/play' : location.pathname); };
+if (!invite || ticket) cleanAddress();                  // an invite stays until it is answered: a page loaded again, as for the other language, still has it
 const here = myRoom.value, saved = (isCalledBack && calledRoom.value) || here, savedGame = saved && library.find((g) => g.id === saved.game && g.hash === saved.hash);
 const aloneMatch = myMatch.value, aloneGame = library.find((g) => g.id === aloneMatch?.alone && g.hash === aloneMatch.hash);
 const keptMatch = saved?.back === here?.back && saved?.matchNo === myMatch.value?.matchNo ? myMatch.value : null;
@@ -884,10 +885,11 @@ if (invite) {
   const seat = mySeat?.invite === code && mySeat.game === game.id && mySeat.hash === game.hash ? mySeat : null;
   yes.onclick = () => {
     isInvited = false;
+    cleanAddress();
     if (seat) begin(game, { t: 'back', back: seat.back, code, isInvite: true }, rulesOf(game, seat.terms) ?? {}, rulesOf(game, seat.accepted), seat.matchNo);
     else begin(game, { t: 'join', code, isInvite: true }, {}, wasEarly ? null : terms);   // rules nobody could read yet are asked about
   };
-  $('invitedNo').onclick = () => { isInvited = false; ahead?.close(); desk.closeGame(); screen('library'); };
+  $('invitedNo').onclick = () => { isInvited = false; cleanAddress(); ahead?.close(); desk.closeGame(); screen('library'); };
   yes.disabled = false;
   yes.textContent = 'Play';
   screen('invited');
