@@ -136,6 +136,8 @@ export function createSite({ games, stats = null, ranked = null, contact = null,
     }],
     ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways))]] : []),
     [/^\/android$/, () => html(200, android)],
+    // The app has its own games inside. This is how it learns that the ones here are newer (web/phone.js).
+    [/^\/android\/games\.json$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(Object.fromEntries(games.map((g) => [g.id, g.hash]))) })],
     [/^\/creators$/, () => html(200, creators(games))],
     [/^\/creators\/([^/]{1,400})$/, (text) => {
       const name = part(text), own = games.filter((g) => g.author === name);

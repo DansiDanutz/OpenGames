@@ -199,4 +199,5 @@ test('the Android app is offered on the first page, and its page links to the ne
   assert.match(bodyOf(site, '/'), /href="\/android"/);
   assert.match(bodyOf(site, '/android'), /href="https:\/\/github\.com\/DansiDanutz\/OpenGames\/releases\/latest\/download\/OpenGames\.apk"/);
   assert.doesNotMatch(bodyOf(site, '/android'), /<script/);
+  assert.deepEqual(JSON.parse(bodyOf(site, '/android/games.json')), Object.fromEntries(games.map((g) => [g.id, g.hash])));
 });
