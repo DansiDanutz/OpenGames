@@ -93,3 +93,10 @@ test('an invite shows the name and the picture of its game in a chat', () => {
   assert.doesNotMatch(read('/play', '"><script>'), /og:image"|"><script>/);
   for (const p of ['/play/nothing', '/play/', '/play/checkers/x']) assert.equal(site.has(p), false, p);
 });
+test('the letters and the pictures of the games are there, and are kept for a phone without internet', () => {
+  const kept = new Set(play.saved.map(([address]) => address)), css = play('/app/shell/shell.css').body.toString();
+  const letters = [...css.matchAll(/url\("([^"]+\.woff2)"\)/g)].map((m) => m[1]);
+  assert.equal(letters.length, 4);
+  for (const address of letters) { assert.equal(play(address).headers['content-type'], 'font/woff2', address); assert.ok(kept.has(address), address); }
+  for (const { id } of games) { assert.equal(play(`/covers/${id}`).headers['content-type'], 'image/jpeg', id); assert.ok(kept.has(`/covers/${id}`), id); }
+});
