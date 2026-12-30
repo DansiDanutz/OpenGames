@@ -23,6 +23,8 @@ async function open(device, where, more = {}) {
   const page = await (await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', ...device, ...more })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...x) { super(...x); globalThis.lines.push(this); } }; });
+  // Android's own question is Chrome's; Safari's engine stands in for the rest of that phone.
+  if (isWebkit && /Android/.test(device.userAgent)) await page.addInitScript(() => { globalThis.onbeforeinstallprompt = null; });
   await page.goto(at + where);
   return page;
 }
