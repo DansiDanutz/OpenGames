@@ -10,7 +10,9 @@ import { previewOf } from './pictures.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-export const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOST; style-src 'self' HOST 'unsafe-inline'; img-src 'self' HOST data:; font-src 'self' HOST; media-src 'self' HOST; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+/* The frame of a game has no origin, so 'self' means nothing in it and the host stands there by name. It needs its scheme:
+   newer versions of Safari's engine take a name without one for no address at all, and then no game starts. */
+export const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOSTS; style-src 'self' HOSTS 'unsafe-inline'; img-src 'self' HOSTS data:; font-src 'self' HOSTS; media-src 'self' HOSTS; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 /* The page around a game that runs without internet (web/frame.js). The game in it gets these rules too. */
 const FRAME_POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 const STAND_IN = '/web/play.html';                      // /play as a phone keeps it
@@ -69,10 +71,11 @@ export function modulesOf(html, home, read) {
   return [...found];
 }
 
+/* The rules of a page are part of its mark: a phone that has the page already may keep the old rules with it. */
 export function asset(name, data, policy = null, headers = {}) {
   const body = Buffer.from(data), type = TYPES[path.extname(name)];
   const isText = !/^(image\/(png|webp)|font|audio)/.test(type);
-  return { body, gzip: isText && body.length >= MIN_GZIP ? gzipSync(body, { level: 9 }) : null, policy, tag: `"${createHash('sha256').update(body).digest('hex').slice(0, 32)}"`,
+  return { body, gzip: isText && body.length >= MIN_GZIP ? gzipSync(body, { level: 9 }) : null, policy, tag: `"${createHash('sha256').update(body).update(policy ?? '').digest('hex').slice(0, 32)}"`,
     headers: { 'content-type': type, 'cache-control': 'no-cache', vary: 'accept-encoding, host', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...headers } };
 }
 /* Every file there is, read once, by its address. Nothing else can be asked for. */
@@ -111,7 +114,7 @@ export function serve(all) {
     const a = all.get(normal(pathname));
     if (!a) return null;
     const host = HOST.test(headers.host ?? '') ? headers.host : '';
-    const own = { ...a.headers, etag: a.tag, ...(a.policy ? { 'content-security-policy': a.policy.replaceAll(' WSHOST', host && ` wss://${host} ws://${host}`).replaceAll(' HOST', host && ` ${host}`) } : {}) };
+    const own = { ...a.headers, etag: a.tag, ...(a.policy ? { 'content-security-policy': a.policy.replaceAll(' WSHOST', host && ` wss://${host} ws://${host}`).replaceAll(' HOSTS', host && ` https://${host} http://${host}`) } : {}) };
     if (headers['if-none-match'] === a.tag) return { status: 304, headers: own, body: '' };
     if (a.gzip && /\bgzip\b/.test(headers['accept-encoding'] ?? '')) return { status: 200, headers: { ...own, 'content-encoding': 'gzip' }, body: a.gzip };
     return { status: 200, headers: own, body: a.body };

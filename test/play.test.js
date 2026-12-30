@@ -28,6 +28,10 @@ test('a game is locked up: no origin, no network, no frames', () => {
     assert.ok(play(`/table/${g.id}/${g.page}`).body.toString().indexOf('/web/game.js') < play(`/table/${g.id}/${g.page}`).body.toString().indexOf('page.js'));
   }
 });
+test('a game names its host with a scheme, or no game starts in newer versions of Safari', () => {
+  const g = games[0], rules = policy(`/table/${g.id}/${g.page}`).split('; ');
+  for (const kind of ['script-src', 'style-src', 'img-src', 'font-src', 'media-src']) assert.match(rules.find((r) => r.startsWith(`${kind} `)), /^\S+ 'self' https:\/\/play\.example\.org http:\/\/play\.example\.org\b/);
+});
 test('a game names every script it needs at once, and only scripts there are', () => {
   for (const g of games) {
     const named = [...play(`/table/${g.id}/${g.page}`).body.toString().matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
