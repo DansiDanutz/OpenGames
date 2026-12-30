@@ -40,7 +40,7 @@ test('the server names itself with one key it keeps, and a service that fails st
   const make = () => createPush({ file, contact: 'https://play.example.org', ask: async (url, init) => { sent.push({ url, ...init }); return answer(); }, log: { error() {} } });
   const push = make(), to = cleanSubscription(TO);
   assert.equal(make().publicKey, push.publicKey);
-  assert.equal(fs.statSync(file).mode & 0o077, 0);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o077, 0);   // Windows keeps no such rights
   assert.equal(await push.send(to, { title: 'x' }), true);
   await push.send(to, { title: 'y' });
   const [, token, key] = /^vapid t=(.+), k=(.+)$/.exec(sent[0].headers.authorization);
