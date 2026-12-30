@@ -291,7 +291,7 @@ export class Interface {
   }
 
   setWaiting(players) {
-    $('wait-who').textContent = players.join(' and ');
+    $('wait-who').textContent = players.join(' & ');
   }
 
   /** Runs every frame, but touches the page only when something really changed. */

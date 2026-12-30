@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { chooseLanguage, createTranslator, inviteIn } from '../lang/translate.js';
-import { LANGUAGE_SCRIPT, WORDS_SCRIPT, inLanguage, inLanguages, inRomanian, withLanguage } from '../server/lang.js';
+import { LANGUAGE_SCRIPT, WORDS_SCRIPT, allInRomanian, inLanguage, inLanguages, inRomanian, withLanguage } from '../server/lang.js';
 import { createSite } from '../server/site.js';
 import { createPlay } from '../server/play.js';
 import { readLibrary } from '../app/library.js';
@@ -21,6 +21,11 @@ test('texts are found whole, with something in them, or sentence by sentence', (
   assert.equal(say('Clear'), 'Senin');
   assert.equal(say('Clear', 'button'), 'Șterge');
   for (const unknown of ['Something else', '12:30', '', '★★☆']) assert.equal(say(unknown), null);
+});
+test('a check hears of a text of which only a part is known', () => {
+  const words = { 'You win.': 'Ai câștigat.', 'Play {game}': 'Joacă {game}', '{name:t} left.': '{name} a plecat.' }, say = createTranslator(words, true);
+  for (const known of ['You win.', 'Play Thin Ice', 'Dan left. You win.']) assert.notEqual(say(known), null);
+  for (const partly of ['You win. Try the next one.', 'Play it again with a friend']) { assert.equal(say(partly), null); assert.notEqual(createTranslator(words)(partly), null); }
 });
 test('numbers take the word that Romanian wants', () => {
   for (const [n, out] of [['0', '0 puncte'], ['1', '1 punct'], ['2', '2 puncte'], ['+19', '+19 puncte'], ['20', '20 de puncte'], ['100', '100 de puncte'], ['101', '101 puncte'], ['1,234', '1.234 de puncte']]) assert.equal(inRomanian(`${n} points`), out);
@@ -63,7 +68,7 @@ test('an invite speaks the language of who sends it, and its preview too', () =>
 });
 test('every game, and every text that stands in a page, has Romanian', () => {
   const missing = new Set();
-  const need = (text) => { const t = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); if (/\p{L}{2}/u.test(t) && !/^__\w+__$/.test(t) && inRomanian(t) === null) missing.add(t); };
+  const need = (text) => { const t = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); if (/\p{L}{2}/u.test(t) && !/^__\w+__$/.test(t) && allInRomanian(t) === null) missing.add(t); };
   const names = new Set(['OpenGames', 'POC! Hot Chestnuts', 'Open', ...games.map((g) => g.name)]);
   for (const g of games) for (const text of [g.summary, ...g.howto, ...g.options.flatMap((o) => [o.label, ...o.choices.flatMap((c) => [c.label, c.note ?? ''])])]) need(text);
   for (const file of ['app/shell/index.html', 'web/quest.html', 'live/client/index.html', ...games.map((g) => `games/${g.id}/index.html`)]) {

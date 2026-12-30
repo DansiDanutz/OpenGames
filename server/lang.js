@@ -16,6 +16,7 @@ for (const f of fs.readdirSync(path.join(LANG, 'ro')).sort()) {
 const SITE = Object.keys(JSON.parse(fs.readFileSync(path.join(LANG, 'ro/site.json'), 'utf8')));
 const forPages = Object.fromEntries(Object.entries(WORDS).filter(([key]) => !SITE.includes(key)));
 export const inRomanian = createTranslator(WORDS);
+export const allInRomanian = createTranslator(WORDS, true);   // for the checks: null when a part stays English
 
 /* The two files that every page loads first, as text. */
 export const LANGUAGE_SCRIPT = `/* SPDX-License-Identifier: AGPL-3.0-only */\n(() => {\n${fs.readFileSync(path.join(LANG, 'translate.js'), 'utf8').replace(/^export /gm, '')}${fs.readFileSync(path.join(LANG, 'page.js'), 'utf8')}})();\n`;

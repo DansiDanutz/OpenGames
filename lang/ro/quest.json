@@ -63,7 +63,7 @@
   "{n:d} of 3 stars": "{n} din 3 stele",
   "Share on WhatsApp": "Trimite pe WhatsApp",
   "Shikaku Quest, {board:t}": "Shikaku Quest, {board}",
-  "{stars} in {time}": "{stars} în {time}",
+  "{stars} in {m:d}:{s:d}": "{stars} în {m}:{s}",
   "{stars} in {time}, {n:d} days in a row": "{stars} în {time}, {n} {n|zi|zile|de zile} la rând",
   "Can you beat my time? {link}": "Îmi poți bate timpul? {link}",
   "108 boards to solve in your own time, and a new one every day. Free, nothing to install and no account.": "108 table de rezolvat în ritmul tău și una nouă în fiecare zi. Gratuit, fără instalare și fără cont."
