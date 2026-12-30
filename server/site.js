@@ -119,6 +119,7 @@ export function createSite({ games, stats = null, ranked = null, contact = null,
   const find = (id) => games.find((g) => g.id === id);
   const routes = [
     [/^\/$/, () => html(200, home(games))],
+    [/^\/404$/, () => missing],                         // also what http.js shows a person who followed a wrong link
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],
     [/^\/covers\/([a-z0-9-]{1,40})$/, (id) => covers.has(id) && { status: 200, headers: { ...CONTENT, 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }, body: covers.get(id) }],

@@ -131,4 +131,4 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 `pnpm test` (engine, series, session, live rooms and their leaderboards, nearby phones, server, notifications, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, two nearby phones with a Bluetooth of the test's own, and two friends with notifications and rematches; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
-The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT.
+The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT. The Baloo 2 letters of the live rooms: SIL Open Font License, `live/client/fonts/OFL.txt`.

@@ -11,7 +11,7 @@ button,input{font:inherit;color:inherit}
 .mark{font:500 22px/1 var(--display)}
 .mark b{color:var(--go);font-weight:700}
 .name{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:14px}
-.name input{width:150px;min-height:40px;padding:6px 10px;background:var(--felt);border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.name input{width:150px;min-height:40px;font-size:16px;padding:6px 10px;background:var(--felt);border:1px solid var(--line);border-radius:12px;color:var(--ink)}
 main{flex:1;min-height:0}
 #library{overflow:auto;padding:36px 24px 48px}
 #library>section{max-width:900px;margin:0 auto 40px}
@@ -44,6 +44,8 @@ button:disabled{opacity:.5;cursor:default}
 #wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 #wait h1{font:700 clamp(32px,6vw,52px)/1.05 var(--display);outline:none}
 #wait p{color:var(--soft);max-width:44ch}
+/* Pulling the page down on a phone would load it again, and the match would be lost. */
+html:has(body[data-screen=match]){overscroll-behavior:none}
 body[data-screen=match] .top{display:none}
 #match{display:flex;flex-direction:column}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;padding:12px 20px 4px}

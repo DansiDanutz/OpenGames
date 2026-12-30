@@ -98,6 +98,9 @@ export function answerHttp(context) {
       if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, req.headers));
     } catch (error) { return fail(error); }
   }
+  // A person with a wrong link gets a page with a way on, and not a line of code.
+  const isPerson = req.method === 'GET' && /\btext\/html\b/.test(req.headers.accept ?? '') && !['/leaderboard', '/result'].includes(url.pathname);
+  if (isPerson && site?.has('/404')) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site('/404', req.headers));
   if (!leaderboard) return reply(res, 404, { error: 'not_found' });
   if (req.method === 'POST' && url.pathname === '/result') return takeResult({ ...context, url }).catch(fail);
   if (req.method === 'GET' && url.pathname === '/leaderboard') {

@@ -14,6 +14,18 @@ export function playerToken() {
   return token;
 }
 
+/** A phone also throws the whole page away while its owner is in a chat. The room is remembered, so that the page goes
+    straight back to the seat instead of asking for the name while the others play on. */
+const ROOM = 'og-live-room', BACK_MS = 10 * 60_000;
+export const rememberRoom = (seat) => storage.setItem(ROOM, JSON.stringify({ ...seat, at: Date.now() }));
+export const forgetRoom = () => storage.removeItem(ROOM);
+export function rememberedRoom(code) {
+  try {
+    const { room, name, game, ranked, at } = JSON.parse(storage.getItem(ROOM));
+    return code && room === code && typeof name === 'string' && Date.now() - at < BACK_MS ? { name, game, ranked: ranked === true } : null;
+  } catch { return null; }
+}
+
 /** WebSocket that reconnects to the same seat after a phone sleeps or loses signal. */
 export class Net {
   constructor({ onMessage, onStatus }) {

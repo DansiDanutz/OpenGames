@@ -38,6 +38,10 @@ test('two people meet in a room by its link, and each gets the game of the room'
   assert.match(page, /<title>Play Shikaku with me<\/title>/);
   assert.match(page, /data-game="shikaku"/);
   assert.doesNotMatch(page, /__[A-Z]+__|name="pick"/);
+  // Whoever comes by the link can read the rules first, and again in the room.
+  const [first] = games.find((g) => g.id === 'shikaku').howto;
+  assert.ok(page.includes(`<li>${first}</li>`));
+  assert.ok((await ann.until('games')).games.every((g) => g.howto.length > 1));
   const bob = await connect(port);
   bob.send(join(2, room, 'gemhold'));
   assert.equal((await bob.until('hi')).slot, 1);
