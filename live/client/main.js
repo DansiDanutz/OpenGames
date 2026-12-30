@@ -238,6 +238,7 @@ const onMessage = {
   go: () => arena?.go(),
   s: (message) => arena?.state(message),
   view: ({ view, by, players, isAgain }) => table.tell({ t: 'view', view, by, ...(isAgain ? { isAgain } : {}), ...(players ? { players: players.map((name) => ({ name })) } : {}) }),
+  players: ({ players }) => ui.setWaiting(players),
   refused: ({ error, view }) => table.tell({ t: 'refused', error, view }),
   scores: ({ scores }) => ui.setScores(scores),
   end(message) {
