@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { cleanAlert } from '../../server/push.js';
 import { SLOTS } from '../shared/config.js';
 
 export const MAX_MESSAGE_BYTES = 8192;
@@ -35,9 +36,12 @@ const PARSERS = {
     game: isId(m.game) ? m.game : null,
     token: typeof m.token === 'string' && TOKEN_PATTERN.test(m.token) ? m.token : null,
     isRanked: m.ranked === true,
+    isHidden: m.hidden === true,
   }),
   me: (m) => (isHex(m.pub, 64) && isHex(m.sig, 128) ? { t: 'me', pub: m.pub, sig: m.sig } : null),
   i: (m) => (isInt(m.q, 0, 1e9) && isInt(m.d, 0, 4) ? { t: 'i', q: m.q, d: m.d, b: m.b === 1 } : null),
+  alert: (m) => ({ t: 'alert', alert: m.to ? cleanAlert(m) : null }),
+  look: (m) => ({ t: 'look', isHidden: m.hidden === true }),
   start: () => ({ t: 'start' }),
   humans: (m) => (isInt(m.n, 1, SLOTS) ? { t: 'humans', n: m.n } : null),
   bots: (m) => (isInt(m.n, 0, SLOTS - 1) ? { t: 'bots', n: m.n } : null),
