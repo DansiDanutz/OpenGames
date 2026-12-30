@@ -8,6 +8,7 @@ import { Stake } from './stake.js';
 const RESULT_TIME = 7;
 const AWAY_LIMIT_MS = 45_000;
 const RING_MS = 60_000, MAX_RINGS = 10;
+const EMOTE_MS = 4_000, MAX_EMOTES = 5;                 // for each person
 const BOT_NAMES = ['Wick', 'Ember', 'Spark', 'Lamp', 'Firefly', 'Lantern'];
 
 export class Room {
@@ -20,6 +21,7 @@ export class Room {
     this.arrivals = 0;
     this.movers = new Set();                           // who did something in this round; the others only had the page open
     this.host = null;
+    this.emotes = new Map();                             // slot -> when its last reactions were
     this.round = 0;
     this.left = 0;
     this.phase = 'lobby';
@@ -180,8 +182,16 @@ export class Room {
     } else if (message.t === 'alert') this.setAlert(slot, message.alert);
     else if (message.t === 'look') this.seats[slot].isHidden = message.isHidden;
     else if (message.t === 'sync') this.sendRound(slot);
-    else if (message.t === 'emote') this.broadcast({ t: 'emote', p: slot, e: message.e });
+    else if (message.t === 'emote') this.emote(slot, message.e);
     else if (slot === this.leader) this.lead(message);
+  }
+
+  /** A few reactions in a row are fun, a stream of them is not. */
+  emote(slot, e) {
+    const now = this.now(), recent = (this.emotes.get(slot) ?? []).filter((at) => now - at < EMOTE_MS);
+    if (recent.length >= MAX_EMOTES) return;
+    this.emotes.set(slot, [...recent, now]);
+    this.broadcast({ t: 'emote', p: slot, e });
   }
 
   lead(message) {
@@ -275,6 +285,7 @@ export class Room {
   }
 
   sendLobby() {
+    this.game?.tellNames?.(this);
     const active = this.game ? this.seats.map((_, slot) => this.game.isPlaying(slot)) : this.activeSlots();
     this.broadcast({
       t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,

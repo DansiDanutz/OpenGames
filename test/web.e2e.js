@@ -276,7 +276,17 @@ try {
   });
   for (let i = 0; i < 40 && !(await filled()); i++) await ann.waitForTimeout(100);
   assert.ok(await filled() > 0, 'a move after the line came back arrives');
-  // A page that a phone throws away in a match: the match is lost, the room is not.
+  // A page that a phone throws away in a match goes on with it, up to the last move, for each of the two and for both at once.
+  for (const who of [[ann], [bob], [ann, bob]]) {
+    const had = await filled();
+    await Promise.all(who.map((p) => p.reload()));
+    await ann.waitForTimeout(300);
+    for (const q of [ann, bob]) await playing(q);
+    assert.equal(await filled(), had, 'the moves are still there');
+  }
+  await shot(ann, 'taken-up');
+  // When nothing was kept, the match is lost, and the room is not.
+  await ann.addInitScript(() => { if (globalThis === globalThis.top && !globalThis.name) { globalThis.name = 'forgot'; sessionStorage.removeItem('match'); } });
   await ann.reload();
   await bob.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
   await ann.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
@@ -284,11 +294,19 @@ try {
   await bob.waitForSelector('text=wants to play again');
   await bob.waitForTimeout(1500);
   await shot(bob, 'again');
+  const rules = await bob.textContent('#rules');
   await bob.click('#again');
   for (const p of [ann, bob]) await playing(p);
+  // The two change places, with the same rules and no question about them.
+  await bob.waitForFunction(() => document.getElementById('p0').textContent.endsWith('(you)') && !document.getElementById('p1').textContent.endsWith('(you)'));
+  if (rules) assert.equal(await bob.textContent('#rules'), rules);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');
   await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
+  // A page thrown away after the match still says who won, and the two can play again.
+  await ann.reload();
+  await ann.waitForSelector('#again:not([hidden])', { timeout: 20_000 }).catch(explain);
+  assert.match(await ann.textContent('#status'), /^You win/);
   await bob.click('#leave');
   // A code typed on the page of another game leads to the right one.
   await ann.click('#leave');

@@ -14,7 +14,13 @@ const MAX_KEPT = 2000, MAX_SENTENCES = 12, MAX_TEXT = 4000;
 const HOLE = /\{(\w+)(?::([dta]))?\}/g, WORD_FOR = /\{(\w+)\|([^{}|]*)\|([^{}|]*)\|([^{}|]*)\}/g;
 const FORMS = { d: '([+\\u2212-]?\\d[\\d.,]*)', a: '(.+)' }, PLAIN = '((?:(?![.!?\\u2026] ).)+?)';
 const ENGLISH = /(?:^|[^\p{L}])\p{Ll}+ \p{Ll}+(?!\p{L})/u;
+/* A name with a sentence mark inside is one word, or the text would seem to end in the middle of it. */
+const NAMES = ['POC! Hot Chestnuts'];
+const hold = (text) => NAMES.reduce((all, name) => all.replaceAll(name, name.replaceAll(' ', '\u00a0')), text);
+const release = (text) => NAMES.reduce((all, name) => all.replaceAll(name.replaceAll(' ', '\u00a0'), name), text);
 const quote = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The name of somebody who has not chosen one. A chosen name is never translated. */
+const UNNAMED = /^Player \d+$/;
 const tidy = (text) => text.replace(/\s+/g, ' ').trim();
 
 function formOf(n, one, few, many) {
@@ -36,7 +42,7 @@ function compile(key, value) {
    isStrict, for the checks: null as well when a part of the text would stay English. */
 export function createTranslator(words, isStrict = false) {
   const exact = new Map(), patterns = [], kept = new Map();
-  for (const [key, value] of Object.entries(words)) if (/\{\w+(:[dta])?\}/.test(key)) patterns.push(compile(key, value)); else exact.set(key, value);
+  for (const [key, value] of Object.entries(words).map(([english, said]) => [hold(english), said])) if (/\{\w+(:[dta])?\}/.test(key)) patterns.push(compile(key, value)); else exact.set(key, value);
   patterns.sort((a, b) => b.weight - a.weight);          // what says more about the text goes first
   /* A list of rules ends each of them with a full stop. */
   function word(text) {
@@ -51,7 +57,7 @@ export function createTranslator(words, isStrict = false) {
       if (!found) continue;
       const parts = Object.fromEntries(names.map((name, i) => [name, found[i + 1]]));
       if (isStrict && names.some((name, i) => kinds[i] !== 'd' && ENGLISH.test(parts[name]) && !(kinds[i] && say(parts[name])))) continue;
-      const said = Object.fromEntries(names.map((name, i) => [name, 'ta'.includes(kinds[i] ?? '-') ? say(parts[name]) ?? parts[name] : kinds[i] === 'd' ? parts[name].replace(/,(?=\d{3})/g, '.') : parts[name]]));
+      const said = Object.fromEntries(names.map((name, i) => [name, 'ta'.includes(kinds[i] ?? '-') ? say(parts[name]) ?? parts[name] : kinds[i] === 'd' ? parts[name].replace(/,(?=\d{3})/g, '.') : UNNAMED.test(parts[name]) ? say(parts[name]) ?? parts[name] : parts[name]]));
       return value.replace(WORD_FOR, (_, name, ...forms) => formOf(Number(parts[name].replace(/\D/g, '')), ...forms)).replace(HOLE, (_, name) => said[name]);
     }
     return null;
@@ -71,8 +77,8 @@ export function createTranslator(words, isStrict = false) {
     return isKnown ? out.join(' ') : null;
   }
   function say(raw, place = '') {
-    const text = tidy(raw), here = place && exact.get(`${place}:${text}`);
-    if (here) return here;
+    const text = hold(tidy(raw)), here = place && exact.get(`${place}:${text}`);
+    if (here) return release(here);
     if (!text || text.length > MAX_TEXT || !/\p{L}/u.test(text)) return null;
     let said = kept.get(text);
     if (said === undefined) {
@@ -80,7 +86,7 @@ export function createTranslator(words, isStrict = false) {
       if (kept.size >= MAX_KEPT) kept.clear();
       kept.set(text, said);
     }
-    return said === null ? null : /^\s*/.exec(raw)[0] + said + /\s*$/.exec(raw)[0];
+    return said === null ? null : /^\s*/.exec(raw)[0] + release(said) + /\s*$/.exec(raw)[0];
   }
   return say;
 }

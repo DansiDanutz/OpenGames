@@ -15,6 +15,7 @@ export class DuelGame {
     this.isHidden = [false, false];                    // whether a person hid something from everybody else
     this.nextAt = now() + BOT_FIRST_MS;
     this.over = null;
+    this.told = this.names().join();
   }
 
   isPlaying(slot) { return this.pair.includes(slot); }
@@ -26,8 +27,18 @@ export class DuelGame {
 
   start(slot) {
     const me = this.pair.indexOf(slot);
-    const players = this.pair.map((s) => this.nameOf(s));
+    const players = this.names();
     return me < 0 ? { me, players } : { me, view: this.view(me), options: this.options, players };
+  }
+
+  names() { return this.pair.map((s) => this.nameOf(s)); }
+
+  /** Somebody left and a bot plays on, or a newcomer took a seat: those who wait hear who plays now. The players see it with the next move. */
+  tellNames(room) {
+    const players = this.names();
+    if (players.join() === this.told) return;
+    this.told = players.join();
+    room.seats.forEach((seat, slot) => { if (seat && !this.isPlaying(slot)) room.send(slot, { t: 'players', players }); });
   }
 
   message(slot, message, room) {
@@ -52,7 +63,7 @@ export class DuelGame {
       this.apply(next.seat, next.move);
       if (next.move.type === 'answer') by = next.seat;
     }
-    this.pair.forEach((slot, i) => room.send(slot, { t: 'view', view: this.view(i), by }));
+    this.pair.forEach((slot, i) => room.send(slot, { t: 'view', view: this.view(i), by, players: this.names() }));
     this.over = this.match.result();
     this.nextAt = this.now() + BOT_MS;
   }

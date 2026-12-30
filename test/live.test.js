@@ -166,6 +166,29 @@ test('in a game for two the winner stays, the others take turns, and bots step a
   const next = choosePair({ active: [true, true, true, false, false, false], isHuman: () => true, lastPlayed: [1, 1, 0, 0, 0, 0], winner: 1, round: 2 });
   assert.deepEqual(next.toSorted(), [1, 2]);
 });
+test('when somebody leaves, the others read the name of who plays now', () => {
+  const { room, members: [ann, bob, cid], run } = open('checkers', 3);
+  room.handle(0, { t: 'start' });
+  run(4);
+  assert.deepEqual(cid.last('round').players.toSorted(), ['P1', 'P2']);
+  room.quitSeat(1, bob.send);
+  const { players } = cid.last('players');
+  assert.ok(players.includes('P1') && !players.includes('P2'));
+  if (room.game.match.view(0).turn === room.game.pair.indexOf(1)) run(3);
+  else { const me = room.game.pair.indexOf(0); play(room, 0, room.game.rules.bot(room.game.view(me), me, () => 0.5, { options: room.options, notes: {} })); }
+  assert.deepEqual(ann.last('view').players, players);
+  assert.equal(cid.all('players').length, 1, 'told once');
+});
+test('a stream of reactions is cut short, and the others may still react', () => {
+  const { room, members: [ann], clock } = open('checkers', 2);
+  for (let i = 0; i < 50; i++) room.handle(0, { t: 'emote', e: 1 });
+  assert.equal(ann.all('emote').length, 5);
+  room.handle(1, { t: 'emote', e: 2 });
+  assert.equal(ann.all('emote').length, 6);
+  clock.ms += 4001;
+  room.handle(0, { t: 'emote', e: 1 });
+  assert.equal(ann.all('emote').length, 7);
+});
 test('the first of two solutions in the same moment wins', () => {
   const { room, members: [ann], run } = open('shikaku', 2);
   room.handle(0, { t: 'start' });
