@@ -687,7 +687,7 @@ $('leave').onclick = () => {
 };
 $('cancel').onclick = () => leave();
 $('nameForm').onsubmit = (e) => { e.preventDefault(); $('name').blur(); };
-$('name').onchange = () => { settings.name = $('name').value; $('name').value = settings.name; signedIn?.rename(settings.name); };
+$('name').onchange = () => { if ($('name').value === inWords(settings.name)) return; settings.name = $('name').value; $('name').value = inWords(settings.name); signedIn?.rename(settings.name); };
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
 addEventListener('resize', placeGame);
 // A page that comes back may be a day older, or points came in from a live room.
@@ -700,7 +700,7 @@ desk.onGame((token, msg) => { current?.tables?.get(token)?.receive(msg); });
 desk.onGameGone(() => { if (current && !current.over) { current.session?.close(); current.wire?.close(); current.meeting?.cancel(); current.hasRoom = false; stop(current, 'The game stopped working.'); } });
 
 if (!settings.name) settings.name = cleanName(`Player ${Math.floor(1000 + Math.random() * 9000)}`);
-$('name').value = settings.name;
+$('name').value = inWords(settings.name);             // "Player 1234" in the language of the page; a friend sees it in theirs
 $('hide').checked = settings.hideAddress;
 function drawSound() { $('sound').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(settings.sound)); }
 $('sound').onclick = () => { settings.sound = !settings.sound; drawSound(); current?.table?.sound(settings.sound); };

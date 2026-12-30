@@ -275,6 +275,7 @@ export class Room {
   }
 
   sendLobby() {
+    this.game?.tellNames?.(this);
     const active = this.game ? this.seats.map((_, slot) => this.game.isPlaying(slot)) : this.activeSlots();
     this.broadcast({
       t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,
