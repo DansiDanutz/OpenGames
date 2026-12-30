@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { clean, missionsDone, tellAccount } from '../app/shell/progress.js';
+import { shownName } from '../app/shell/safe.js';
 import { cleanName, verified } from '../app/shell/session.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -19,9 +20,9 @@ export const cleanEmail = (v) => {
 };
 const newId = () => randomBytes(32).toString('hex');
 
-/* mail: async ({ to, code }) => void. google: see google.js. Both are optional. host: () => the name this server is asked by. moved: ({ from, to }) joins the points of a device to an account.
+/* mail: async ({ to, code }) => void. google: see google.js. Both are optional. host: () => the name this server is asked by. contact: who answers for this server, shown to everybody. moved: ({ from, to }) joins the points of a device to an account.
    games: [{ id, name }], for the missions of the day. admins: the addresses that may read report(), an async function that gives what admin.js makes. */
-export function createAccounts({ file, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, games = [], admins = [], report = async () => ({}) }) {
+export function createAccounts({ file, contact, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, games = [], admins = [], report = async () => ({}) }) {
   const L = { ...LIMITS, ...limits };
   const isAdmin = (email) => admins.includes(email);
   const db = new DatabaseSync(file);
@@ -228,6 +229,7 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
   const OF = { start: mail, finish: mail, google, enter: google };
   return {
     ways: { email: !!mail, google: !!google },
+    contact,
     has: (action) => Object.hasOwn(actions, action) && (!Object.hasOwn(OF, action) || !!OF[action]),
     /* Back from Google, in a browser. Resolves to a ticket for the device that left, or null. */
     async cameBack({ state, code }) {
@@ -251,8 +253,10 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
     },
     /* The leaderboard of the daily missions: { players, total, me }. day is the day where the reader is. */
     missions({ day = null, me = null } = {}) {
+      const shown = (p) => ({ ...p, name: shownName(p.name) });
       const today = Math.floor(clock() / DAY), all = missionRanks(day === null ? today : Math.min(Math.max(day, today - 1), today + 1));
-      return { players: all.slice(0, L.top), total: all.length, me: all.find((p) => p.pub === me) ?? null };
+      const mine = all.find((p) => p.pub === me);
+      return { players: all.slice(0, L.top).map(shown), total: all.length, me: mine ? shown(mine) : null };
     },
     /* Who plays with this key: the account, or the device itself. */
     owner: (pub) => q.byPub.get(pub)?.id ?? pub,

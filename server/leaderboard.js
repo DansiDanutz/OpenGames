@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { canonical, cleanTerms } from '../kit/engine.js';
+import { shownName } from '../app/shell/safe.js';
 import { cleanName } from '../app/shell/session.js';
 
 const START = 1200, K = 32, DAY_MS = 24 * 60 * 60 * 1000;
@@ -186,10 +187,10 @@ export function createLeaderboard({ file, library, limits = {}, referee = askRef
       chain = out.catch(() => {});
       return out;
     },
-    top: (game) => q.top.all(game, L.newPlayer, L.minFinished, L.top).map((p) => ({ ...p })),
+    top: (game) => q.top.all(game, L.newPlayer, L.minFinished, L.top).map((p) => ({ ...p, name: shownName(p.name) })),
     /* The best of all games together: { players, total, me }. me is the row of that player, also far down, or null. */
     overall(pub = null) {
-      const clean = ({ total, ...p }) => p, players = q.all.all(L.newPlayer, L.minFinished, L.top), me = pub && q.place.get(L.newPlayer, L.minFinished, pub);
+      const clean = ({ total, ...p }) => ({ ...p, name: shownName(p.name) }), players = q.all.all(L.newPlayer, L.minFinished, L.top), me = pub && q.place.get(L.newPlayer, L.minFinished, pub);
       return { players: players.map(clean), total: players[0]?.total ?? 0, me: me ? clean(me) : null };
     },
     /* A device that signs in brings its points. Where the account already has some, its rating stays and the numbers are added. */
