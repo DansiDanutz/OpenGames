@@ -124,6 +124,10 @@ const CONTENT = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-re
 const html = (status, body) => ({ status, headers: { ...CONTENT, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': PAGE_POLICY }, body });
 const part = (text) => { try { return decodeURIComponent(text); } catch { return null; } };
 
+/* Apple asks for this file, so that a link to a game opens the app on an iPhone that has it (ios/). The app is named by
+   the team that signs it and its own id. The way back from Google stays in the browser where it began. */
+const APPLE = JSON.stringify({ applinks: { details: [{ appIDs: ['3RUJZ24Y76.live.opengames.app'], components: [
+  { '/': '/play', '#': 'google=*', exclude: true }, { '/': '/play' }, { '/': '/play/*' }, { '/': '/games/*' }, { '/': '/live' }, { '/': '/live/??????' }, { '/': '/live/??????/*' }, { '/': '/quest' }] }] } });
 /* games: [{ id, name, author, files, ... }] from readLibrary. Returns the answer to a path, or null. */
 export function createSite({ games, stats = null, ranked = null, overall = null, missions = null, contact = null, ways = { email: true, google: false }, isAlerting = false }) {
   const find = (id) => games.find((g) => g.id === id);
@@ -133,6 +137,7 @@ export function createSite({ games, stats = null, ranked = null, overall = null,
     [/^\/404$/, () => missing],                         // also what http.js shows a person who followed a wrong link
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],
+    [/^\/\.well-known\/apple-app-site-association$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'application/json', 'cache-control': 'max-age=300' }, body: APPLE })],
     [/^\/covers\/([a-z0-9-]{1,40})$/, (id) => covers.has(id) && { status: 200, headers: { ...CONTENT, 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }, body: covers.get(id) }],
     [/^\/games\/([a-z0-9-]{1,40})$/, (id) => { const g = find(id); return g && html(200, gamePage(g)); }],
     [/^\/games\/([a-z0-9-]{1,40})\/icon$/, (id) => {
