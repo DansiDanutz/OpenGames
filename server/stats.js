@@ -10,8 +10,8 @@ const LIMITS = { perAddressPerDay: 20, addresses: 50_000 };
 const homeOf = (a) => (a.includes(':') ? a.split(':').slice(0, 3).join(':') : a);
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const lastDays = (now) => Array.from({ length: DAYS }, (_, i) => dayOf(now - (DAYS - 1 - i) * DAY_MS));
-/* The pages a person opens: the games, the app, the live rooms, the creators' start and each game's page. */
-const VISITED = /^\/(?:play|live|creators|games\/[a-z0-9-]{1,40})?$/;
+/* The pages a person opens: the games, the app, the live rooms, the creators' start, the leaderboard and each game's page. */
+const VISITED = /^\/(?:play|live|creators|players|games\/[a-z0-9-]{1,40})?$/;
 /* An invite to a game opens the app, so it counts as the app. */
 const INVITE = /^\/play\/[a-z0-9-]{1,40}$/;
 const WEEK = 7;

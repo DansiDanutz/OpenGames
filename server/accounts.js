@@ -3,11 +3,12 @@
    no passwords and no cookies: the key of a device is what keeps it signed in. */
 import { DatabaseSync } from 'node:sqlite';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { clean, tellAccount } from '../app/shell/progress.js';
+import { clean, missionsDone, tellAccount } from '../app/shell/progress.js';
+import { shownName } from '../app/shell/safe.js';
 import { cleanName, verified } from '../app/shell/session.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const LIMITS = { codeMs: 10 * MINUTE, ticketMs: 2 * MINUTE, tries: 5, codesPerHour: 3, codesPerDay: 6, mailsPerDay: 90, waiting: 5000, startsPerHour: 6, googlesPerHour: 60, signatures: 50_000, devices: 10, books: 100, told: 500, skewMs: 5 * MINUTE };
+const LIMITS = { codeMs: 10 * MINUTE, ticketMs: 2 * MINUTE, tries: 5, codesPerHour: 3, codesPerDay: 6, mailsPerDay: 90, waiting: 5000, startsPerHour: 6, googlesPerHour: 60, signatures: 50_000, devices: 10, books: 100, told: 500, top: 50, skewMs: 5 * MINUTE };
 /* What a request may say, besides who, when and the signature. */
 const FIELDS = { start: ['email'], finish: ['email', 'code', 'name'], google: [], enter: ['ticket', 'name'], me: [], name: ['name'], leave: [], remove: [], admin: [], points: ['book', 'first', 'told'] };
 const PUB = /^[0-9a-f]{64}$/, BOOK = /^[0-9a-f]{32}$/;
@@ -43,6 +44,7 @@ export function createAccounts({ file, contact, mail = null, google = null, host
     count: db.prepare('SELECT count(*) AS n FROM accounts'),
     points: db.prepare('SELECT v, state FROM points WHERE account = ?'),
     setPoints: db.prepare('INSERT INTO points (account, v, state) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET v = excluded.v, state = excluded.state'),
+    recent: db.prepare('SELECT a.id, a.name, p.state FROM points p JOIN accounts a ON a.id = p.account WHERE p.v > ?'),
     book: db.prepare('SELECT seq FROM books WHERE account = ? AND book = ?'),
     setBook: db.prepare('INSERT INTO books (account, book, seq, at) VALUES (?, ?, ?, ?) ON CONFLICT (account, book) DO UPDATE SET seq = excluded.seq, at = excluded.at'),
     oldBooks: db.prepare('DELETE FROM books WHERE account = ? AND book NOT IN (SELECT book FROM books WHERE account = ? ORDER BY at DESC, book LIMIT ?)'),
@@ -108,6 +110,16 @@ export function createAccounts({ file, contact, mail = null, google = null, host
     moved({ from: pub, to: account.id });
     return yes(view({ ...account, email }));
   }
+  /* Everybody with a mission done in the seven days up to this one, best first. Kept until somebody's points or name change. */
+  let ranked = new Map();
+  function missionRanks(day) {
+    if (!ranked.has(day)) {
+      const all = q.recent.all((day - 9) * DAY).map(({ id, name, state }) => ({ pub: id, name, ...missionsDone(JSON.parse(state), day) })).filter((p) => p.week > 0);
+      all.sort((a, b) => b.week - a.week || b.today - a.today || b.days - a.days || (a.pub < b.pub ? -1 : 1));
+      ranked.set(day, all.map((p, i) => ({ place: i + 1, ...p })));
+    }
+    return ranked.get(day);
+  }
   const actions = {
     /* The answer is the same whether the address is known or not. */
     async start(b, address) {
@@ -162,6 +174,7 @@ export function createAccounts({ file, contact, mail = null, google = null, host
       const a = q.byPub.get(b.pub);
       if (!a) return no('not_signed_in', 401);
       q.rename.run(cleanName(b.name), a.id);
+      ranked = new Map();
       return yes(view({ ...a, name: cleanName(b.name) }));
     },
     async leave(b) {
@@ -173,6 +186,7 @@ export function createAccounts({ file, contact, mail = null, google = null, host
       const a = q.byPub.get(b.pub);
       if (!a) return no('not_signed_in', 401);
       q.remove.run(a.id);
+      ranked = new Map();
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)');        // so that no old copy of the address stays in the log
       sent.delete(a.email);
       removed(a.id);
@@ -194,6 +208,7 @@ export function createAccounts({ file, contact, mail = null, google = null, host
           v = Math.max(now, v + 1);
           seq = last;
           q.setPoints.run(a.id, v, JSON.stringify(state));
+          ranked = new Map();
           q.setBook.run(a.id, b.book, seq, now);
           q.oldBooks.run(a.id, a.id, L.books);
         }
@@ -235,6 +250,13 @@ export function createAccounts({ file, contact, mail = null, google = null, host
       if (used.size >= L.signatures) return no('busy', 503);
       if (!(await isSigned(action, body))) return no('not_signed', 401);
       return actions[action](body, address);
+    },
+    /* The leaderboard of the daily missions: { players, total, me }. day is the day where the reader is. */
+    missions({ day = null, me = null } = {}) {
+      const shown = (p) => ({ ...p, name: shownName(p.name) });
+      const today = Math.floor(clock() / DAY), all = missionRanks(day === null ? today : Math.min(Math.max(day, today - 1), today + 1));
+      const mine = all.find((p) => p.pub === me);
+      return { players: all.slice(0, L.top).map(shown), total: all.length, me: mine ? shown(mine) : null };
     },
     /* Who plays with this key: the account, or the device itself. */
     owner: (pub) => q.byPub.get(pub)?.id ?? pub,

@@ -28,8 +28,13 @@ export function drawTerms(list, rules, game, terms) {
     ...row('Leaderboard', terms.ranked ? 'This match counts' : 'This match does not count', terms.ranked ? 'Your name and the signed moves go to the match server.' : ''));
   rules.replaceChildren(...game.howto.map((text) => el('li', { textContent: text })));
 }
-export function drawLeaderboard(body, players, mine) {
+/* What each kind of leaderboard shows after the place and the player: [the head of the column, the value]. */
+const RESULTS = [['Won', 'wins'], ['Lost', 'losses'], ['Drawn', 'draws']];
+const COLUMNS = { game: [['Rating', 'rating'], ...RESULTS], all: [['Score', 'score'], ...RESULTS], missions: [['This week', 'week'], ['Today', 'today'], ['Days in a row', 'days']] };
+export function drawLeaderboard(head, body, kind, players, mine) {
+  head.closest('table').className = kind;
+  head.replaceChildren(...['Place', 'Player', ...COLUMNS[kind].map(([name]) => name)].map((textContent) => el('th', { scope: 'col', textContent })));
   body.replaceChildren(...players.map((p, i) => el('tr', { className: p.pub === mine ? 'me' : '' },
-    el('td', { textContent: i + 1 }), el('th', { scope: 'row', textContent: `${shownName(p.name)}${p.pub === mine ? ' (you)' : ''}` }),
-    ...[p.rating, p.wins, p.losses, p.draws].map((v) => el('td', { textContent: v })))));
+    el('td', { textContent: p.place ?? i + 1 }), el('th', { scope: 'row', textContent: `${shownName(p.name)}${p.pub === mine ? ' (you)' : ''}` }),
+    ...COLUMNS[kind].map(([, key]) => el('td', { textContent: p[key] })))));
 }
