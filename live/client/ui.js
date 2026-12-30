@@ -1,5 +1,6 @@
 import { PALETTE, SLOTS } from '../shared/config.js';
 import { SITE } from './net.js';
+import { reportMail } from '../../app/shell/safe.js';
 
 export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
 const ASK_MS = 3000;
@@ -17,6 +18,8 @@ const ALERTS = {
   install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.', ''],
 };
 const $ = (id) => document.getElementById(id);
+/* A hidden name ("Player") in the language of the page, for places where the page can not find the word itself: a drawing, a row of names. */
+export const inPage = (name) => (/^Player(?: \d+)?$/.test(name) ? globalThis.language?.say(name) : null) ?? name;
 /* In the language of the page (lang/page.js). */
 const invite = (text) => globalThis.language?.invite(text) ?? text;
 
@@ -75,6 +78,14 @@ export class Interface {
       $(`${kind}-less`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] - 1));
       $(`${kind}-more`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] + 1));
     }
+    $('people').addEventListener('toggle', async () => {
+      if (!$('people').open) return;
+      if (!this.contact) {
+        this.contact = await actions.contact();
+        this.drawPeople();
+      }
+      $('people-rows').scrollIntoView({ block: 'center' });   // not behind the button that starts
+    });
     this.confirmed($('stop'), actions.stop);
     this.confirmed($('leave'), actions.leave);
     this.addEmotes();
@@ -195,6 +206,7 @@ export class Interface {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
     this.isHost = lobby.leader === mySlot;
+    document.body.classList.toggle('is-guest', !this.isHost);
     this.showAlerts();
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
@@ -203,6 +215,7 @@ export class Interface {
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);
     this.setRank(lobby);
+    this.setPeople(lobby, mySlot);
     $('seats').replaceChildren(...lobby.seats.flatMap((seat, slot) => (seat ? [this.seatRow(seat, slot, mySlot)] : [])));
     $('chips').replaceChildren(...lobby.seats.map((seat, slot) => this.chip(seat, slot, mySlot, lobby.wins[slot])));
     this.chips = [...$('chips').children];
@@ -246,6 +259,33 @@ export class Interface {
     }));
   }
 
+  /** The other people here, for whoever does not want to meet one of them again. Bots and an empty room have none. */
+  setPeople({ seats }, mySlot) {
+    const others = seats.filter((seat, slot) => seat?.id && slot !== mySlot), isSame = JSON.stringify(others) === JSON.stringify(this.others);
+    if (isSame) return;                                  // somebody may be between the first and the second tap
+    this.others = others;
+    $('people').hidden = !others.length;
+    if (!others.length) $('people').open = false;
+    this.drawPeople();
+  }
+  drawPeople() {
+    $('people-rows').replaceChildren(...this.others.map((seat) => {
+      const row = make('li'), name = make('b', 'person', seat.name), block = make('button', '', 'Block this player');
+      name.id = `person-${seat.id}`;
+      block.type = 'button';
+      block.setAttribute('aria-describedby', name.id);
+      this.confirmed(block, () => this.actions.block(seat));
+      row.append(name, block);
+      const mail = reportMail(this.contact, { game: `${this.gameName(this.lobby.game)}, live room ${this.code}`, name: seat.name, pub: seat.marks[0] });
+      if (!mail) return row;
+      const report = make('a', '', 'Report by email');
+      report.href = mail;
+      report.setAttribute('aria-describedby', name.id);
+      row.append(report);
+      return row;
+    }));
+  }
+
   setRules(game) {
     if (this.rulesOf === game) return;
     this.rulesOf = game;
@@ -260,7 +300,7 @@ export class Interface {
     $('rank-note').hidden = $('board-open').hidden = !rank;
     if (!rank) return;
     const names = rank.slots.map((slot) => seats[slot]?.name ?? '').filter(Boolean);
-    $('rank-note').textContent = rank.why ? RANK_NOTES[rank.why] : `🏆 Counts for the leaderboard: ${names.join(', ')}. Bots never count.`;
+    $('rank-note').textContent = rank.why ? RANK_NOTES[rank.why] : `🏆 Counts for the leaderboard: ${names.map(inPage).join(', ')}. Bots never count.`;
   }
 
   openBoard(game) {
@@ -284,7 +324,7 @@ export class Interface {
     $('board-table').hidden = !players?.length;
     $('board-rows').replaceChildren(...(players ?? []).map((p, i) => {
       const row = make('tr', p.pub === mine ? 'is-me' : '');
-      const name = make('th', '', p.pub === mine ? `${p.name} (you)` : p.name);
+      const name = make('th', 'person', p.pub === mine ? `${p.name} (you)` : p.name);
       name.scope = 'row';
       row.append(make('td', '', i + 1), name, ...[p.rating, p.wins, p.losses].map((n) => make('td', '', n)));
       return row;
@@ -295,7 +335,7 @@ export class Interface {
     const row = make('li', seat.away ? 'is-away' : '');
     row.style.setProperty('--c', PALETTE[slot]);
     const role = slot === mySlot ? 'you' : seat.away ? 'coming back…' : seat.bot ? 'bot' : 'player';
-    row.append(make('i'), make('b', '', seat.name), make('span', '', role));
+    row.append(make('i'), make('b', 'person', seat.name), make('span', '', role));
     return row;
   }
 
@@ -303,7 +343,7 @@ export class Interface {
     const chip = make('div', `chip${slot === mySlot ? ' is-me' : ''}${seat?.away ? ' is-away' : ''}`);
     chip.hidden = !seat;
     chip.style.setProperty('--c', PALETTE[slot]);
-    chip.append(make('i'), make('b', '', seat?.name ?? ''), make('span', 'score', this.scores[slot] ?? ''), make('span', 'wins', wins ? `★${wins}` : ''));
+    chip.append(make('i'), make('b', 'person', seat?.name ?? ''), make('span', 'score', this.scores[slot] ?? ''), make('span', 'wins', wins ? `★${wins}` : ''));
     return chip;
   }
 
@@ -328,7 +368,7 @@ export class Interface {
   }
 
   setWaiting(players) {
-    $('wait-who').textContent = players.join(globalThis.language?.now === 'ro' ? ' și ' : ' and ');
+    $('wait-who').textContent = players.map(inPage).join(globalThis.language?.now === 'ro' ? ' și ' : ' and ');
   }
 
   /** Runs every frame, but touches the page only when something really changed. */

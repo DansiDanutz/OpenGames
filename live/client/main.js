@@ -7,10 +7,12 @@ import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
 import { earn } from '../../app/shell/points.js';
 import { tell } from '../../app/shell/progress.js';
+import { blocked } from '../../app/shell/safe.js';
 import { sign } from '../../app/shell/session.js';
 import { account, identity } from '../../app/shell/store.js';
 import * as alerts from '../../web/alerts.js';
 import * as install from '../../web/install.js';
+import * as lobbyOfGames from '../../web/lobby.js';
 
 const ARENA = 'chestnuts';
 const RESULT_AFTER_MS = 1200, REACH_MS = 2500, BOARD_MS = 10_000;
@@ -83,6 +85,13 @@ const ui = new Interface({
   leave() { send({ t: 'leave' }); goHome(''); if (hasPlayed) install.offer(); },
   emote,
   alerts: switchAlerts,
+  block({ id, marks }) {
+    blocked.add(...marks);
+    send({ t: 'block', id });
+    ui.toast('Blocked. You will not play with this player again.');
+  },
+  /** Who reads the reports. Null when the server names nobody or does not answer. */
+  contact: () => fetch('/account', { cache: 'no-store', signal: AbortSignal.timeout(BOARD_MS) }).then((r) => r.json()).then((a) => a.contact ?? null, () => null),
   board: showBoard,
 });
 ui.setMuted(audio.isMuted);
@@ -137,6 +146,13 @@ function startTable(message) {
   table.open(message.game, ui.gameName(message.game));
   table.tell({ t: 'start', me: message.me, view: message.view, options: message.options, players: message.players.map((name) => ({ name })) });
   if (message.scores) ui.setScores(message.scores);
+}
+
+/** A guest came to play, so the game is fetched while they type their name or wait for the start. A host alone may be in the
+    chat with the invite, where a phone throws a large page away sooner. */
+function prepareTable() {
+  const isWanted = net === online && lobby?.phase === 'lobby' && (lobby.present > 1 || isGuest);
+  if (isWanted && lobby.game !== ARENA) table.prepare(lobby.game, ui.gameName(lobby.game));
 }
 
 /** The same points as on /play. The end of a round is told again after a lost line, and counts once. */
@@ -204,7 +220,7 @@ async function showBoard() {
 function clearTable() {
   clearTimeout(resultTimer);
   ui.hideResult();
-  table.close();
+  if (table.isUsed || lobby?.game !== table.id) table.close();
   tableRound = null;
   document.getElementById('wait').hidden = true;
 }
@@ -231,14 +247,17 @@ const onMessage = {
     if (document.body.dataset.game !== message.game) setTable(message.game);
     if (message.phase === 'lobby') clearTable();
     ui.setLobby(message, slot);
+    prepareTable();
     if (message.game === ARENA) arena?.lobby(message);
+    const met = message.seats.find((seat, i) => i !== slot && seat?.marks?.some(blocked.has));
+    if (met && net === online) send({ t: 'block', id: met.id });
   },
   round(message) {
     round = message.round;
     clearTimeout(resultTimer);
     ui.hideResult();
     ui.togglePanel(false);
-    install.hide();
+    install.hide({ keepSteps: true });
     if (message.game === ARENA) arena?.round(message);
     else startTable(message);
   },
@@ -284,6 +303,13 @@ function goHome(text) {
   ui.showError(text);
 }
 
+/* The list of all games. In a room it asks first, and the others hear that this person has left. */
+const isInRoom = () => document.body.dataset.screen === 'game';
+lobbyOfGames.use({
+  now: () => ({ id: document.body.classList.contains('is-picked') || roomInLink || isInRoom() ? document.body.dataset.game : null, warning: isInRoom() ? 'You leave this room.' : null }),
+  async leave() { if (isInRoom()) { send({ t: 'leave' }); goHome(''); } return false; },
+});
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     noteSeat();
@@ -300,6 +326,7 @@ ui.pickFromLink(new URLSearchParams(location.search).get('game'));
 setTable(ui.pickedGame());
 drawAlerts();
 alerts.onCalled((url) => { if (/^\/live\/[A-Z0-9]{6}\/[a-z0-9-]+#room$/.test(url) && !url.includes(`/${net.room}/`)) location.assign(url); });
+if (isGuest && ui.pickedGame() !== ARENA && navigator.onLine !== false) table.prepare(ui.pickedGame(), ui.gameName(ui.pickedGame()));
 if (!comeBack()) {
   const back = rememberedRoom(roomInLink);
   if (back) { ui.show('game'); join(back.name, back.game, back.ranked); keepAwake(); }

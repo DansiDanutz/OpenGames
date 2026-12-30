@@ -101,6 +101,18 @@ test('a link still opens its game when the room is gone, and shows the picture o
   assert.match(await read(`/live/${(await ann.until('hi')).room}/checkers`), /Play Shikaku with me/, 'the room knows better than the link');
   ann.ws.close();
 });
+test('the page of a room says who invites, and shows no name as code', async (t) => {
+  const { port, at } = await start(t), pageOf = async (code) => (await fetch(`${at}/live/${code}/checkers`)).text();
+  const line = await connect(port);
+  line.send({ ...join(1, 'ABCDEF', 'checkers'), name: '<b>Ann' });
+  await line.until('lobby');
+  const html = await pageOf('ABCDEF');
+  assert.match(html, /<p class="invited">[^<]*Ann[^<]* invites you to play\.<\/p>/);
+  assert.match(html, /<img class="cover" src="\/covers\/checkers"/);
+  assert.match(await pageOf('ABCDEG'), /<p class="invited">A friend invites you to play\.<\/p>/);
+  assert.doesNotMatch(await (await fetch(`${at}/live`)).text(), /class="invited"/);
+  line.ws.close();
+});
 test('the first line of the match server still works beside the live rooms', async (t) => {
   const { port } = await start(t);
   const ws = new WebSocket(`ws://127.0.0.1:${port}/`);
@@ -215,4 +227,22 @@ test('a game that changed so much that its live version no longer fits is notice
 test('the built page of the live rooms is there', () => {
   const files = fs.readdirSync(path.join(ROOT, 'live/www'));
   assert.ok(files.includes('app.js') && files.includes('app.css') && files.some((f) => f.startsWith('chestnuts-')));
+});
+test('somebody who was blocked cannot come back to the room, and is known again in another one', async (t) => {
+  const { port } = await start(t), ann = await connect(port), bob = await connect(port);
+  ann.send(join(1, null, 'checkers'));
+  const { room } = await ann.until('hi');
+  bob.send(join(2, room));
+  await bob.until('hi');
+  const seat = ann.inbox.findLast((m) => m.t === 'lobby').seats[1];
+  assert.match(seat.marks[0], /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(ann.inbox).includes(join(2).token), 'the key to the seat stays secret');
+  ann.send({ t: 'block', id: seat.id });
+  assert.equal((await bob.until('error')).text, 'The host took you out of the room.');
+  const again = await connect(port);
+  again.send(join(2, room));
+  assert.equal((await again.until('error')).text, 'You cannot join this room.');
+  again.send(join(2, null, 'checkers'));
+  assert.deepEqual((await again.until('lobby')).seats[0].marks, seat.marks);
+  for (const { ws } of [ann, bob, again]) ws.close();
 });

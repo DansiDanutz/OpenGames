@@ -10,15 +10,30 @@ export class TableFrame {
     this.id = null;
     this.frame = null;
     this.isReady = false;
+    this.isUsed = false;                                  // a round began on it
     this.waiting = [];
     addEventListener('message', (event) => this.hear(event));
   }
 
   /** The page of a game stays open from round to round. */
   open(id, name) {
-    if (this.id === id) return;
+    this.isUsed = true;
+    this.place.classList.remove('is-ahead');
+    this.fetch(id, name);
+  }
+
+  /** Fetches the page of a game while people still wait in the room, so that the round starts at once. Nobody sees it yet. */
+  prepare(id, name) {
+    if (this.isUsed) this.close();
+    this.place.classList.add('is-ahead');
+    this.fetch(id, name);
+  }
+
+  fetch(id, name) {
+    if (this.id === id) { this.frame.title = name; return; }
+    const { isUsed } = this;
     this.close();
-    this.id = id;
+    Object.assign(this, { id, isUsed });
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.allow = 'focus-without-user-activation *';   // so the arrow keys work without a click first
@@ -33,6 +48,7 @@ export class TableFrame {
     this.frame = null;
     this.id = null;
     this.isReady = false;
+    this.isUsed = false;
     this.waiting = [];
   }
 

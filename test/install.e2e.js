@@ -7,6 +7,7 @@ import { inviteLink } from '../app/shell/invite.js';
 import { createLive } from '../live/server/index.js';
 import { createLeaderboard } from '../server/leaderboard.js';
 import { startMatchServer } from '../server/match-server.js';
+import { createOffline } from '../server/offline.js';
 import { createPlay, joinPages } from '../server/play.js';
 
 const ROOT = path.join(import.meta.dirname, '..'), isWebkit = process.argv.includes('webkit');
@@ -14,7 +15,8 @@ const has = (part) => !['play', 'live'].some((p) => p !== part && process.argv.i
 const games = readLibrary(path.join(ROOT, 'games'), path.join(ROOT, 'kit')), checkers = games.find((g) => g.id === 'checkers');
 const leaderboard = createLeaderboard({ file: ':memory:', library: games.map((g) => ({ ...g, rulesPath: path.join(g.dir, g.rules) })) });
 const live = await createLive({ games, ranks: leaderboard.live });
-const server = await startMatchServer({ live, leaderboard, site: joinPages(live.pages, createPlay({ games })), limits: { rankSameAddress: true, pagesPerMinute: 5000 } });
+const play = createPlay({ games });
+const server = await startMatchServer({ live, leaderboard, site: joinPages(live.pages, play, createOffline({ play, live: live.pages })), limits: { rankSameAddress: true, pagesPerMinute: 5000 } });
 const at = `http://127.0.0.1:${server.port}`;
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] }));
 const IPHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 }, ANDROID = { ...devices['Pixel 7'], deviceScaleFactor: 1 }, SMALL = { ...IPHONE, viewport: { width: 320, height: 568 } }, DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -23,6 +25,8 @@ async function open(device, where, more = {}) {
   const page = await (await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', ...device, ...more })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...x) { super(...x); globalThis.lines.push(this); } }; });
+  // Android's own question is Chrome's; Safari's engine stands in for the rest of that phone.
+  if (isWebkit && /Android/.test(device.userAgent)) await page.addInitScript(() => { globalThis.onbeforeinstallprompt = null; });
   await page.goto(at + where);
   return page;
 }
@@ -101,8 +105,12 @@ try {
       await eve.click('#leave');
       await over(eve);
       await shown(eve);
+      // The screen is low, so the board and the way to report somebody stay in sight until the steps are asked for.
+      assert.equal(await eve.locator(`${CARD} li:visible`).count(), 0);
+      assert.ok(await isClear(eve, 'status', 'again', 'after', 'personOpen'), `${name}: the buttons stay in sight`);
+      await shot(eve, `${name}-brief`);
+      await eve.click(`${CARD} .yes:visible`);
       assert.equal(await eve.locator(`${CARD} li:visible`).count(), 3);
-      assert.ok(await isClear(eve, 'status', 'again', 'after'), `${name}: the buttons stay in sight`);
       if (more.locale) assert.match(await eve.innerText(CARD), /Pune OpenGames pe telefonul tău[\s\S]*Partajare[\s\S]*Nu acum/);
       await shot(eve, name);
       await eve.click(`${CARD} .choice button`);
@@ -157,10 +165,20 @@ try {
     await shot(guest, 'live-steps');
     await hear(guest, round);
     assert.equal(await guest.locator(`${CARD} li:visible`).count(), 3);
+    await hear(guest, { ...end, id: 'w' });
+    await guest.waitForTimeout(1500);
+    assert.equal(await guest.locator(`${CARD} li:visible`).count(), 3, 'also when that round ends');
     await guest.click('text=It is on my phone now');
     await hear(guest, { ...end, id: 'z' });
     await isQuiet(guest);
     console.log('ok  a live room: a short card with the result, only for who came by the link');
+
+    // Installed from a room, the app saves the games although /play was never open.
+    const saves = () => guest.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).some((r) => (r.active ?? r.waiting ?? r.installing)?.scriptURL.endsWith('/sw.js')));
+    assert.equal(await saves(), false);
+    await guest.evaluate(() => dispatchEvent(new Event('appinstalled')));
+    for (let i = 0; i < 50 && !(await saves()); i++) await guest.waitForTimeout(100);
+    assert.equal(await saves(), true);
 
     // The page of a room can be installed as well.
     if (!isWebkit) {

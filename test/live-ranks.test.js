@@ -330,6 +330,19 @@ test('two people behind one address are told why they do not count', async (t) =
   await ann.claim(); await bob.claim();
   await until(() => bob.last('lobby').rank.why === 'near');
 });
+test('a block costs the other one no points, and a key that was blocked does not come back with a new seat', () => {
+  const { lb, room, members: [ann, bob], cover } = open('shikaku', 2);
+  room.handle(0, { t: 'start' });
+  cover(0); cover(1);
+  const [, seat] = ann.last('lobby').seats;
+  assert.equal(seat.marks[0], pubOf(1));
+  room.handle(0, { t: 'block', id: seat.id });
+  assert.deepEqual([room.phase, room.isHuman(1)], ['lobby', false]);
+  assert.deepEqual(rows(lb).filter(([name]) => name === 'P1'), []);
+  const slot = room.join({ token: 'another-token-number-1', name: 'P1', send: bob.send, isRanked: true });
+  room.prove(slot, bob.send, { pub: pubOf(1), address: '10.0.0.1' });
+  assert.equal(room.isHuman(slot), false);
+});
 test('who did not choose it is not asked, and a server without leaderboards says nothing about them', async (t) => {
   const { port } = await start(t), ann = await connect(port, 1, null, { ranked: false });
   await ann.answered();

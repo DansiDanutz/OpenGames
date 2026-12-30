@@ -8,6 +8,7 @@ import { Actors } from './scene/actors.js';
 import { Effects } from './scene/effects.js';
 import { Input } from './input.js';
 import { WorldState } from './world-state.js';
+import { inPage } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const PICKED = ['', '+1 chestnut', 'Chili: longer blasts', 'Skates: faster', 'Mitten: pushes chestnuts', 'Hat: saves you once'];
@@ -65,7 +66,7 @@ export class ChestnutView {
   lobby({ phase, seats }) {
     this.phase = phase;
     if (phase === 'lobby' && this.hasRound) this.clear();
-    seats.forEach((seat, slot) => { this.actors.lanterns[slot].setName(seat?.name ?? '', slot === this.world.slot); });
+    seats.forEach((seat, slot) => { this.actors.lanterns[slot].setName(inPage(seat?.name ?? ''), slot === this.world.slot); });
   }
 
   /** Back to the quiet arena once a round is stopped. */

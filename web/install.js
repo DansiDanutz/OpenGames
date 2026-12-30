@@ -35,6 +35,8 @@ function later() { localStorage.setItem(LATER, String(Date.now())); wanted = nul
 function done() { localStorage.setItem(DONE, 'yes'); wanted = null; drawButton(); }
 function thank() {
   done();
+  // The app promises games without internet. /play saves them by itself, but a live room does not.
+  navigator.serviceWorker?.register('/sw.js').catch((error) => console.info('The games are not saved yet:', error.message));
   if (!card) return;
   const mine = card;
   mine.replaceChildren(el('p', { textContent: 'Done. You find OpenGames next to your other apps.' }));
@@ -61,20 +63,22 @@ function show({ brief = false } = {}) {
   document.body.append(card);
 }
 /* This visit began with an invite. The tab remembers it, also when a phone throws the page away. */
-export const invited = () => sessionStorage.setItem(INVITED, 'yes');
+export const invited = () => { if (!isApp) sessionStorage.setItem(INVITED, 'yes'); };
 /* After a match. brief: the steps come only when asked for, where the next round starts by itself. */
 export function offer({ brief = false, delay = 0 } = {}) {
-  hide();
+  hide({ keepSteps: true });
+  if (card) return;
   const said = Number(localStorage.getItem(LATER));
   if (isApp || !(isApple || isAndroid) || !sessionStorage.getItem(INVITED) || navigator.onLine === false || (said && Date.now() - said < QUIET_MS)) return;
   if (!offered && localStorage.getItem(DONE)) return;   // a browser that offers it again has it no longer
   timer = setTimeout(() => { if (wayNow() === 'wait') wanted = { brief }; else show({ brief }); }, delay);
 }
-/* Something else begins. That is no answer, so the next match asks again. Somebody who is reading the steps keeps them. */
-export function hide() {
+/* Something else begins. That is no answer, so the next match asks again. keepSteps: where rounds begin by themselves,
+   somebody who is reading the steps keeps them. */
+export function hide({ keepSteps = false } = {}) {
   clearTimeout(timer);
   wanted = null;
-  if (!card?.dataset.open) close();
+  if (!(keepSteps && card?.dataset.open)) close();
 }
 /* The button that is always there, for everybody whose browser can do it. */
 function drawButton() { if (button) button.hidden = isApp || !(offered || isApple); }

@@ -179,6 +179,12 @@ test('the best players of all games are on the first page and on their own page'
     assert.match(none('/players').body, /Nobody is on it yet/);
   }
 });
+test('the page of players counts missions by the day in Romania, also just after midnight there', (t) => {
+  const asked = [], site = createSite({ games, overall: () => ({ players: [], total: 0 }), missions: (ask) => { asked.push(new Date(ask.day * 86_400_000).toISOString().slice(0, 10)); return { players: [], total: 0 }; } });
+  t.mock.timers.enable({ apis: ['Date'] });
+  for (const now of ['2026-12-30T21:59:00Z', '2026-12-30T22:01:00Z', '2027-07-01T21:01:00Z']) { t.mock.timers.setTime(Date.parse(now)); site('/players'); }
+  assert.deepEqual(asked, ['2026-12-30', '2026-12-31', '2027-07-02']);
+});
 test('the server serves the pages beside the leaderboards, within its limits', async () => {
   const leaderboard = createLeaderboard({ file: ':memory:', library: games.map((g) => ({ ...g, rulesPath: path.join(g.dir, g.rules) })) });
   const s = await startMatchServer({ leaderboard, site: createSite({ games, stats: stats(), ranked: leaderboard.players }), limits: { pagesPerMinute: 3 } });

@@ -1,5 +1,6 @@
 /* Gabarito by Naipe Foundry and Figtree by Erik Kennedy, SIL Open Font License 1.1 (app/shell/letters/OFL.txt). */
 @import '../../web/install.css';
+@import '../../web/lobby.css';
 @font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
 @font-face{font-family:"Gabarito";font-display:swap;font-weight:400 900;src:url("/app/shell/letters/gabarito-latin.woff2") format("woff2");unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+20AC,U+2122,U+2212}
 @font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url("/app/shell/letters/figtree-latin-ext.woff2") format("woff2");unicode-range:U+100-130,U+132-151,U+154-17E,U+218-21B}
@@ -48,6 +49,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #enter .check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
 .check input { width: 22px; height: 22px; flex: none; accent-color: var(--ember); }
 #enter .small { max-width: none; margin-top: -8px; font-size: 14px; line-height: 1.35; }
+#home .cover { width: min(340px, 100%); height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 20px; box-shadow: inset 0 0 0 1px #ffffff21, 0 14px 34px #0007; }
+#home .invited { font-size: 18px; text-align: center; }
 #home-error { min-height: 1.4em; text-align: center; color: #ffb3a8; font-weight: 600; }
 .soft { color: var(--mist); text-align: center; max-width: 34ch; text-wrap: balance; }
 
@@ -98,6 +101,11 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #panel, #result { position: fixed; background: linear-gradient(#ffffff14, transparent 120px), var(--deep); border-radius: 26px; padding: 20px; box-shadow: inset 0 0 0 1px #ffffff21, 0 24px 60px #000a; }
 #panel { right: max(16px, env(safe-area-inset-right)); top: 50%; width: min(350px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 13px; visibility: hidden; opacity: 0; transform: translate(40px, -50%); transition: opacity .2s, transform .35s cubic-bezier(.32, .72, 0, 1), visibility .2s; }
 [data-screen=game].panel-open #panel { visibility: visible; opacity: 1; transform: translate(0, -50%); }
+/* Whoever came by a link needs the button that starts, and not the settings or another invite first. */
+.is-guest #panel :is(#start, #seats, h2, #setup) { order: -1; }
+.is-guest #panel #start { position: static; }
+.is-guest #setup > :not(p) { display: none; }
+.is-guest #whatsapp { min-height: 48px; background: var(--line); color: var(--snow); box-shadow: none; font-size: 17px; }
 #panel h2 { font-size: 22px; line-height: 1.2; }
 #room { color: var(--ember); letter-spacing: .06em; }
 #close-panel { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; font-size: 17px; }
@@ -112,10 +120,17 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #seats .is-away { opacity: .5; }
 #panel, #home { touch-action: pan-y pinch-zoom; }
 /* On a small phone the panel is longer than the screen, and nobody may have to look for the button that starts. */
-#start { position: sticky; bottom: 4px; z-index: 1; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 4px 0 #a35f00, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
+#start { position: sticky; bottom: -8px; z-index: 1; box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 4px 0 #a35f00, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
 #start:active { box-shadow: inset 0 1px 1px rgb(255 255 255 / .6), 0 1px 0 #a35f00, 0 0 0 6px var(--deep), 0 8px 0 4px var(--deep); }
-:is(.rules, #howto) summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ember); font-weight: 700; cursor: pointer; }
-:is(.rules, #howto) summary::before { content: '?'; width: 24px; line-height: 24px; border-radius: 50%; background: var(--line); color: var(--snow); font-size: 15px; text-align: center; }
+:is(.rules, #howto, #people) summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--ember); font-weight: 700; cursor: pointer; }
+:is(.rules, #howto, #people) summary::before { content: '?'; width: 24px; line-height: 24px; border-radius: 50%; background: var(--line); color: var(--snow); font-size: 15px; text-align: center; }
+#people summary::before { content: '!'; }
+#people ul { list-style: none; padding: 0 0 6px; display: grid; gap: 12px; }
+#people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#people b { flex: 1 0 100%; overflow-wrap: anywhere; }
+#people :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; font-size: 16px; }
+#people a { color: var(--ember); }
+#people button { padding: 8px 14px; border-radius: 12px; background: var(--line); }
 :is(.rules, #howto) ol { display: grid; gap: 8px; padding: 0 0 6px 22px; font-size: 16px; line-height: 1.4; }
 .rules { width: min(340px, 100%); }
 .rules summary { justify-content: center; }
@@ -176,9 +191,11 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 /* The games of games/, each in its own frame below the bar */
 body:not([data-game=chestnuts]) { background: var(--glow), var(--night); }
 body:not([data-game=chestnuts]) :is(#view, #pad, #stick, #drop, #stats, #watching, #frost, #clock) { display: none !important; }
-[data-screen=home] :is(#table, #wait) { display: none; }
+[data-screen=home] #wait { display: none; }
 #table { position: fixed; inset: calc(max(10px, env(safe-area-inset-top)) + 50px) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #table:empty { display: none; }
+/* A game that is fetched before its round. It has its size, but lies beside the page: Safari's engine gives a touch to a hidden frame on top. */
+:is(#table.is-ahead, [data-screen=home] #table) { visibility: hidden; pointer-events: none; transform: translateX(-200vw); }
 #table iframe { display: block; width: 100%; height: 100%; border: 0; }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; font-size: 19px; }
 #wait h2 { font-size: 44px; line-height: 1; color: var(--ember); }
@@ -209,7 +226,7 @@ body:not([data-game=chestnuts]) #result { top: auto; bottom: 16px; transform: tr
 }
 @media (max-height: 460px) {
   #home { flex-flow: row wrap; gap: 12px 40px; }
-  #home .soft { display: none; }
+  #home :is(.soft, .cover) { display: none; }
   .chip b { display: none; }
   #panel { top: 8px; bottom: 8px; width: min(560px, calc(100vw - 32px)); max-height: none; padding: 14px 18px; gap: 9px; align-content: start; transform: translateX(24px); }
   [data-screen=game].panel-open #panel { transform: none; }

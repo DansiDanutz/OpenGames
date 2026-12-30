@@ -166,3 +166,5 @@ dl.tiles div{padding:10px 12px;border:1px solid var(--line);border-radius:14px;b
 #nearbyText::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:var(--line)}#nearby.is-looking #nearbyText::before{background:var(--p1);animation:look 1.2s ease-in-out infinite alternate}
 @keyframes look{to{opacity:.25;transform:scale(1.6)}}@media (prefers-reduced-motion:reduce){#nearby.is-looking #nearbyText::before{animation:none}}
 #person{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:0 12px}#person[hidden],#personWays[hidden]{display:none}#personWays{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}a.link{color:var(--go);text-underline-offset:3px;padding:10px 0}#person button.link{font-size:14px}
+/* Both ways in one row, so the board keeps its place while somebody reads them. */
+@media (max-width:640px){#personWays{flex-wrap:nowrap;gap:12px}#personWays>*{font-size:14px;line-height:1.2}#personBlock{min-height:44px;padding:6px 10px}}

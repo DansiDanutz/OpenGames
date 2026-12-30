@@ -2,13 +2,16 @@
    match server, copies invites, and offers to install the app. */
 import * as alerts from '/web/alerts.js';
 import * as install from '/web/install.js';
+import * as lobby from '/web/lobby.js';
 import { inviteText, resultText, whatsappUrl } from '/app/shell/invite.js';
 import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
 
+const WARM_MS = 20_000, MAX_WARM = 8, HEAD = 110;
 const MAX_MESSAGE = 32 * 1024, MAX_PER_SECOND = 200, REACH_MS = 2500, CALM_MS = 1000, WAIT_MS = 15_000;
 const frames = new Map();                               // the token of a match -> its frame; two when two people share a phone
 let library = [], opened = 0, place = {}, second = 0, used = 0;
+let warm = null;                                        // the page of a game that is fetched before it is needed
 let opening = false, hasOpened = false;                 // a game that is being fetched, and whether one was
 let onGame = () => {}, onGone = () => {};
 
@@ -25,46 +28,66 @@ async function ask(where, init = {}, ms = 15_000) {
   if (!res.ok && res.status !== 422) throw new Error(`the server answered ${res.status}`);
   return res.json();
 }
+function dropWarm() { warm?.frame.remove(); warm = null; }
 function closeGame() {
   opened += 1;
   opening = false;
+  dropWarm();
   for (const frame of frames.values()) frame.remove();
   frames.clear();
+}
+function frameOf(game, isOnline = true) {
+  const frame = document.createElement('iframe');
+  if (isOnline) frame.setAttribute('sandbox', 'allow-scripts');   // without internet web/frame.js locks the game itself
+  frame.title = game.name;
+  frame.name = language.now;                            // a game in a locked frame learns the language from this
+  frame.className = 'game';
+  frame.src = isOnline ? `/table/${game.id}/${game.page}` : '/web/frame.html';
+  return frame;
 }
 /* Whether the server answers now. A phone in an airplane may say it is online and reach nothing. */
 const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
 addEventListener('message', (event) => {
+  const isWarm = !!warm && event.source === warm.frame.contentWindow;
   const [token] = [...frames].find(([, frame]) => event.source === frame.contentWindow) ?? [];
-  if (!token) return;
+  if (!token && !isWarm) return;
   const now = Math.floor(Date.now() / 1000);
   if (now !== second) { second = now; used = 0; }
-  if (++used > MAX_PER_SECOND) { closeGame(); onGone(); return; }
+  if (++used > MAX_PER_SECOND) { if (isWarm) { dropWarm(); opening = false; } else { closeGame(); onGone(); } return; }
   if (typeof event.data !== 'string' || event.data.length > MAX_MESSAGE) return;
   let msg;
   try { msg = JSON.parse(event.data); } catch { return; }
-  if (msg?.t === 'ready') { opening = false; hasOpened = true; }
+  if (msg?.t === 'ready') { opening = false; hasOpened ||= !isWarm; }
+  if (isWarm) { if (warm.said.length < MAX_WARM) warm.said.push(msg); return; }
   onGame(token, msg);
 });
 
 globalThis.desk = {
   async games() {
-    const answer = await ask('/web/games.json');
+    const answer = await globalThis.gamesSoon ?? await ask('/web/games.json');
     library = answer.games;
     return { server: `${SITE.protocol === 'https:' ? 'wss' : 'ws'}://${SITE.host}/`, stun: answer.stunPort ? `stun:${SITE.hostname}:${answer.stunPort}` : null, games: library };
   },
   /* beside: a second page of the same match, for the other player on this phone. */
   async openGame(id, mine, { beside = false } = {}) {
     const game = find(id);
+    const ahead = !beside && warm?.id === id && (warm.said.length || Date.now() - warm.since < WARM_MS) ? warm : null;
+    if (ahead) warm = null;
     if (!beside) closeGame();
+    if (ahead) {
+      frames.set(mine, ahead.frame);
+      ahead.token = mine;
+      ahead.frame.classList.remove('away');
+      Object.assign(ahead.frame.style, place);
+      opening = !ahead.said.length;
+      hasOpened ||= !opening;
+      for (const msg of ahead.said) onGame(mine, msg);
+      return;
+    }
     opening = true;
     const turn = opened, whole = await isSaved(game) && !(await isReachable()) ? await wholePage(game) : null;
     if (turn !== opened) return;                         // the player has left in the meantime
-    const frame = document.createElement('iframe');
-    if (whole === null) frame.setAttribute('sandbox', 'allow-scripts');   // web/frame.js locks the game itself
-    frame.title = game.name;
-    frame.name = language.now;                          // a game in a locked frame learns the language from this
-    frame.className = 'game';
-    frame.src = whole === null ? `/table/${game.id}/${game.page}` : '/web/frame.html';
+    const frame = frameOf(game, whole === null);
     frames.set(mine, frame);
     // A frame that loads a second time tried to go somewhere else.
     let loads = 0;
@@ -73,6 +96,23 @@ globalThis.desk = {
       if (whole !== null) frame.contentWindow.postMessage(whole, location.origin);
     };
     Object.assign(frame.style, place);
+    document.body.append(frame);
+  },
+  /* Fetches a game while the player still reads the invite or waits for the friend, so that the match starts at once. The page
+     of the game is a real one in its own frame, beside the screen: a locked frame shares no saved files with another. */
+  warmGame(id) {
+    if (frames.size || warm?.id === id || navigator.onLine === false) return;
+    dropWarm();
+    const frame = frameOf(find(id)), mine = { id, frame, since: Date.now(), said: [], token: null };
+    let loads = 0;
+    frame.onload = () => {
+      if (++loads < 2) return;
+      if (warm === mine) dropWarm(); else if (frames.get(mine.token) === frame) { closeGame(); onGone(); }
+    };
+    frame.classList.add('away');
+    Object.assign(frame.style, { left: 0, top: `${HEAD}px`, width: `${innerWidth}px`, height: `${Math.max(HEAD, innerHeight - HEAD)}px` });
+    warm = mine;
+    opening = true;
     document.body.append(frame);
   },
   async closeGame() { closeGame(); },
@@ -120,6 +160,8 @@ globalThis.desk = {
   alerts: document.documentElement.dataset.app ? null : alerts,
   /* Offers the app to somebody who came by an invite and has played. */
   install,
+  /* The list of all games, over whatever is open. */
+  lobby,
   onGame(fn) { onGame = fn; },
   onGameGone(fn) { onGone = fn; },
 };
@@ -134,6 +176,7 @@ let hush;
 const screenChanged = guardBack({
   isInside: () => screenNow() !== 'library',
   back() {
+    if (lobby.isOpen()) { lobby.close(); return; }
     const isRunning = screenNow() === 'match' && byId('leave').textContent === 'Give up';
     if (!isRunning) { byId(GO_BACK[screenNow()] ?? 'leave').click(); return; }
     byId('notice').textContent = 'You are in the middle of a game. Tap Give up to stop.';
@@ -148,7 +191,7 @@ async function keepAwake() {
   if (isWanted && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen').catch(() => null);
   if (screenNow() !== 'match') { lock?.release(); lock = null; }
 }
-new MutationObserver(() => { screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
+new MutationObserver(() => { lobby.close(); screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
 document.addEventListener('visibilitychange', keepAwake);
 
 /* The whole app is kept on this phone, so it also opens in an airplane. That is about 2 MB, and on a slow line it

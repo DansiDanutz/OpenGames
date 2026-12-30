@@ -77,9 +77,13 @@ const CHESTNUTS = card({ id: 'chestnuts', url: '/live?game=chestnuts', name: 'PO
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const HAND = ['avioane', 'frog-bluff', 'thin-ice', 'gemhold', 'supernova'];
 
+/* This page has no scripts, so it can not ask a reader for the day. It takes the day in Romania, where the site is at home. */
+const CALENDAR = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest' });   // 2026-12-31
+const today = () => Date.parse(CALENDAR.format(new Date())) / 86_400_000;
 /* The players of all games together. Their names are their own words, so they are never translated. */
-const ranks = (players) => `<table class="ranks"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody>${players.map((p) => `<tr><td>${p.place}</td><th scope="row"><span translate="no">${escape(p.name)}</span></th><td>${number(p.score)}</td><td>${number(p.wins)}</td><td>${number(p.losses)}</td><td>${number(p.draws)}</td></tr>`).join('')}</tbody></table>`;
-const missionRanks = (players) => `<table class="ranks missions"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">This week</th><th scope="col">Today</th><th scope="col">Days in a row</th></tr></thead><tbody>${players.map((p) => `<tr><td>${p.place}</td><th scope="row"><span translate="no">${escape(p.name)}</span></th><td>${number(p.week)}</td><td>${number(p.today)}</td><td>${number(p.days)}</td></tr>`).join('')}</tbody></table>`;
+const named = (name) => (/^Player(?: \d+)?$/.test(name) ? name : `<span translate="no">${escape(name)}</span>`);   // a hidden name is a word of ours
+const ranks = (players) => `<table class="ranks"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody>${players.map((p) => `<tr><td>${p.place}</td><th scope="row">${named(p.name)}</th><td>${number(p.score)}</td><td>${number(p.wins)}</td><td>${number(p.losses)}</td><td>${number(p.draws)}</td></tr>`).join('')}</tbody></table>`;
+const missionRanks = (players) => `<table class="ranks missions"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">This week</th><th scope="col">Today</th><th scope="col">Days in a row</th></tr></thead><tbody>${players.map((p) => `<tr><td>${p.place}</td><th scope="row">${named(p.name)}</th><td>${number(p.week)}</td><td>${number(p.today)}</td><td>${number(p.days)}</td></tr>`).join('')}</tbody></table>`;
 const forMissions = ({ players }) => `<h2 id="missions">Daily missions</h2><p>Who did the most missions in the last seven days. There are new ones every day.</p>${players.length ? missionRanks(players) : '<p>Nobody has done a mission this week.</p>'}<p class="soft">Only signed-in players are on it.</p>`;
 const everybody = ({ players, total }, missions) => page('Leaderboard of all players on OpenGames', 'The best players of all games together.', `<h1>All players</h1><p class="lead">The best players of all games together.</p>
 ${players.length ? `${ranks(players)}<p class="soft">${total > players.length ? `The first ${players.length} of ${number(total)} players.` : `${number(total)} ${total === 1 ? 'player' : 'players'}`}</p>` : '<p>Nobody is on it yet. Beat a friend and you are the first.</p>'}
@@ -144,7 +148,7 @@ export function createSite({ games, stats = null, ranked = null, overall = null,
   const find = (id) => games.find((g) => g.id === id);
   const routes = [
     [/^\/$/, () => html(200, home(games, overall))],
-    [/^\/players$/, () => html(200, everybody(overall?.() ?? { players: [], total: 0 }, missions?.()))],
+    [/^\/players$/, () => html(200, everybody(overall?.() ?? { players: [], total: 0 }, missions?.({ day: today() })))],
     [/^\/404$/, () => missing],                         // also what http.js shows a person who followed a wrong link
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],

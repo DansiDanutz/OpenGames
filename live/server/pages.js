@@ -4,7 +4,8 @@ import path from 'node:path';
 import { FILE_POLICY, GAME_POLICY, asset, gamePage, modulesOf, serve, swap } from '../../server/play.js';
 import { readKit } from '../../app/library.js';
 import { covers, previewOf } from '../../server/pictures.js';
-import { inLanguage } from '../../server/lang.js';
+import { inLanguage, wordsAhead } from '../../server/lang.js';
+import { shownName } from '../../app/shell/safe.js';
 import { DEFAULT_GAME } from './games.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -47,6 +48,8 @@ const rulesOf = ({ id, howto }, isShown = true) => `<details class="rules" data-
 const RANKED = '<label class="check"><input type="checkbox" id="ranked" checked> Count my results on the leaderboard</label><p class="soft small">It shows your name and rating to everybody. Only rounds with people who chose this too count.</p>';
 
 const WWW = path.join(ROOT, 'www'), BUILT = new Set(fs.readdirSync(WWW).map((f) => `/live/${f}`));
+/* What the page needs before it can answer a tap; the arena is not in it. */
+const AHEAD = [...BUILT].filter((address) => /\/(app|chunk-\w+)\.js$/.test(address)).map((address) => `<link rel="modulepreload" href="${address}">`).join('');
 function collect(games, catalogue) {
   const { files: kit } = readKit(path.join(ROOT, '../kit'));
   const all = new Map(fs.readdirSync(WWW).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(WWW, f)))]));
@@ -67,20 +70,20 @@ function collect(games, catalogue) {
   return all;
 }
 
-/* gameOf: the game that is on the table in a room, by its code, or null. Answers like createSite. */
-export function createLivePages({ games, catalogue, isRanked = false, gameOf = () => null }) {
+/* gameOf: the game that is on the table in a room, by its code, or null. hostOf: the name of whoever opened it, the same way. Answers like createSite. */
+export function createLivePages({ games, catalogue, isRanked = false, gameOf = () => null, hostOf = () => null }) {
   const template = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
   const page = ({ code = null, asked = null, host }) => {
     const known = catalogue.get(code && gameOf(code)) ?? catalogue.get(asked), name = known?.name ?? 'OpenGames';
     const { picture, width, height } = previewOf(known?.id);
     const parts = {
       __TITLE__: known ? `Play ${name} with me` : code ? 'Play with me on OpenGames' : 'Play as a group on OpenGames', __ABOUT__: ABOUT, __GAME__: known?.id ?? DEFAULT_GAME,
-      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __PICKS__: code ? '' : picks(catalogue), __RANKED__: isRanked ? RANKED : '', __HOWTO__: known ? rulesOf(known) : code ? '' : [...catalogue.values()].map((g) => rulesOf(g, g.id === DEFAULT_GAME)).join(''), __ENTER__: code ? 'Join the game' : 'Open a room',
+      __ORIGIN__: host ? `https://${host}` : '', __HEADING__: known ? name : 'Play as a group', __PICTURE__: picture, __WIDTH__: width, __HEIGHT__: height, __COVER__: code && covers.has(known?.id) ? `<img class="cover" src="/covers/${known.id}" alt="" width="720" height="480" loading="lazy">` : '', __INVITED__: code ? `<p class="invited">${escape(shownName(hostOf(code) ?? 'A friend'))} invites you to play.</p>` : '', __PICKS__: code ? '' : picks(catalogue), __RANKED__: isRanked ? RANKED : '', __HOWTO__: known ? rulesOf(known) : code ? '' : [...catalogue.values()].map((g) => rulesOf(g, g.id === DEFAULT_GAME)).join(''), __ENTER__: code ? 'Join the game' : 'Open a room',
     };
-    return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (['__PICKS__', '__RANKED__', '__HOWTO__'].includes(mark) ? text : escape(text))), template);
+    return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (['__COVER__', '__INVITED__', '__PICKS__', '__RANKED__', '__HOWTO__'].includes(mark) ? text : escape(text))), template);
   };
   /* The title and the preview in the language of the link; the page itself chooses its own (lang/page.js). */
-  const shell = ({ code, asked, host, headers }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }).replace(/^[\s\S]*<\/head>/, (head) => inLanguage(head, headers).replace('<html lang="ro">', '<html lang="en">')), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
+  const shell = ({ code, asked, host, headers }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }).replace(/^[\s\S]*<\/head>/, (head) => inLanguage(head, headers).replace('<html lang="ro">', '<html lang="en">').replace('<title>', `${AHEAD}${wordsAhead(headers)}<title>`)), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
   const all = collect(games, catalogue);
   all.set(STAND_IN, asset('live.html', page({}), SHELL_POLICY));
   const files = serve(all);
