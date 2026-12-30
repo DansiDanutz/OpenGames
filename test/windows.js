@@ -1,4 +1,5 @@
-/* Real app windows on a real match server, for the window tests. */
+/* Real app windows on a real match server, for the window tests. Without a graphics card they need
+   WINDOW_FLAGS='--use-angle=swiftshader --enable-unsafe-swiftshader'. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +20,7 @@ export const server = await startMatchServer({ leaderboard, limits: { rankSameAd
 export const apps = [];
 
 export async function open(who) {
-  const app = await _electron.launch({ executablePath, args: [ROOT], env: { ...process.env, OPENGAMES_QUIET: '1',
+  const app = await _electron.launch({ executablePath, args: [...(process.env.WINDOW_FLAGS?.split(' ') ?? []), ROOT], env: { ...process.env, OPENGAMES_QUIET: '1',
     OPENGAMES_SERVER: `ws://127.0.0.1:${server.port}`, OPENGAMES_DATA: path.join(data, who) } });
   apps.push(app);
   const page = await app.firstWindow();

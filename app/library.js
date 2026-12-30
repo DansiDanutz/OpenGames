@@ -86,10 +86,22 @@ export function readLibrary(root, kit, approved = null) {
 const PAGE_KIT = ['board3d.js', 'computer.js', 'engine.js', 'scenery.js', 'sound.js', 'table.css', 'three.js', 'ui.js'];
 /* Only some games use these. They count for those games alone, so the others still meet older apps. */
 const TURNS_KIT = ['turns.css', 'turns.js'];
+/* Kit files that only look and sound different from those in version 1.7.0. While a file is exactly the one read for
+   this (`now`), it counts as the one of 1.7.0, so an older app on a phone still meets the website. Any other change
+   counts again. A change of what happens in a match must never be added here. */
+export const PLAYS_THE_SAME = {
+  'sound.js': { now: 'd6545457a7738b8df348aaf50a37933819215f98210737285e3bb153303d92bf', counts: 'c292cdc65ecc7de8777a4ade533c41034b5e92b55da8614eb257461a2206c0cf' },
+  'table.css': { now: '73192db1d894b2b6eba39198479bec0fb030c05384642e161b68d67de3cc8682', counts: '74f6ef15df65bed0e194e55b09e5d1ff9540ae2c2bd632376a341e3b5a327537' },
+  'turns.css': { now: 'aec174d47f30550025cb7d31834cccfd43fa9e559d862691e82d6dccd9d34608', counts: '86681c1a15d76b202354616ffe8493b468a03fdce3fb19983261c707e6f361b2' },
+  'turns.js': { now: 'b22072948a0715eb34723e89a13d5d46e4412fd41f9e68c2c1bbfdbfb4707678', counts: 'a2fb127fb900c5851a73b855b92e923e26eae68d42d9bffcd59970c7191eb81f' },
+};
+const sameAs = (files) => sha256([...files].map(([f, data]) => { const own = sha256(data), same = PLAYS_THE_SAME[f]; return `${f}\0${same?.now === own ? same.counts : own}`; }).join('\n'));
+/* The letters change nothing in a match, so they do not count for who can meet. */
+const LETTERS = ['figtree-latin-ext', 'figtree-latin', 'gabarito-latin-ext', 'gabarito-latin'].map((f) => `letters/${f}.woff2`);
 const usesTurns = (files) => [...files].some(([f, data]) => /\.(js|css)$/.test(f) && data.includes('/kit/turns.'));
 export function readKit(kit) {
   const read = (names) => new Map(names.map((f) => [f, fs.readFileSync(path.join(kit, f))])), shared = read(PAGE_KIT), turns = read(TURNS_KIT);
-  return { files: new Map([...shared, ...turns]), hash: hashFiles(shared), turns: hashFiles(turns) };
+  return { files: new Map([...shared, ...turns, ...read(LETTERS)]), hash: sameAs(shared), turns: sameAs(turns) };
 }
 /* The file behind a URL path, or null. It can never be outside `root`. */
 export function resolveFile(root, urlPath) {

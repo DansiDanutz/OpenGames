@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hashGame, readLibrary, readManifest, resolveFile } from '../app/library.js';
+import { PLAYS_THE_SAME, hashGame, readLibrary, readManifest, resolveFile } from '../app/library.js';
 import { createTable, cleanResult } from '../app/shell/table.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -29,6 +30,7 @@ test('changing any file changes the version of a game', (t) => {
 test('the kit for taking turns counts only for the games that use it', (t) => {
   const kit = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'og-kit-')), 'kit'), hashes = () => Object.fromEntries(readLibrary(path.join(ROOT, 'games'), kit).map((g) => [g.id, g.hash]));
   fs.mkdirSync(kit);
+  fs.cpSync(path.join(KIT, 'letters'), path.join(kit, 'letters'), { recursive: true });
   t.after(() => fs.rmSync(path.dirname(kit), { recursive: true }));
   for (const f of ['board3d.js', 'computer.js', 'engine.js', 'scenery.js', 'sound.js', 'table.css', 'three.js', 'ui.js', 'turns.js', 'turns.css']) fs.copyFileSync(path.join(KIT, f), path.join(kit, f));
   const before = hashes();
@@ -74,4 +76,11 @@ test('changing the shared kit changes the version players must share', (t) => {
   const hash = () => readLibrary(path.join(ROOT, 'games'), kit)[0].hash, before = hash();
   fs.appendFileSync(path.join(kit, 'engine.js'), ' ');
   assert.notEqual(hash(), before);
+});
+test('a kit file that plays as in an earlier version is still the one that was read for it', () => {
+  for (const [f, { now, counts }] of Object.entries(PLAYS_THE_SAME)) {
+    const own = createHash('sha256').update(fs.readFileSync(path.join(KIT, f))).digest('hex');
+    assert.equal(own, now, `kit/${f} has changed. If a match still goes the same way, write its new mark in app/library.js; if not, take its line away there.`);
+    assert.notEqual(now, counts, f);
+  }
 });

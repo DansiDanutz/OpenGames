@@ -2,17 +2,20 @@
 /* The look of a game with kit/turns.js: the players on top, the board, and what to do next beside the thumb. */
 @import "/kit/table.css";
 #sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,520px);margin:0 auto;padding:0;list-style:none}
-#sides li{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 12px;border-radius:14px;background:#ffffff0f;border:2px solid transparent;opacity:.72;transition:opacity .2s,border-color .2s}
-#sides li.on{opacity:1;border-color:var(--gold);background:#ffffff1c}
-#sides b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
-#sides i{font-style:normal;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.token{flex:none;width:20px;height:20px;background:var(--color);border-radius:50%;box-shadow:inset 0 -3px 5px #0005,inset 0 2px 3px #fff6}
+#sides li{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 12px;border-radius:16px;background:var(--card);box-shadow:var(--rim);border:2px solid transparent;opacity:.66;transition:opacity .25s,border-color .25s,box-shadow .25s}
+#sides li.on{opacity:1;border-color:var(--color,var(--gold));box-shadow:var(--rim),0 0 22px -4px var(--color,var(--gold))}
+#sides b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:700}
+#sides i{font-style:normal;font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.token{flex:none;width:20px;height:20px;background:var(--color);border-radius:50%;box-shadow:inset 0 -3px 5px #0005,inset 0 2px 3px #fff6;transition:scale .3s var(--spring)}
+#sides li.on .token{scale:1.18}
 .token.p1{border-radius:5px;transform:rotate(45deg) scale(.84)}
 .under{gap:4px;padding-top:2px}
-#whose{font-size:21px;line-height:1.25;color:var(--soft)}#whose.mine{color:var(--gold)}
+#whose{font:800 23px/1.2 var(--round);letter-spacing:-.01em;color:var(--soft)}#whose.mine{color:var(--gold);animation:mine .42s var(--spring)}
+@keyframes mine{from{transform:scale(.8);opacity:.3}}
+@media (prefers-reduced-motion:reduce){#whose.mine{animation:none}#sides li,.token{transition:none}}
 #say{min-height:2.7em;max-width:34ch;font-size:16px;color:#f6f1ff;text-wrap:balance}
 .tools{min-height:52px}.tools button{min-height:50px;padding:8px 26px;border-radius:16px}.tools:empty{display:none}
-@media (max-width:640px){body{padding:6px 6px 10px}#say{font-size:16px;min-height:2.7em}#whose{font-size:21px}}
+@media (max-width:640px){body{padding:6px 6px 10px}#say{font-size:16px;min-height:2.7em}#whose{font-size:23px}}
 @media (max-width:400px){#sides li{gap:5px;padding:7px 6px}#sides b,#sides i{font-size:14px}.token{width:14px;height:14px}}
 @media (max-width:340px){#sides{gap:6px}#sides li{gap:4px;padding:7px 5px}#sides b,#sides i{font-size:13px}}
 @media (max-height:480px) and (orientation:landscape){

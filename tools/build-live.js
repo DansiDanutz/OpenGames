@@ -10,4 +10,4 @@ await build({
   entryPoints: { app: path.join(LIVE, 'client/main.js') }, outdir: OUT, bundle: true, splitting: true, minify: true, format: 'esm', target: ['es2022', 'safari16'], legalComments: 'inline',
   chunkNames: '[name]-[hash]', banner: { js: '/* Built by tools/build-live.js. SPDX-License-Identifier: AGPL-3.0-only */' },
 });
-await build({ entryPoints: { app: path.join(LIVE, 'client/style.css') }, outdir: OUT, bundle: true, minify: true, external: ['/app/shell/letters/*'], target: ['safari16'] });
+await build({ entryPoints: { app: path.join(LIVE, 'client/style.css') }, outdir: OUT, bundle: true, minify: true, external: ['/kit/letters/*'], target: ['safari16'] });

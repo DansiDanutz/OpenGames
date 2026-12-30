@@ -123,6 +123,7 @@ try {
     });
     assert.deepEqual(inside, { origin: 'null', rtc: 'undefined', parent: 'blocked', storage: 'blocked', net: 'blocked' }, g.id);
     await page.waitForTimeout(700);
+    assert.match(await frame.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).join()), /Gabarito/, `${g.id} has its letters without internet`);
     await shot(page, `alone-${g.id}`);
     await giveUp(page);
     console.log(g.id, 'alone', Date.now() - from, 'ms');

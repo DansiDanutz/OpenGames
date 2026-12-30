@@ -140,4 +140,4 @@ For the iPhone and iPad, iOS 17 or newer: `pnpm pack-ios --server wss://play.exa
 `pnpm test` (engine, languages, series, session, live rooms and their leaderboards, nearby phones, server, notifications, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, two nearby phones with a Bluetooth of the test's own, and two friends with notifications and rematches; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
-The app and server: AGPL-3.0. The game kit (`kit/`) and the games: MIT. The pictures of the games in `server/covers` are taken from real matches by `tools/make-covers.js`. three.js: MIT. The Gabarito and Figtree letters: SIL Open Font License, `app/shell/letters/OFL.txt`.
+The app and server: AGPL-3.0. The game kit (`kit/`) and the games: MIT. The pictures of the games in `server/covers` are taken from real matches by `tools/make-covers.js`. three.js: MIT. The Gabarito and Figtree letters: SIL Open Font License, `kit/letters/OFL.txt`.
