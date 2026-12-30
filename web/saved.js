@@ -72,5 +72,6 @@ export async function wholePage(game) {
   map.textContent = inline(JSON.stringify({ imports: Object.fromEntries([...modules].map(([path, url]) => [`@${path}`, url])) }));
   const first = page.querySelector('script');              // web/game.js, which runs before anything else
   first.after(map);
+  if (language.now === 'ro') { const words = page.createElement('script'); words.textContent = inline(await textOf('/web/words-ro.js')); first.after(words); }
   return `<!doctype html>${page.documentElement.outerHTML}`;
 }

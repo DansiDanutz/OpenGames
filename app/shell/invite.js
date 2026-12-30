@@ -33,4 +33,4 @@ export function inviteText({ game, code, server, terms, name }) {
   const link = inviteLink({ game, code, server, terms, name });
   return `Play ${game.name} with me on OpenGames!\n${link ? `Tap to play: ${link}\n` : ''}Or type this code in the app: ${code}`;
 }
-export const whatsappUrl = (text) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+export const whatsappUrl = (text) => `https://wa.me/?text=${encodeURIComponent(globalThis.language?.invite(text) ?? text)}`;

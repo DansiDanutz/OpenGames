@@ -11,6 +11,7 @@ import { createMail } from './mail.js';
 import { startMatchServer } from './match-server.js';
 import { createPlay, joinPages } from './play.js';
 import { createSite } from './site.js';
+import { inLanguages } from './lang.js';
 import { counted, createStats } from './stats.js';
 import { createOffline } from './offline.js';
 import { startStun } from './stun.js';
@@ -44,7 +45,7 @@ if (DATA_DIR) {
 }
 const live = await createLive({ games, ranks: leaderboard?.live });
 const play = createPlay({ games, stunPort: STUN_PORT ? number('STUN_PORT', STUN_PORT, 65535) : null });
-const pages = joinPages(live.pages, createSite({ games, stats, ranked: leaderboard?.players, contact: accounts ? PRIVACY_CONTACT : null, ways: accounts?.ways }), play, createOffline({ play, live: live.pages }));
+const pages = joinPages(live.pages, inLanguages(createSite({ games, stats, ranked: leaderboard?.players, contact: accounts ? PRIVACY_CONTACT : null, ways: accounts?.ways })), play, createOffline({ play, live: live.pages }));
 const site = stats ? counted(pages, stats) : pages;
 const server = await startMatchServer({ port: number('PORT', PORT, 65535), host: HOST, proxies: number('TRUST_PROXY', TRUST_PROXY, 5), leaderboard, stats, site, accounts, live });
 const stun = STUN_PORT ? await startStun({ port: number('STUN_PORT', STUN_PORT, 65535), host: HOST }) : null;

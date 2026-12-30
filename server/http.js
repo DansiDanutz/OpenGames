@@ -1,4 +1,6 @@
 /* Over plain HTTP: GET /leaderboard?game=<id>, POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
+import { withLanguage } from './lang.js';
+
 const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096;
 const MAX_TICKETS = 200_000;
 const GAME = /^[a-z0-9-]{1,40}$/;
@@ -91,7 +93,7 @@ export function answerHttp(context) {
   if (action && accounts.has(action)) return takeAccount({ ...context, action }).catch(fail);
   if (site && req.method === 'GET') {
     try {
-      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, req.headers));
+      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, withLanguage(req.headers, url)));
     } catch (error) { return fail(error); }
   }
   if (!leaderboard) return reply(res, 404, { error: 'not_found' });
