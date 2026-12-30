@@ -262,6 +262,7 @@ async function reload(p, who) {
 for (const who of ['host', 'guest', 'both']) test(`a match goes on after a page was thrown away: ${who}`, async () => {
   const p = await pair({ stays: true, terms: { rounds: 3 } });
   await p.guest.session.play(inRound(p.guest, { type: 'cover', cells: 4 }));
+  await until(() => p.host.session.transcript().entries.length === 1);   // or the host ends the round first
   await p.host.session.play(solution(p.host));
   await until(() => p.guest.session.transcript().entries.length === 2);
   for (const side of who === 'both' ? ['host', 'guest'] : [who]) {
