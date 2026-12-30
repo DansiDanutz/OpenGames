@@ -38,8 +38,10 @@ export async function connect(rules, page) {
       ({ me: player, terms, players: names } = msg);
       setSound(msg.sound !== false);
       series = new Series(rules, { seed: msg.seed, terms });
+      for (const { player: by, move } of msg.past ?? []) series.play(by, move);   // a match that goes on after its page was gone
       computer = msg.solo ? createComputer(rules, series, 1 - player, { options: terms.options, seed: randomHex() }) : null;
       deal();
+      if (msg.past?.length) page.update({ view: series.view(player), by: 1 - series.seat(player), isAgain: true });
       app.send({ t: 'started', fingerprint: series.fingerprint() });
     },
     try(msg) {

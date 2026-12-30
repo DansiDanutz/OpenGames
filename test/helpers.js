@@ -5,8 +5,8 @@ import { Session, createIdentity } from '../app/shell/session.js';
 export const GAME = { id: 'shikaku', hash: 'a'.repeat(64) };
 export function tableFor(rules) {
   const t = { match: null, refusals: [], view: () => t.match.view(0) };
-  t.start = async ({ seed, terms }) => { t.match = new Series(rules, { seed, terms }); return t.match.fingerprint(); };
-  t.tryMove = async (player, move) => t.match.play(player, move);
+  t.start = async ({ seed, terms, past = [] }) => { t.match = new Series(rules, { seed, terms }); for (const { player, move } of past) t.match.play(player, move); return t.match.fingerprint(); };
+  t.tryMove = async (player, move) => { const out = t.match.play(player, move); return out.ended ? { ...out, score: out.ended.score } : out; };
   t.refused = (error) => t.refusals.push(error);
   return t;
 }

@@ -15,7 +15,7 @@ const GAME = { id: 'shikaku', hash: 'a'.repeat(64), options: OPTIONS.shikaku };
 /* The page's side of a match against the computer, as kit/ui.js does it. */
 function tableOf(rules, { pace = 1, change = (x) => x } = {}) {
   const t = { refusals: [], series: null, asked: 0 };
-  t.start = async ({ seed, terms, solo }) => { t.solo = solo; t.series = new Series(rules, { seed, terms }); t.computer = createComputer(rules, t.series, 1, { options: terms.options, seed: SEED }); return t.series.fingerprint(); };
+  t.start = async ({ seed, terms, solo, past = [] }) => { t.solo = solo; t.series = new Series(rules, { seed, terms }); for (const { player, move } of past) t.series.play(player, move); t.computer = createComputer(rules, t.series, 1, { options: terms.options, seed: SEED }); return t.series.fingerprint(); };
   t.tryMove = async (player, move) => { const { ended, ...out } = t.series.play(player, move); return { ...out, ...(ended ? { score: ended.score } : {}) }; };
   t.think = async () => { t.asked++; return change({ move: t.computer.move(), ms: pace }); };
   t.refused = (error) => t.refusals.push(error);
@@ -163,4 +163,21 @@ test('Shikaku: the computer takes about as long as a person, and solves at the e
     assert.equal(m.result().winner, 1);
     assert.ok(ms / 1000 > low && ms / 1000 < high, `${size}: ${ms / 1000} s`);
   }
+});
+
+test('a match alone goes on in a new page', async () => {
+  const s = soloFor(gemhold, { game: { ...GAME, id: 'gemhold', options: [{ id: 'size', default: '6', choices: [{ id: '6' }] }, { id: 'level', default: 'easy', choices: [{ id: 'easy' }] }] }, terms: { rounds: 3 } });
+  await s.session.open();
+  const me = createComputer(gemhold, s.table.series, 0, { options: s.started.terms.options, seed: '0a'.repeat(32) });
+  for (let n = 0; n < 4000 && (s.scores.length < 1 || s.entries.length < 12); n++) { const move = me.move(); if (move) s.session.play(move); await new Promise((r) => { setTimeout(r, 1); }); }
+  const kept = JSON.parse(JSON.stringify(s.session.saved())), before = s.table.series.fingerprint();
+  s.session.close();
+  assert.equal(s.session.saved(), null);
+  const again = soloFor(gemhold, { game: { ...GAME, id: 'gemhold', options: kept.terms.options ? [{ id: 'size', default: '6', choices: [{ id: '6' }] }, { id: 'level', default: 'easy', choices: [{ id: 'easy' }] }] : [] }, terms: kept.terms });
+  await again.session.open(kept);
+  assert.equal(again.table.series.fingerprint(), before);
+  assert.deepEqual([again.started.score, again.started.entries.length], [s.scores.at(-1), kept.entries.length]);
+  await playWell(gemhold, again);
+  assert.equal(again.failed, null);
+  assert.ok(again.over.result.score.some((n) => n === 2));
 });

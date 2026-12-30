@@ -249,6 +249,68 @@ test('odd messages about coming back end the match, and cost little', async () =
   await until(() => q.guest.failed);
 });
 
+/* A page that a phone threw away: only what it kept is left, as text. */
+async function reload(p, who) {
+  const old = p[who], kept = JSON.parse(JSON.stringify(old.session.saved())), side = { table: tableFor(shikaku), identity: old.identity, failed: null, over: null };
+  old.session.close();
+  old.wire.onClose();
+  side.session = new Session({ table: side.table, identity: old.identity, host: who === 'host', game: GAME, name: 'x', on: { failed: (r) => { side.failed = r; }, over: (o) => { side.over = o; }, started: (s) => { side.began = s; }, lost: () => {} } });
+  assert.equal(await side.session.goOn(kept), true);
+  p[who] = side;
+  return kept;
+}
+for (const who of ['host', 'guest', 'both']) test(`a match goes on after a page was thrown away: ${who}`, async () => {
+  const p = await pair({ stays: true, terms: { rounds: 3 } });
+  await p.guest.session.play(inRound(p.guest, { type: 'cover', cells: 4 }));
+  await until(() => p.host.session.transcript().entries.length === 1);   // or the host ends the round first
+  await p.host.session.play(solution(p.host));
+  await until(() => p.guest.session.transcript().entries.length === 2);
+  for (const side of who === 'both' ? ['host', 'guest'] : [who]) {
+    const other = side === 'host' ? 'guest' : 'host';
+    await reload(p, side);
+    assert.deepEqual([p[side].began.score, p[side].began.entries.length], [[1, 0], 2]);
+    if (who !== 'both') await until(() => p[other].lost);
+  }
+  // Both play on before there is a line, also the new page.
+  await p.guest.session.play(inRound(p.guest, { type: 'cover', cells: 8 }));
+  await p.host.session.play(inRound(p.host, { type: 'cover', cells: 3 }));
+  await again(p);
+  await until(() => p.host.session.transcript().entries.length === 4 && p.guest.session.transcript().entries.length === 4);
+  await p.guest.session.play(solution(p.guest));
+  await until(() => p.host.table.match.round === 2 && p.guest.table.match.round === 2);
+  await p.guest.session.play(solution(p.guest));
+  await until(() => p.host.over && p.guest.over);
+  assert.deepEqual([p.host.failed, p.guest.failed, p.guest.over.result], [null, null, { winner: 1, reason: 'solved', score: [1, 2] }]);
+  assert.deepEqual(p.host.over.transcript, p.guest.over.transcript);
+  assert.equal((await referee(p.host.over.transcript)).ok, true);
+  assert.equal(p.host.session.saved(), null, 'a match that is over is not kept');
+});
+test('a move that was on its way when the page went away arrives once', async () => {
+  let drop = false;
+  const p = await pair({ stays: true, tamper: (m) => (drop && m.t === 'entry' ? null : m) });
+  drop = true;
+  await p.guest.session.play(inRound(p.guest, { type: 'cover', cells: 4 }));
+  await until(() => p.host.session.transcript().entries.length === 1);
+  assert.equal(p.guest.session.saved().unseen.length, 1);
+  await reload(p, 'guest');
+  await until(() => p.host.lost);
+  await p.guest.session.play(inRound(p.guest, { type: 'cover', cells: 5 }));
+  await again(p);
+  await until(() => p.guest.session.transcript().entries.length === 2);
+  assert.deepEqual(p.guest.session.transcript().entries.map((e) => e.move.move.cells), [4, 5]);
+  assert.deepEqual([p.host.failed, p.guest.failed], [null, null]);
+});
+test('a kept match of somebody else, or one that was changed, is not taken up', async () => {
+  const p = await pair({ stays: true });
+  await p.host.session.play(inRound(p.host, { type: 'cover', cells: 4 }));
+  await until(() => p.host.session.saved().entries.length === 1);
+  const kept = p.host.session.saved(), make = (identity) => new Session({ table: tableFor(shikaku), identity, host: true, game: GAME, name: 'x', on: {} });
+  assert.equal(await make(await createIdentity()).goOn(kept), false);
+  const changed = structuredClone(kept);
+  changed.entries[0].move.move.cells = 5;
+  assert.equal(await make(p.host.identity).goOn(changed), false);
+});
+
 test('a long outage does not send more at once than the other side takes', async () => {
   const p = await pair({ stays: true });
   cutOff(p);

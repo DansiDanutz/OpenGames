@@ -10,17 +10,24 @@ const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (
 /* The table and `on` are those of Session. */
 export class Solo {
   #table; #on; #terms; #name; #sound; #pauseMs; #queue = Promise.resolve(); #timer = null; #isIdle = false; #idleMs = FIRST_MS; #done = false;
+  #seed = randomHex(); #entries = []; #score = [0, 0];
 
   constructor({ table, game, name, on, terms = {}, sound = true, pauseMs = PAUSE_MS }) {
     this.#table = table; this.#on = on; this.#name = cleanName(name); this.#sound = sound; this.#pauseMs = pauseMs;
     this.#terms = cleanTerms(game.options ?? [], { ...terms, ranked: false, ticket: null });
   }
 
-  async open() {
+  /* What a new page needs to go on with this match, or null when there is nothing to go on with. */
+  saved() { return this.#done ? null : { seed: this.#seed, terms: this.#terms, entries: this.#entries.slice(), score: this.#score }; }
+
+  /* kept: what `saved` gave to a page that is gone. */
+  async open(kept = null) {
+    if (kept) { this.#seed = kept.seed; this.#terms = kept.terms; this.#entries = kept.entries.slice(); this.#score = kept.score; }
     const players = [{ name: this.#name }, { name: 'Computer' }], terms = this.#terms;
-    try { await this.#table.start({ seed: randomHex(), me: ME, players, terms, sound: this.#sound, solo: true }); } catch (error) { this.#fail(error.message); return; }
+    try { await this.#table.start({ seed: this.#seed, me: ME, players, terms, sound: this.#sound, solo: true, past: this.#entries }); } catch (error) { this.#fail(error.message); return; }
     if (this.#done) return;
-    this.#on.started?.({ me: ME, players, terms });
+    this.#on.started?.({ me: ME, players, terms, score: this.#score, entries: this.#entries });
+    this.#on.changed?.();
     this.#next(FIRST_MS);
   }
 
@@ -30,7 +37,7 @@ export class Solo {
       const out = await this.#table.tryMove(ME, move);
       if (this.#done) return;
       if (!out.ok) { this.#table.refused(out.error); return; }
-      this.#accept(ME, out);
+      this.#accept(ME, move, out);
       if (this.#isIdle) this.#next(this.#idleMs);
     });
   }
@@ -55,9 +62,12 @@ export class Solo {
     const out = await this.#table.tryMove(COMPUTER, move);
     if (this.#done) return;
     if (!out.ok) this.#fail(`The computer player made a move the rules do not allow (${out.error}).`);
-    else this.#accept(COMPUTER, out);
+    else this.#accept(COMPUTER, move, out);
   }
-  #accept(player, out) {
+  #accept(player, move, out) {
+    this.#entries.push({ player, move });
+    if (out.score) this.#score = out.score;
+    this.#on.changed?.();
     this.#on.entry?.({ player });
     if (out.score) { this.#isIdle = false; this.#on.ended?.({ score: out.score }); this.#next(this.#pauseMs); }
     if (!out.result) return;
