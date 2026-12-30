@@ -1,4 +1,5 @@
 @import "/kit/turns.css";
+:root{--page:radial-gradient(110% 70% at 80% 5%,#173a8c,transparent),radial-gradient(100% 60% at 10% 100%,#0d4a5c,transparent),#03061a}
 /* The board stays where it is when the button comes and goes. */
 .tools:empty{display:flex}
 #sides i{font-size:14px}

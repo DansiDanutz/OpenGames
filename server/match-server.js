@@ -5,11 +5,12 @@ import { WebSocketServer } from 'ws';
 import { createServer } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
 import { createTickets, answerHttp } from './http.js';
+import { cleanAlert } from './push.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LIMITS = { maxBytes: 26 * 1024, perSecond: 80, bytesPerSecond: 64 * 1024, buffered: 256 * 1024, perAddress: 20, opensPerMinute: 60,
   waitMs: 60 * 60 * 1000, findMs: 10 * 60 * 1000, awayMs: 10 * 60 * 1000, seatMs: 60 * 1000, againMs: 5000, roomMs: 12 * 60 * 60 * 1000, pairMs: 4 * 60 * 60 * 1000, joinTries: 10, invitesPerAddress: 20, pingMs: 30 * 1000, minuteMs: 60 * 1000,
-  quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 1500, accountsPerMinute: 20, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
+  ringMs: 60 * 1000, rings: 10, quietMs: 20 * 1000, resultsPerMinute: 10, readsPerMinute: 120, pagesPerMinute: 6000, accountsPerMinute: 20, pointsPerMinute: 60, findsPerMinute: 30, bodyMs: 25_000, playedMs: 60 * 1000 };
 const CODE_LENGTH = 8;
 const BACK = /^[A-Z2-9]{8}\.[0-9a-f-]{36}$/;          // the code of a room and the secret of a seat
 const PUB = /^[0-9a-f]{64}$/;
@@ -28,7 +29,7 @@ export function addressKey(ip) {
 }
 
 /* proxies: how many trusted proxies stand in front of this server. */
-export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null, live = null } = {}) {
+export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, limits = {}, leaderboard = null, stats = null, site = null, accounts = null, live = null, push = null } = {}) {
   const L = { ...LIMITS, ...limits };
   const rooms = new Map();                             // code -> room
   const queues = new Map();                            // game@hash -> waiting player
@@ -45,8 +46,8 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   const addressOf = (req) => addressKey((proxies > 0 && String(req.headers['x-forwarded-for'] || '').split(',').at(-proxies)?.trim()) || req.socket.remoteAddress);
   const seen = (address) => {
     const now = Date.now(), old = addresses.get(address);
-    const a = old ?? { address, count: 0, invites: 0, opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, finds: 0, since: now };
-    if (now - a.since > L.minuteMs) Object.assign(a, { opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, finds: 0, since: now });
+    const a = old ?? { address, count: 0, invites: 0, opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, points: 0, finds: 0, since: now };
+    if (now - a.since > L.minuteMs) Object.assign(a, { opens: 0, tries: 0, results: 0, reads: 0, pages: 0, accounts: 0, points: 0, finds: 0, since: now });
     addresses.set(address, a);
     return a;
   };
@@ -59,7 +60,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   }
   /* A room holds two players for as many matches as they like, and outlives their connections: a phone that shows
      another app cuts its own. `back` proves whose seat it is. */
-  const emptySeat = () => ({ ws: null, back: null, pub: null, address: null, wants: null, timer: null });
+  const emptySeat = () => ({ ws: null, alert: null, rang: {}, rings: 0, back: null, pub: null, address: null, wants: null, timer: null });
   function openRoom(ws, key, isInvite = true) {
     const code = newCode();
     const room = { code, key, seats: [emptySeat(), emptySeat()], epoch: 0, match: 0, began: 0, born: Date.now(), ticket: null, address: isInvite ? ws.og.address : null, timer: null, away: null, played: null, soon: null };
@@ -72,7 +73,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   function sit(room, i, ws) {
     const seat = room.seats[i];
     if (seat.ws && seat.ws !== ws) { const old = seat.ws; old.og.room = null; tell(old, { t: 'taken' }); old.close(1000); hush(old); }
-    Object.assign(seat, { ws, back: seat.back ?? `${room.code}.${randomUUID()}`, pub: seat.pub ?? ws.og.pub, address: ws.og.address, wants: null });
+    Object.assign(seat, { ws, back: seat.back ?? `${room.code}.${randomUUID()}`, pub: seat.pub ?? ws.og.pub, address: ws.og.address, wants: null, alert: ws.og.alert ?? seat.alert });
     ws.og.room = room; ws.og.seat = i;
     clearTimeout(seat.timer);
     mind(room);
@@ -81,10 +82,32 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   /* A room nobody comes back to ends: after the two have met both must be there, before that one is enough. */
   function mind(room) {
     clearTimeout(room.away);
+    if (isCalled(room)) return;
     const empty = room.seats.filter((s) => !s.ws).length;
     if (empty < (room.epoch ? 1 : 2)) return;
     room.away = setTimeout(() => closeRoom(room, 'expired'), L.awayMs);
     room.away.unref();
+  }
+  /* A host who is told when the friend comes need not look at the page, so that room waits for as long as a room may. */
+  const isCalled = (room) => !room.epoch && !!room.seats[0].alert;
+  const isLooking = ({ ws }) => !!ws && !ws.og.isHidden;
+  /* Tells the device of a player who looks at something else, if that player asked for it. Says whether it did. */
+  function ring(room, i, why) {
+    const seat = room.seats[i], note = seat.alert?.[why], now = Date.now();
+    if (!note || isLooking(seat)) return false;
+    if (now - (seat.rang[why] ?? 0) < L.ringMs) return true;
+    if (seat.rings >= L.rings) return false;
+    seat.rang[why] = now; seat.rings += 1;
+    push.send(seat.alert.to, { ...note, tag: 'room', url: `/play/${room.key.split('@')[0]}#room` });
+    return true;
+  }
+  /* The friend is here. The first match waits until the host looks: nobody should lose a race while in a chat. */
+  function arrive(room) {
+    const [host, friend] = room.seats;
+    if (isLooking(host)) { introduce(room, true); return; }
+    const isTold = ring(room, 0, 'arrived');
+    if (host.ws) tell(host.ws, { t: 'arrived' });
+    if (friend.ws) tell(friend.ws, { t: 'waiting', isTold });
   }
   /* A friend who never met the host makes room for another. */
   function freeSeat(room) {
@@ -113,9 +136,14 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     if (room.address) seen(room.address).invites -= 1;
     for (const { ws } of room.seats) if (ws) { ws.og.room = null; tell(ws, { t: why }); hush(ws); }
   }
+  /* Rooms that wait for hours without their host must not keep the people of one address from opening another. */
+  function closeOldest(address) {
+    for (const room of rooms.values()) if (room.address === address && !room.epoch && room.seats[0].alert && room.seats.every((s) => !s.ws)) { closeRoom(room, 'expired'); return; }
+  }
   /* Tells both players to connect to each other: for a new match, or again for the one they are playing. */
   function introduce(room, isNew) {
     const [a, b] = room.seats;
+    if (!room.epoch) room.born = Date.now();             // the wait for the friend does not shorten their evening
     room.epoch += 1;
     a.wants = b.wants = null;
     expire(room, Math.min(L.pairMs, room.born + L.roomMs - Date.now()));
@@ -154,12 +182,16 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
       room.soon = setTimeout(() => { if (room.seats.every((s) => s.ws && s.wants === what)) introduce(room, isNew); }, wait);
       room.soon.unref();
     }
-    else if (peer.ws) tell(peer.ws, { t: what });
+    else {
+      if (peer.ws) tell(peer.ws, { t: what });
+      if (what === 'again') ring(room, 1 - ws.og.seat, 'again');
+    }
   }
 
   const actions = {
     create(ws, msg) {
       if (isBusy(ws, msg)) return bad(ws);
+      if (seen(ws.og.address).invites >= L.invitesPerAddress) closeOldest(ws.og.address);
       if (seen(ws.og.address).invites >= L.invitesPerAddress) return tell(ws, { t: 'error', error: 'too_many' });
       return openRoom(ws, msg.key);
     },
@@ -172,9 +204,10 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
         return undefined;
       }
       const had = room.seats[1 - i].wants;
+      ws.og.isHidden = msg.hidden === true;              // a page may come back by itself behind another app
       sit(room, i, ws);
       const peer = other(ws);
-      if (!room.epoch) return peer.ws ? introduce(room, true) : i === 1 && tell(ws, { t: 'waiting' });
+      if (!room.epoch) return peer.ws ? arrive(room) : i === 1 && tell(ws, { t: 'waiting' });
       if (peer.ws) tell(peer.ws, { t: 'here' }); else tell(ws, { t: 'away' });
       return had && tell(ws, { t: had });
     },
@@ -182,12 +215,14 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
       if (isBusy(ws, msg)) return bad(ws);
       const room = rooms.get(String(msg.code || '').toUpperCase());
       if (!room || room.key !== msg.key || room.seats[1].back) {
-        tell(ws, { t: 'error', error: 'no_match' });
+        /* A friend may type the code on the page of another game: then the answer names the right one. */
+        const [game] = room && !room.seats[1].back ? room.key.split('@') : [];
+        tell(ws, { t: 'error', error: 'no_match', ...(game && game !== msg.key.split('@')[0] && { game }) });
         if (++seen(ws.og.address).tries >= L.joinTries) ws.close(1008);
         return undefined;
       }
       sit(room, 1, ws);
-      return room.seats[0].ws ? introduce(room, true) : tell(ws, { t: 'waiting' });
+      return arrive(room);
     },
     find(ws, msg) {
       if (isBusy(ws, msg)) return bad(ws);
@@ -199,12 +234,28 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
         stopWaiting(first);
         const room = openRoom(first, msg.key, false);
         sit(room, 1, ws);
+        ring(room, 0, 'arrived');
         return introduce(room, true);
       }
       ws.og.queue = msg.key; queues.set(msg.key, ws);
       ws.og.timer = setTimeout(() => { stopWaiting(ws); tell(ws, { t: 'expired' }); }, L.findMs);
       ws.og.timer.unref();
       return tell(ws, { t: 'searching' });
+    },
+    /* This player agreed to a notification, or no longer wants one. */
+    alert(ws, msg) {
+      const alert = push && msg.to ? cleanAlert(msg) : null, { room, seat } = ws.og;
+      ws.og.alert = alert;
+      if (!room) return;
+      room.seats[seat].alert = alert;
+      if (seat === 0 && !room.epoch) expire(room, room.born + (alert ? L.roomMs : L.waitMs) - Date.now());
+      mind(room);
+    },
+    /* Whether the player sees the page. Only pages in a browser say so. */
+    look(ws, msg) {
+      const { room, seat } = ws.og;
+      ws.og.isHidden = msg.hidden === true;
+      if (room && !room.epoch && seat === 0 && !ws.og.isHidden && room.seats[1].ws) introduce(room, true);
     },
     link: (ws, msg) => want(ws, msg, 'link', false),
     again: (ws, msg) => want(ws, msg, 'again', true),
@@ -245,7 +296,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     const address = addressOf(req), from = seen(address);
     if (from.count >= L.perAddress || ++from.opens > L.opensPerMinute || from.tries >= L.joinTries) { ws.terminate(); return; }
     from.count++;
-    ws.og = { address, pub: null, room: null, seat: 0, queue: null, timer: null, quiet: null, alive: true };
+    ws.og = { address, pub: null, alert: null, isHidden: false, room: null, seat: 0, queue: null, timer: null, quiet: null, alive: true };
     hush(ws);                                            // somebody who only connects is not a player
     let second = 0, used = 0, bytes = 0;
     ws.on('pong', () => { ws.og.alive = true; });
@@ -273,7 +324,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     else wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   live?.hub.start();
-  http.on('request', (req, res) => answerHttp({ req, res, from: seen(addressOf(req)), limits: L, tickets, leaderboard, site, accounts }));
+  http.on('request', (req, res) => answerHttp({ req, res, from: seen(addressOf(req)), limits: L, tickets, leaderboard, site, accounts, push }));
   const ping = setInterval(() => {
     tickets.sweep();
     for (const [key, a] of addresses) if (!a.count && !a.invites && Date.now() - a.since > L.minuteMs) addresses.delete(key);

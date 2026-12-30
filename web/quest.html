@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/web/language.js"></script>
+<title>OpenGames</title>
+<link rel="stylesheet" href="/table/shikaku/style.css">
+<link rel="stylesheet" href="/web/quest.css">
+<link rel="manifest" href="/web/manifest.json">
+<link rel="icon" href="/web/icon-192.png">
+<link rel="apple-touch-icon" href="/web/icon-192.png">
+<meta name="theme-color" content="#070b18">
+</head>
+<body>
+<main id="map" hidden>
+  <header><a class="back" href="/play">Back to games</a><span><button type="button" data-language hidden></button> <button id="sound" type="button" aria-pressed="true">Sound on</button></span></header>
+  <h1>Shikaku Quest</h1>
+  <p class="how">Split the board into rectangles. Each holds one number, and that number is its size.</p>
+  <p id="total"></p>
+  <section class="today"><div><h2 id="dayTitle"></h2><p id="dayText"></p></div><button id="day" type="button" class="main"></button></section>
+  <div class="ways"><button id="next" type="button"></button><button id="endless" type="button">Endless boards</button><a class="button" href="/play/shikaku">Race a friend</a></div>
+  <div id="worlds"></div>
+</main>
+<main id="play" hidden>
+  <h1 id="name" tabindex="-1"></h1>
+  <div class="chips"><p><b id="time">00:00</b><span>Time</span></p><p><b id="moves">0</b><span>Moves</span></p><p><b id="left">0</b><span>Left</span></p></div>
+  <div class="fit"><div id="board" role="application" tabindex="0" aria-label="Shikaku board. Move with the arrow keys. Press Space to start a rectangle and Space again to finish it. Backspace removes a rectangle."></div></div>
+  <div class="under"><div class="tools"><button id="undo" type="button">Undo</button><button id="hint" type="button">Hint</button><button id="clear" type="button">Clear</button><button id="leave" type="button">All boards</button></div>
+  <p id="say" role="status"></p></div>
+</main>
+<dialog id="won" aria-labelledby="wonTitle">
+  <h2 id="wonTitle"></h2>
+  <p id="stars"></p>
+  <dl id="points"></dl>
+  <p id="earned" hidden></p>
+  <p id="best"></p>
+  <button id="onward" type="button" class="main"></button>
+  <div class="tools"><button id="again" type="button">Play again</button><button id="tell" type="button">Share on WhatsApp</button><button id="home" type="button">All boards</button></div>
+</dialog>
+<script type="module" src="/web/quest.js"></script>
+</body>
+</html>

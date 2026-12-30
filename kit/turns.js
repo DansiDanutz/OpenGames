@@ -20,6 +20,7 @@
      buttons: [{ label(t), isShown(t), press(t) }],                    (optional)
      say(t), score(t, seat), describe(t, cell), over(t, result)        words
    }
+   t.rest(seat, i) is a place beside the board for pieces that are out of the game.
    Cells are numbered row by row, as in the rules; t.spot(cell, y) is where one lies in the world. */
 import { THREE, createBoard, isCalm } from './board3d.js';
 import * as sound from './sound.js';
@@ -32,7 +33,7 @@ const make = (tag, className, text = '') => Object.assign(document.createElement
 
 export async function playTurns(connect, rules, game) {
   const field = $('board'), board = createBoard(field, game.look), top = game.look?.top ?? 0.08;
-  let names = [], isOn = false, isSent = false, heard = null, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null;
+  let names = [], isOn = false, isSent = false, heard = null, busy = 0, epoch = 0, jobs = Promise.resolve(), aimed = null, held = null, cursor = 0, marks = [], table = null, wasMine = false, usesKeys = false, wasNarrow = null, wasTall = null;
 
   const flip = (cell) => (game.isTurned && t.me === 1 ? t.n * t.n - 1 - cell : cell);
   const isNarrow = () => field.clientWidth <= NARROW;
@@ -47,16 +48,27 @@ export async function playTurns(connect, rules, game) {
     /* Takes a piece away and keeps its material for the others. */
     lose: (node) => { node?.removeFromParent(); board.redraw(); },
     refresh,
+    /* A place beside the board for what is out of the game: mine near me, theirs across. There is room for twelve. */
+    rest(seat, i, y = -0.3) {
+      const side = (seat === t.me ? 1 : -1) * (t.n / 2 + 0.92), along = (i - 5.5) * Math.min(0.56, t.n / 12);
+      return board.isTall ? new THREE.Vector3(along, y, side) : new THREE.Vector3(side + Math.sign(side) * 0.2, y, along);
+    },
   };
 
   /* ---- marks on the board */
   const flat = (geometry, color, opacity) => { const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })); mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = 3; return mesh; };
+  const BREATHES = ['go', 'ring', 'take', 'win'];
   function markOf({ cell, kind }) {
-    const mesh = kind === 'go' ? flat(new THREE.CircleGeometry(0.18, 28), game.look?.mark ?? MARK.go, 0.95)
-      : flat(new THREE.RingGeometry(kind === 'last' ? 0.44 : 0.4, 0.49, 40), kind === 'ring' ? game.look?.mark ?? MARK.ring : MARK[kind], kind === 'last' ? 0.35 : 0.95);
+    const color = kind === 'go' || kind === 'ring' ? game.look?.mark ?? MARK[kind] : MARK[kind], mesh = new THREE.Group();
+    mesh.add(kind === 'go' ? flat(new THREE.CircleGeometry(0.17, 28), color, 0.95)
+      : flat(new THREE.RingGeometry(kind === 'last' ? 0.44 : 0.4, 0.49, 40), color, kind === 'last' ? 0.35 : 0.95));
+    if (BREATHES.includes(kind)) mesh.add(board.halo(color, kind === 'go' ? 0.8 : 1.35, 0.35));
     mesh.position.copy(t.spot(cell, top));
+    mesh.userData.breathes = BREATHES.includes(kind);
     return board.add(mesh);
   }
+  /* What can be tapped breathes, so the eye finds it. */
+  board.onAir((s) => { for (const mark of marks) if (mark.userData.breathes) mark.scale.setScalar(1 + 0.07 * Math.sin(s * 4)); });
   function drawMarks() {
     marks.forEach(board.remove);
     const focus = isOn && usesKeys && field.matches(':focus-visible') ? [{ cell: cursor, kind: 'aim' }] : [];
@@ -165,13 +177,18 @@ export async function playTurns(connect, rules, game) {
   for (const type of ['focus', 'blur']) field.addEventListener(type, () => t.view && drawMarks());
 
   function build() {
-    marks = []; aimed = held = null; wasNarrow = isNarrow();
+    marks = []; aimed = held = null; wasNarrow = isNarrow(); wasTall = board.isTall;
     board.setSize(t.n);
     game.build(t);
   }
-  function drawAgain() { game.reset?.(t); build(); }
+  /* A new drawing ends every movement. When the board was still turning into place, it starts that again: it would stay crooked. */
+  function drawAgain() {
+    const isTurning = board.world.rotation.y !== 0;
+    game.reset?.(t); build();
+    if (isTurning) board.intro();
+  }
   /* A phone that was turned round gets its figures drawn again. */
-  new ResizeObserver(() => { if (t.view && !busy && isNarrow() !== wasNarrow) { drawAgain(); refresh(); } }).observe(field);
+  new ResizeObserver(() => { if (t.view && !busy && (isNarrow() !== wasNarrow || board.isTall !== wasTall)) { drawAgain(); refresh(); } }).observe(field);
 
   /* What happens is shown one after the other, also when it arrives faster than that. */
   function queue(job) {
@@ -180,7 +197,7 @@ export async function playTurns(connect, rules, game) {
     jobs = jobs.then(async () => { if (mine !== epoch) return; try { await job(); } catch (error) { console.error(error); if (mine === epoch) drawAgain(); } finally { if (mine === epoch) busy -= 1; } });
     return jobs.then(() => { if (mine === epoch) refresh(); });
   }
-  field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine() });
+  field.inspect = () => ({ view: t.view, me: t.me, isMine: t.isMine(), isLevel: board.world.rotation.y === 0 });
   field.pointAt = (cell) => { const d = flip(cell); return field.pointOf(Math.floor(d / t.n), d % t.n); };
 
   heard = document.body.appendChild(make('p', 'heard'));

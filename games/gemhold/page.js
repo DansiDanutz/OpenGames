@@ -2,6 +2,7 @@
 import * as rules from './rules.js';
 import { connect } from '/kit/ui.js';
 import { THREE, bounce, createBoard, gloss } from '/kit/board3d.js';
+import { speckle } from '/kit/scenery.js';
 import * as sound from '/kit/sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,21 +16,40 @@ const myTurn = () => playing && view.turn === me;
 /* ---- the field in 3D */
 const REPEAT = THREE.RepeatWrapping;
 const PLAYERS = ['#ff8a00', '#0a7dff'];
-const board = createBoard($('board'), { floor: '#120c22' });
+const GROUND = speckle('#8f7cc4', '#2b1f4c', { coarse: 5, fine: 60, strength: 1.1 });
+/* Crystals that grow out of the cave around the field. */
+function crystals(b, group) {
+  const far = b.n / 2 + 1.1, shape = new THREE.CylinderGeometry(0.13, 0.2, 0.7, 6), tip = new THREE.ConeGeometry(0.13, 0.26, 6);
+  const glass = ['#b04dff', '#ff4fa8', '#3fb8ff', '#7cff9a'].map((color) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.4, roughness: 0.1, clearcoat: 1, flatShading: true }));
+  for (let i = 0; i < 18; i++) {
+    const side = i % 4, along = (((i * 0.618) % 1) - 0.5) * (b.n + 2.5), out = far + ((i * 0.37) % 1) * 1.6, cluster = new THREE.Group(), light = b.halo(glass[i % 4].color, 2.2, 0.3);
+    for (let k = 0; k < 4; k++) {
+      const one = new THREE.Group(), body = new THREE.Mesh(shape, glass[i % 4]), top = new THREE.Mesh(tip, glass[i % 4]);
+      body.position.y = 0.3; top.position.y = 0.78; body.castShadow = top.castShadow = true;
+      one.add(body, top);
+      one.rotation.set(Math.sin(i + k * 2) * 0.5, k, Math.cos(i * 2 + k * 2) * 0.5); one.scale.setScalar(k ? 0.45 + ((i * k * 0.31) % 1) * 0.35 : 0.9);
+      cluster.add(one);
+    }
+    light.position.y = 0.06; cluster.add(light);
+    cluster.position.set(...(side < 2 ? [along, -0.42, side ? out : -out] : [side === 2 ? out + 0.2 : -out - 0.2, -0.42, along]));
+    group.add(cluster);
+  }
+}
+const board = createBoard($('board'), { floor: '#120c22', place: 'cave', trim: '#c98bff', studs: '#ffe2a0', decor: crystals });
 let gemMeshes = [], drawn = 0, marks = [];
 /* Three gems that differ in shape, not only in colour. */
 const GEM = {
   1: () => new THREE.Mesh(new THREE.IcosahedronGeometry(0.23, 1), gem('#ff2f9e')),
-  2: () => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 3), gem('#63c800')); return m; },
+  2: () => { return new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.42, 3), gem('#4fd400')); },
   3: () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.27), gem('#9a35ff')); m.scale.y = 1.25; return m; },
 };
-const gem = (color) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.12, roughness: 0.04, metalness: 0.1, clearcoat: 1, iridescence: 0.35, iridescenceIOR: 1.6, flatShading: true, envMapIntensity: 2.4 });
+const gem = (color) => new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.38, roughness: 0.04, metalness: 0.1, clearcoat: 1, iridescence: 0.35, iridescenceIOR: 1.6, flatShading: true, envMapIntensity: 2.4 });
 function pattern(player) {
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
-  g.strokeStyle = '#c9c9c9'; g.lineWidth = 9;
+  g.strokeStyle = '#cfcfcf'; g.lineWidth = 6;
   g.beginPath();
-  if (player) for (const x of [-32, 0, 32, 64]) { g.moveTo(x, 64); g.lineTo(x + 64, 0); } else g.arc(32, 32, 18, 0, 7);
+  if (player) for (const x of [-32, 0, 32, 64]) { g.moveTo(x, 64); g.lineTo(x + 64, 0); } else { g.arc(32, 32, 17, 0, 7); g.moveTo(39, 32); g.arc(32, 32, 7, 0, 7); }
   g.stroke();
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -41,8 +61,8 @@ function buildField() {
   drawn = 0; marks = [];
   gemMeshes = gems.map((kind, i) => {
     const r = Math.floor(i / n), c = i % n, home = i === 0 ? 0 : i === n * n - 1 ? 1 : -1;
-    const tile = board.slab({ r0: r, c0: c, r1: r, c1: c }, { height: 0.14, gap: 0.06, radius: 0.05,
-      material: new THREE.MeshPhysicalMaterial({ color: home < 0 ? '#35285c' : PLAYERS[home], roughness: 0.5, clearcoat: 0.4, emissive: home < 0 ? '#000' : PLAYERS[home], emissiveIntensity: 0.25 }) });
+    const tile = board.slab({ r0: r, c0: c, r1: r, c1: c }, { height: 0.14, gap: 0.06, radius: 0.05, grain: i,
+      material: new THREE.MeshPhysicalMaterial({ map: GROUND, color: home < 0 ? '#7d6bb0' : PLAYERS[home], roughness: 0.5, clearcoat: 0.6, emissive: home < 0 ? '#000' : PLAYERS[home], emissiveIntensity: 0.25 }) });
     board.add(tile);
     if (owner[i] === ROCK) {
       const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshStandardMaterial({ color: '#8d8798', roughness: 0.95, flatShading: true }));
@@ -53,7 +73,8 @@ function buildField() {
       board.add(rock);
     }
     if (!kind) return null;
-    const mesh = GEM[kind]();
+    const mesh = GEM[kind](), light = board.halo(['#ff5fb4', '#8dff4a', '#b76bff'][kind - 1], 1, 0.4);
+    light.position.copy(board.at(r, c, 0.07)); board.add(light);
     mesh.position.copy(board.at(r, c, 0.36)); mesh.castShadow = true;
     return board.add(mesh);
   });
@@ -71,8 +92,9 @@ function buildBlock(b) {
   board.tween(300, (t) => { mesh.position.y = y + (1 - t) * 1.6; mesh.scale.setScalar(0.85 + 0.15 * t); }, { curve: bounce });
   sound.play('place', pan);
   board.burst(middle, { color: PLAYERS[b.player], count: 16 + w * d * 4, speed: 2.2 });
-  if (held.length) sound.play('gem', pan);
-  for (const m of held) board.burst(m.position.clone(), { color: '#ffffff', count: 14, speed: 1.6, size: 0.12 });
+  if (held.length) { sound.play('gem', pan); board.shout(`+${held.length}`, middle, { color: b.player ? '#8ccaff' : '#ffc25c', size: 34 + held.length * 5 }); }
+  if (w * d > 3) { board.shake(0.05 + w * d * 0.008); board.ripple(middle.clone().setY(0.2), PLAYERS[b.player], Math.max(w, d)); }
+  for (const m of held) board.burst(m.position.clone(), { color: '#ffffff', count: 18, speed: 1.9, size: 0.13 });
 }
 function drawBlocks() {
   for (; drawn < view.blocks.length; drawn++) buildBlock(view.blocks[drawn]);

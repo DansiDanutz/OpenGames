@@ -6,7 +6,7 @@ import * as avioane from '../games/avioane/rules.js';
 import * as shikaku from '../games/shikaku/rules.js';
 import { DT } from '../live/shared/config.js';
 import { createCatalogue } from '../live/server/games.js';
-import { choosePair } from '../live/server/duel.js';
+import { choosePair } from '../live/server/pair.js';
 import { cleanName, isRoomCode, makeRoomCode, parseMessage } from '../live/server/protocol.js';
 import { Room } from '../live/server/room.js';
 
@@ -214,4 +214,22 @@ test('one lone player without bots is told why a game for two does not start', (
   room.handle(0, { t: 'bots', n: 0 }); room.handle(0, { t: 'start' });
   assert.equal(room.phase, 'lobby');
   assert.ok(ann.last('note'));
+});
+test('the end of a round says who really played, and against how many people', () => {
+  const { room, members, run } = open('shikaku', 3);
+  room.handle(0, { t: 'bots', n: 0 });
+  room.handle(0, { t: 'start' });
+  const { puzzle } = members[0].last('round').view, rects = shikaku.solve(puzzle);
+  play(room, 1, { type: 'cover', cells: 3 });
+  play(room, 0, { type: 'solve', rects });
+  run(1, () => room.phase === 'end');
+  assert.deepEqual(members.map((m) => [m.last('end').played, m.last('end').people]), [[true, 1], [true, 1], [false, 2]]);
+  const { id } = members[0].last('end');
+  room.handle(0, { t: 'sync' });
+  assert.equal(members[0].last('end').id, id, 'told again, it is the same round');
+  run(8, () => room.round === 2);
+  play(room, 0, { type: 'solve', rects: shikaku.solve(members[0].last('round').view.puzzle) });
+  run(1, () => room.phase === 'end');
+  assert.notEqual(members[0].last('end').id, id);
+  assert.deepEqual(members.map((m) => m.last('end').played), [true, false, false]);
 });

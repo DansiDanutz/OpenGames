@@ -20,13 +20,25 @@ function cellList(piece) {
   return cells && !fleet.some((p) => p !== piece && cellsOf(p)?.some((i) => cells.includes(i))) ? { cells, ok: true } : { cells: cells ?? [], ok: false };
 }
 /* ---- the two seas in 3D */
-const boards = { mine: createBoard($('mine'), { floor: '#06283d', frame: '#c9a35a' }), theirs: createBoard($('theirs'), { floor: '#06283d', frame: '#c9a35a' }) };
+const HARBOUR = { floor: '#06283d', frame: '#c9a35a', place: 'sea', trim: '#7fe0ff', studs: '#ffe2a0' };
+const boards = { mine: createBoard($('mine'), { ...HARBOUR }), theirs: createBoard($('theirs'), { ...HARBOUR }) };
 const drawn = { mine: new Map(), theirs: new Map() };
 let flames = [], waves = [];
+/* A flame flickers and its smoke climbs. */
+function burn({ node, seed }, t) {
+  node.rotation.y = seed;
+  node.children.forEach((x, i) => {
+    if (!x.userData.isSmoke) { x.scale.y = 0.85 + 0.25 * Math.sin(t * 9 + seed + i); x.rotation.y = t * 2; return; }
+    const part = (t * 0.45 + i / 3 + seed * 0.13) % 1;
+    x.position.set(part * 0.35, 0.5 + part * 1.2, -part * 0.25); x.scale.setScalar(0.5 + part * 1.7); x.material.opacity = 0.42 * (1 - part);
+  });
+}
+const spin = (node, t) => { if (!node.userData.isDown) node.children.forEach((x) => { if (x.userData.isBlade) x.rotation.z = t * 26; }); };
 for (const board of Object.values(boards)) {
   board.onFrame((t) => {
     for (const wave of waves) if (wave.board === board) wave.run(t);
-    for (const f of flames) if (f.board === board) { f.node.scale.set(1, 0.85 + 0.25 * Math.sin(t * 9 + f.seed), 1); f.node.rotation.y = t * 2 + f.seed; }
+    for (const f of flames) if (f.board === board) burn(f, t);
+    for (const [k, node] of drawn[board === boards.mine ? 'mine' : 'theirs']) if (/^[pd]/.test(k)) spin(node, t);
   });
 }
 function buildSeas() {
@@ -217,7 +229,9 @@ function boom(side, { cell, says }) {
   if (says === 'miss' || says === 'near') {
     sound.play('splash', pan);
     board.burst(p, { color: '#bfe8ff', count: 34, speed: 2.4, size: 0.14, up: 1.3 });
-    board.ripple(spot(board, cell, 0.1));
+    board.burst(p, { color: '#ffffff', count: 18, speed: 1.1, size: 0.5, ms: 900, up: 2.2, isSmoke: true });
+    board.ripple(spot(board, cell, 0.1)); board.ripple(spot(board, cell, 0.12), '#ffffff', 0.5);
+    if (says === 'near') board.shout('Near!', p, { color: '#ffd35a', size: 28 });
     return;
   }
   const isDown = says === 'down';
@@ -226,6 +240,8 @@ function boom(side, { cell, says }) {
   board.flash(spot(board, cell, 1), '#ff9a3c', isDown ? 90 : 40);
   board.burst(p, { color: '#ff8a1f', count: isDown ? 120 : 56, speed: isDown ? 4.6 : 3, size: 0.24 });
   board.burst(p, { color: '#fff0b0', count: isDown ? 50 : 20, speed: 2, size: 0.18 });
+  board.burst(p, { color: '#2a2228', count: isDown ? 40 : 16, speed: isDown ? 1.6 : 0.9, size: isDown ? 0.8 : 0.5, ms: isDown ? 1900 : 1100, gravity: -0.8, isSmoke: true });
+  board.shout(isDown ? 'Down!' : 'Hit!', p, { color: isDown ? '#ff6a4a' : '#ffb347', size: isDown ? 46 : 32 });
   if (isDown) board.ripple(spot(board, cell, 0.1), '#ffb36b', 2.4);
 }
 function tell(by) {

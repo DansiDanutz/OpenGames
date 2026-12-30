@@ -1,5 +1,7 @@
 /* Over plain HTTP: GET /leaderboard?game=<id>, POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
-const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096;
+import { withLanguage } from './lang.js';
+
+const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096, MAX_POINTS_BYTES = 16_384;
 const MAX_TICKETS = 200_000;
 const GAME = /^[a-z0-9-]{1,40}$/;
 
@@ -63,8 +65,10 @@ async function takeResult({ req, res, url, from, limits, tickets, leaderboard })
   }
 }
 async function takeAccount({ req, res, action, from, limits, accounts }) {
-  if (++from.accounts > limits.accountsPerMinute) return reply(res, 429, { error: 'too_many' });
-  const text = await readBody(req, limits.bodyMs, MAX_ACCOUNT_BYTES);
+  // Points are told after every game, so they have a limit of their own and never keep anybody from signing in.
+  const isPoints = action === 'points';
+  if (isPoints ? ++from.points > limits.pointsPerMinute : ++from.accounts > limits.accountsPerMinute) return reply(res, 429, { error: 'too_many' });
+  const text = await readBody(req, limits.bodyMs, isPoints ? MAX_POINTS_BYTES : MAX_ACCOUNT_BYTES);
   if (text === null) return reply(res, 413, { error: 'too_large' });
   let body;
   try { body = JSON.parse(text); } catch { return reply(res, 400, { error: 'bad_request' }); }
@@ -79,21 +83,26 @@ async function backFromGoogle({ res, url, from, limits, accounts }) {
   return send(res, { status: 302, headers: { location: `/play#google=${ticket ?? 'failed'}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', connection: 'close' }, body: '' });
 }
 export function answerHttp(context) {
-  const { req, res, from, limits, leaderboard, site, accounts } = context;
+  const { req, res, from, limits, leaderboard, site, accounts, push } = context;
   if (!URL.canParse(req.url, 'http://server')) return reply(res, 400, { error: 'bad_request' });
   const url = new URL(req.url, 'http://server');
   const fail = (error) => { console.error('A request failed:', error.message); reply(res, 500, { error: 'failed' }); };
   req.on('error', () => res.destroy());
   if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { ok: true });
   if (req.method === 'GET' && url.pathname === '/account') return reply(res, 200, { on: !!accounts, ...accounts?.ways });
+  // The key a browser wants before it takes notifications from here; null where there are none.
+  if (req.method === 'GET' && url.pathname === '/alerts') return reply(res, 200, { key: push?.publicKey ?? null });
   if (accounts?.ways.google && req.method === 'GET' && url.pathname === '/account/google') return backFromGoogle({ ...context, url }).catch(fail);
   const action = accounts && req.method === 'POST' && /^\/account\/([a-z]{1,20})$/.exec(url.pathname)?.[1];
   if (action && accounts.has(action)) return takeAccount({ ...context, action }).catch(fail);
   if (site && req.method === 'GET') {
     try {
-      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, req.headers));
+      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, withLanguage(req.headers, url)));
     } catch (error) { return fail(error); }
   }
+  // A person with a wrong link gets a page with a way on, and not a line of code.
+  const isPerson = req.method === 'GET' && /\btext\/html\b/.test(req.headers.accept ?? '') && !['/leaderboard', '/result'].includes(url.pathname);
+  if (isPerson && site?.has('/404')) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site('/404', withLanguage(req.headers, url)));
   if (!leaderboard) return reply(res, 404, { error: 'not_found' });
   if (req.method === 'POST' && url.pathname === '/result') return takeResult({ ...context, url }).catch(fail);
   if (req.method === 'GET' && url.pathname === '/leaderboard') {

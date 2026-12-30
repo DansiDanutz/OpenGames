@@ -3,7 +3,21 @@ import { PALETTE, SLOTS } from '../shared/config.js';
 export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
 const ASK_MS = 3000;
 const TOAST_MS = 2200;
+const RANK_NOTES = {
+  few: 'For the leaderboard, two people in the round have to choose it when they enter.',
+  near: 'Not for the leaderboard: you are on the same internet connection.',
+  same: 'Not for the leaderboard: you are signed in to the same account.',
+  often: 'Not for the leaderboard: you have played enough rounds of this game together for today.',
+};
+const ALERTS = {
+  on: ['You get a notification when somebody comes.', 'Turn it off'],
+  off: ['', 'Tell me when somebody comes'],
+  blocked: ['Notifications are blocked for this site. You can allow them in the settings of your browser.', ''],
+  install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.', ''],
+};
 const $ = (id) => document.getElementById(id);
+/* In the language of the page (lang/page.js). */
+const invite = (text) => globalThis.language?.invite(text) ?? text;
 
 /** Small helper: text always goes through textContent, so names cannot inject markup. */
 function make(tag, className, text) {
@@ -21,6 +35,14 @@ function fillSelect(select, choices, value) {
   select.value = value;
 }
 
+/** The name somebody typed on /play, but not the one that was made up for them. */
+function nameFromPlay() {
+  try {
+    const name = JSON.parse(localStorage.getItem('name'));
+    return typeof name === 'string' && !/^Player \d+$/.test(name) ? name.slice(0, 12) : '';
+  } catch { return ''; }
+}
+
 export class Interface {
   constructor(actions) {
     this.actions = actions;
@@ -28,14 +50,20 @@ export class Interface {
     this.games = [];
     this.scores = [];
     this.shown = new Map();
-    $('name').value = localStorage.getItem('og-live-name') ?? '';
+    $('name').value = localStorage.getItem('og-live-name') ?? nameFromPlay();
+    $('alerts-go').addEventListener('click', () => { $('alerts-go').disabled = true; actions.alerts(this.alerts === 'on').finally(() => { $('alerts-go').disabled = false; }); });
     $('enter').addEventListener('submit', (event) => {
       event.preventDefault();
       const name = $('name').value.trim() || 'Player';
       localStorage.setItem('og-live-name', name);
-      actions.enter(name, this.pickedGame());
+      const isRanked = $('ranked')?.checked === true;
+      if ($('ranked')) localStorage.setItem('og-live-ranked', isRanked ? 'yes' : 'no');
+      actions.enter(name, this.pickedGame(), isRanked);
     });
-    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => actions.pick(radio.value));
+    if ($('ranked')) $('ranked').checked = localStorage.getItem('og-live-ranked') !== 'no';
+    $('board-open').addEventListener('click', actions.board);
+    $('board-close').addEventListener('click', () => this.closeBoard());
+    for (const radio of document.querySelectorAll('[name=pick]')) radio.addEventListener('change', () => { this.showRules(radio.value); actions.pick(radio.value); });
     $('start').addEventListener('click', actions.start);
     $('mute').addEventListener('click', actions.mute);
     $('menu').addEventListener('click', () => this.togglePanel());
@@ -87,11 +115,31 @@ export class Interface {
     });
   }
 
+  /** As if this person had tapped the button, with the name from last time. */
+  enter() { $('enter').requestSubmit(); }
+
+  setAlerts(state, note = null) {
+    this.alerts = state;
+    const [text, button] = ALERTS[state] ?? ['', ''];
+    $('alerts-text').textContent = note ?? text;
+    $('alerts-go').textContent = button;
+    $('alerts-go').hidden = !button;
+    this.showAlerts();
+  }
+  /** Only the host is told, so only the host is asked. */
+  showAlerts() { $('alerts').hidden = this.isAlone || !this.isHost || !ALERTS[this.alerts]; }
+
   /** A link such as /live?game=checkers has the game chosen already. */
   pickFromLink(id) {
     const radio = [...document.querySelectorAll('[name=pick]')].find((r) => r.value === id);
-    if (radio) radio.checked = true;
+    if (!radio) return;
+    radio.checked = true;
+    document.body.classList.add('is-picked');           // the game was chosen on the page before
+    document.querySelector('#home h1').textContent = radio.closest('label').textContent.trim();
+    this.showRules(id);
   }
+  /** On the page before the room: the rules of the game that is chosen. */
+  showRules(id) { for (const rules of document.querySelectorAll('.rules')) rules.hidden = rules.dataset.of !== id; }
 
   pickedGame() { return document.querySelector('[name=pick]:checked')?.value ?? document.body.dataset.game; }
   gameName(id) { return this.games.find((g) => g.id === id)?.name ?? id; }
@@ -109,13 +157,29 @@ export class Interface {
 
   setRoom(code) {
     $('room').textContent = code;
-    this.link = `${location.origin}/live/${code}`;
+    this.code = code;
+    this.setLink();
+  }
+
+  /** The link names the game too: it still opens the right one when the room is gone. */
+  setLink(game = this.lobby?.game) {
+    if (this.isAlone) return;
+    const link = `${location.origin}/live/${this.code}${game ? `/${game}` : ''}`;
+    if (link === this.link) return;
+    this.link = link;
     $('link').textContent = this.link;
+    history.replaceState(null, '', this.link);
+  }
+
+  /** Without internet there is nobody to invite: only bots. */
+  setAlone(isAlone) {
+    this.isAlone = isAlone;
+    document.body.classList.toggle('is-alone', isAlone);
   }
 
   async copyLink() {
     try {
-      await navigator.clipboard.writeText(this.link);
+      await navigator.clipboard.writeText(invite(this.link));
       this.toast('Link copied');
     } catch {
       this.toast('Copying did not work. Hold the link to copy it.');
@@ -129,11 +193,15 @@ export class Interface {
   setLobby(lobby, mySlot) {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
+    this.isHost = lobby.leader === mySlot;
+    this.showAlerts();
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
-    $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
+    this.setLink();
+    $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(invite(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`))}`;
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);
+    this.setRank(lobby);
     $('seats').replaceChildren(...lobby.seats.flatMap((seat, slot) => (seat ? [this.seatRow(seat, slot, mySlot)] : [])));
     $('chips').replaceChildren(...lobby.seats.map((seat, slot) => this.chip(seat, slot, mySlot, lobby.wins[slot])));
     this.chips = [...$('chips').children];
@@ -161,6 +229,7 @@ export class Interface {
 
   setOptions({ game, options, leader }, mySlot) {
     const isLeader = leader === mySlot;
+    this.setRules(game);
     if ($('game').value !== game) $('game').value = game;
     $('game').disabled = !isLeader;
     const offered = this.games.find((g) => g.id === game)?.options ?? [];
@@ -173,6 +242,51 @@ export class Interface {
       select.addEventListener('change', () => this.actions.option(option.id, select.value));
       label.append(make('span', '', option.label), select);
       return label;
+    }));
+  }
+
+  setRules(game) {
+    if (this.rulesOf === game) return;
+    this.rulesOf = game;
+    const { howto = [] } = this.games.find((g) => g.id === game) ?? {};
+    $('howto').hidden = !howto.length;
+    $('howto').open = false;
+    $('howto-lines').replaceChildren(...howto.map((line) => make('li', '', line)));
+  }
+
+  /** What counts for the leaderboard, said before anybody plays. */
+  setRank({ rank, seats }) {
+    $('rank-note').hidden = $('board-open').hidden = !rank;
+    if (!rank) return;
+    const names = rank.slots.map((slot) => seats[slot]?.name ?? '').filter(Boolean);
+    $('rank-note').textContent = rank.why ? RANK_NOTES[rank.why] : `🏆 Counts for the leaderboard: ${names.join(', ')}. Bots never count.`;
+  }
+
+  openBoard(game) {
+    this.boardGame = game;
+    $('board-title').textContent = `${this.gameName(game)} leaderboard`;
+    $('board-text').textContent = 'Loading';
+    $('board-table').hidden = true;
+    $('board').hidden = false;
+    $('board-title').focus();
+  }
+  closeBoard() {
+    if ($('board').hidden) return;
+    $('board').hidden = true;
+    $('board-open').focus();
+  }
+
+  /** players: as the server lists them, best first, or null when it did not answer. */
+  setBoard(game, players, mine) {
+    if (this.boardGame !== game) return;
+    $('board-text').textContent = !players ? 'The leaderboard cannot be reached. Please try again.' : players.length ? '' : 'Nobody is on it yet. The first round that counts puts you here.';
+    $('board-table').hidden = !players?.length;
+    $('board-rows').replaceChildren(...(players ?? []).map((p, i) => {
+      const row = make('tr', p.pub === mine ? 'is-me' : '');
+      const name = make('th', '', p.pub === mine ? `${p.name} (you)` : p.name);
+      name.scope = 'row';
+      row.append(make('td', '', i + 1), name, ...[p.rating, p.wins, p.losses].map((n) => make('td', '', n)));
+      return row;
     }));
   }
 
@@ -213,7 +327,7 @@ export class Interface {
   }
 
   setWaiting(players) {
-    $('wait-who').textContent = players.join(' and ');
+    $('wait-who').textContent = players.join(globalThis.language?.now === 'ro' ? ' și ' : ' and ');
   }
 
   /** Runs every frame, but touches the page only when something really changed. */
@@ -239,7 +353,13 @@ export class Interface {
     this.toastTimer = setTimeout(() => $('toast').classList.remove('is-on'), TOAST_MS);
   }
 
-  showResult({ w, columns, wins }, mySlot) {
+  showResult({ w, columns, wins, rank }, mySlot, earned = null) {
+    const did = w < 0 ? 'It was a draw' : w === mySlot ? 'I just won' : 'I just lost';
+    $('tell').href = `https://wa.me/?text=${encodeURIComponent(invite(`${did} at ${this.gameName(this.lobby.game)}. Your turn! Tap and you are in the room: ${this.link}`))}`;
+    $('earned').hidden = !earned;
+    $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
+    $('rated').hidden = !rank;
+    if (rank) $('rated').textContent = rank.points === null ? '🏆 This round did not change your rating.' : `🏆 Rating ${rank.points < 0 ? '−' : '+'}${Math.abs(rank.points)}, now ${rank.rating}`;
     $('result-title').textContent = w < 0 ? 'A draw!' : w === mySlot ? 'You win!' : `${this.names[w]} wins`;
     $('result').style.setProperty('--c', w < 0 ? '#ffffff' : PALETTE[w]);
     const worth = (slot) => parseFloat(columns[0]?.values[slot]) || 0;

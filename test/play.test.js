@@ -11,7 +11,7 @@ const play = createPlay({ games, stunPort: 3478 });
 const policy = (p, host = 'play.example.org') => play(p, { host }).headers['content-security-policy'];
 
 test('the app, the kit and every game are there, and nothing else is', () => {
-  for (const p of ['/play', '/app/shell/shell.js', '/app/shell/invite.js', '/kit/ui.js', '/web/desk.js', '/web/icon-192.png', ...games.flatMap((g) => [`/icons/${g.id}`, `/table/${g.id}/${g.page}`, `/table/${g.id}/${g.rules}`])]) assert.equal(play(p).status, 200, p);
+  for (const p of ['/play', '/app/shell/shell.js', '/app/shell/invite.js', '/kit/ui.js', '/web/desk.js', '/web/back.js', '/web/icon-192.png', '/web/icon-full.png', ...games.flatMap((g) => [`/icons/${g.id}`, `/table/${g.id}/${g.page}`, `/table/${g.id}/${g.rules}`])]) assert.equal(play(p).status, 200, p);
   for (const p of ['/app/main.js', '/app/shell/../main.js', '/server/main.js', '/package.json', '/kit/check.js', '/table/shikaku/', '/table/shikaku/../gemhold/rules.js', '/table/shikaku/creator.json', '/web/', '/__proto__', '/leaderboard']) assert.equal(play(p), null, p);
 });
 test('the list of games has what the app needs and no files', () => {
@@ -26,6 +26,18 @@ test('a game is locked up: no origin, no network, no frames', () => {
     for (const rule of ['sandbox allow-scripts;', "connect-src 'none'", "frame-src 'none'", "worker-src 'none'", "form-action 'none'", "frame-ancestors 'self'"]) assert.ok(csp.includes(rule), rule);
     assert.doesNotMatch(csp, /allow-same-origin|unsafe-eval/);
     assert.ok(play(`/table/${g.id}/${g.page}`).body.toString().indexOf('/web/game.js') < play(`/table/${g.id}/${g.page}`).body.toString().indexOf('page.js'));
+  }
+});
+test('a game names its host with a scheme, or no game starts in newer versions of Safari', () => {
+  const g = games[0], rules = policy(`/table/${g.id}/${g.page}`).split('; ');
+  for (const kind of ['script-src', 'style-src', 'img-src', 'font-src', 'media-src']) assert.match(rules.find((r) => r.startsWith(`${kind} `)), /^\S+ 'self' https:\/\/play\.example\.org http:\/\/play\.example\.org\b/);
+});
+test('a game names every script it needs at once, and only scripts there are', () => {
+  for (const g of games) {
+    const named = [...play(`/table/${g.id}/${g.page}`).body.toString().matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+    for (const p of [`/table/${g.id}/page.js`, `/table/${g.id}/${g.rules}`, '/kit/ui.js', '/kit/engine.js']) assert.ok(named.includes(p), `${g.id}: ${p}`);
+    for (const p of named) assert.equal(play(p)?.status, 200, `${g.id}: ${p}`);
+    assert.equal(new Set(named).size, named.length);
   }
 });
 test('the app page runs its own scripts only and cannot be framed', () => {
@@ -63,11 +75,21 @@ test('what locks a game runs before anything of the game, however its page is wr
 });
 test('it can be installed on a phone', () => {
   const m = JSON.parse(play('/web/manifest.json').body);
-  assert.deepEqual([m.display, m.start_url, m.icons.map((i) => i.sizes)], ['standalone', '/play', ['192x192', '512x512']]);
+  assert.deepEqual([m.display, m.start_url, m.icons.map((i) => [i.sizes, i.purpose])], ['standalone', '/play', [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]]);
   for (const i of m.icons) assert.equal(play(i.src).status, 200);
 });
 test('sets of pages are joined, and a missing piece stops the start', () => {
   const pages = joinPages(Object.assign(() => 'a', { has: (p) => p === '/a' }), Object.assign(() => 'b', { has: (p) => p === '/b' }));
   assert.deepEqual([pages('/a'), pages('/b'), pages('/c'), pages.has('/b'), pages.has('/c')], ['a', 'b', null, true, false]);
   assert.throws(() => swap('abab', 'a', ''), /expected once/);
+});
+test('an invite shows the name and the picture of its game in a chat', () => {
+  const site = createPlay({ games }), read = (p, host = 'play.example.org') => site(p, { host })?.body.toString();
+  const page = read('/play/checkers');
+  assert.match(page, /og:title" content="Play Checkers with me"/);
+  assert.match(page, /og:image" content="https:\/\/play\.example\.org\/covers\/checkers"/);
+  assert.match(site('/play/checkers', { host: 'play.example.org' }).headers['content-security-policy'], /script-src 'self';/);
+  assert.match(read('/play'), /og:image" content="https:\/\/play\.example\.org\/live\/og\.jpg"/);
+  assert.doesNotMatch(read('/play', '"><script>'), /og:image"|"><script>/);
+  for (const p of ['/play/nothing', '/play/', '/play/checkers/x']) assert.equal(site.has(p), false, p);
 });

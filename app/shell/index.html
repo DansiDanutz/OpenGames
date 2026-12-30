@@ -19,6 +19,15 @@
     <p>You and the other player connect to each other. A small server only introduces you, and carries your moves when a direct connection is not possible.</p>
     <svg class="thread" viewBox="0 0 600 90" aria-hidden="true"><path d="M30 45C170-25 270 115 350 45S500 5 570 45"/><circle class="p0" cx="30" cy="45" r="18"/><circle class="p1" cx="570" cy="45" r="18"/></svg>
   </section>
+  <button type="button" id="nearbyOpen" class="go big" hidden>Find nearby phones<small>Play with a friend next to you, without internet</small></button>
+  <section id="today" aria-labelledby="todayTitle">
+    <div class="rank"><b id="level" aria-hidden="true"></b><div><h2 id="levelName"></h2><progress id="levelBar" aria-labelledby="levelName"></progress><p id="levelText"></p></div></div>
+    <h2 id="todayTitle">Missions of today</h2>
+    <p id="streak"></p>
+    <ul id="missions"></ul>
+    <p id="allDone" class="small"></p>
+    <p class="small"><span id="pointsWhere"></span> A day off once a week keeps your days in a row.</p>
+  </section>
   <section aria-labelledby="gamesTitle">
     <h2 id="gamesTitle">Games</h2>
     <ul id="games" class="games"></ul>
@@ -36,7 +45,9 @@
       <button type="button" class="go big" data-how="whatsapp">Invite on WhatsApp</button>
       <div class="row even"><button type="button" data-how="message">Copy the invite</button><button type="button" data-how="code">Copy the code <b id="code"></b></button></div>
     </div>
+    <div id="alerts" hidden><button type="button" id="alertsGo" hidden></button><p id="alertsText" class="small" role="status"></p></div>
     <p id="shared" role="status"></p>
+    <button type="button" id="nearbyRoom" hidden>Find nearby phones</button>
     <div class="row even"><button type="button" id="solo">Play alone</button><button type="button" id="find">Find a player</button></div>
     <details id="roomRules"><summary>Rules: <span id="roomTerms"></span></summary>
       <form id="choicesForm"><div id="choices"></div>
@@ -45,6 +56,19 @@
     </details>
     <form id="joinForm" class="join"><input id="joinCode" aria-label="Match code" placeholder="Got a code?" maxlength="8" autocomplete="off" spellcheck="false"><button>Join</button></form>
     <div class="row"><button type="button" id="roomBack">Back to games</button></div>
+  </div>
+</main>
+
+<main id="nearby" hidden>
+  <div class="sheet">
+    <h1 id="nearbyTitle" tabindex="-1">Nearby phones</h1>
+    <p id="nearbyText" role="status"></p>
+    <button type="button" id="nearbyFix" class="go big" hidden></button>
+    <ul id="phones"></ul>
+    <label id="nearbyPick">Game <select id="nearbyGame"></select></label>
+    <p id="nearbyTerms" class="small"></p>
+    <p class="small">No internet is needed, only Bluetooth. Phones near you can read your name while this screen is open.</p>
+    <div class="row"><button type="button" id="nearbyBack">Back to games</button></div>
   </div>
 </main>
 
@@ -63,8 +87,8 @@
   <div class="sheet wide">
     <h1 id="boardTitle" tabindex="-1"></h1>
     <p id="boardText" role="status"></p>
-    <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
-    <p class="small">Everyone starts at 1200 points. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
+    <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
+    <p class="small">Everyone starts with a rating of 1200. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
     <div class="row"><button type="button" id="boardBack">Back to games</button></div>
   </div>
 </main>
@@ -73,9 +97,9 @@
   <div class="sheet">
     <h1 id="signinTitle" tabindex="-1">Account</h1>
     <p id="signinText"></p>
-    <div id="step-google" hidden><button type="button" class="go big" id="googleGo">Continue with Google</button><p class="small" id="googleNote">We keep your email address and your name, only for this. <span class="privacyAt"></span></p></div>
+    <div id="step-google" hidden><button type="button" class="go big" id="googleGo">Continue with Google</button><p class="small" id="googleNote">We keep your email address, your name and your points, only for this. <span class="privacyAt"></span></p></div>
     <form id="step-email"><label for="emailInput">Your email</label><input id="emailInput" type="email" autocomplete="email" maxlength="200" required><button class="go">Send me a code</button>
-      <p class="small">We keep your email address and your name, only for this. No passwords, no newsletters. <span class="privacyAt"></span></p></form>
+      <p class="small">We keep your email address, your name and your points, only for this. No passwords, no newsletters. <span class="privacyAt"></span></p></form>
     <form id="step-code" hidden><label for="codeInput">Code</label><input id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required><button class="go">Sign in</button><button type="button" id="codeAgain">Another address</button></form>
     <div id="step-in" hidden><div class="row"><button type="button" id="accountLeave">Sign out</button><button type="button" id="accountRemove">Delete my account</button><button type="button" id="adminOpen" hidden>Admin</button></div></div>
     <p id="signinNote" role="status"></p>
@@ -116,7 +140,9 @@
     <p class="player p1"><span id="p1"></span></p>
   </div>
   <div class="status"><p id="status" role="status"></p><p id="rules" class="small"></p><button id="again" class="go" type="button" hidden>Play again</button><button id="leave" type="button">Give up</button></div>
-  <div id="stage"></div>
+  <p id="earned" role="status" hidden></p>
+  <div id="after" hidden><button type="button" class="go" id="tell" data-how="whatsapp"></button></div>
+  <div id="stage"><div id="cover" hidden><h2 id="coverTitle"></h2><p>Only this player may look now.</p><button type="button" id="coverGo" class="go">I have the phone</button></div></div>
 </main>
 <div id="notice" role="alert"></div>
 <script type="module" src="shell.js"></script>

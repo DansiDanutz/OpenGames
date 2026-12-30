@@ -2,6 +2,9 @@
 /* The neon look of Shikaku Puzzle Quest. */
 :root{--neon:#39e6ff;--violet:#b14bff;--good:#4dffa1;--bad:#ff5d73;--line:rgba(90,130,220,.28);--muted:#9fb0d8;--digits:"Orbitron","Eurostile","Bahnschrift","Avenir Next",var(--round)}
 body{background:radial-gradient(90% 50% at 12% 0,rgba(177,75,255,.2),transparent),radial-gradient(90% 50% at 90% 100%,rgba(57,230,255,.16),transparent),linear-gradient(#0d1428,#070b18);color:#e8f0ff}
+body::after{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(34% 30% at 25% 25%,rgba(177,75,255,.28),transparent),radial-gradient(30% 34% at 78% 70%,rgba(57,230,255,.22),transparent),radial-gradient(24% 24% at 70% 18%,rgba(255,95,176,.16),transparent);animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(6%,-5%) rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){body::after{animation:none}}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(90,130,220,.07) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,rgba(90,130,220,.07) 1px,transparent 1px) 0 0/36px 36px}
 .race,.chips{display:flex;gap:10px;width:min(94vw,560px);margin:0 auto}
 .race p{flex:1;margin:0;font-weight:700;font-size:14px;min-width:0}
@@ -17,14 +20,17 @@ meter::-webkit-meter-optimum-value{border-radius:8px;background:linear-gradient(
 #board{flex:none;width:min(100cqw,100cqh);height:min(100cqw,100cqh);overflow:visible;border-radius:16px;background:radial-gradient(120% 120% at 50% 0,rgba(57,230,255,.1),rgba(7,11,24,.75));box-shadow:0 0 0 1.5px rgba(57,230,255,.35),0 0 34px rgba(57,230,255,.16),inset 0 0 50px rgba(57,230,255,.09),0 18px 50px #0008}
 #board:focus-visible{box-shadow:0 0 0 3px var(--gold),0 0 34px rgba(57,230,255,.2)}
 .cell,.num,.rect,.preview,.at{position:absolute}
-.cell{border:1px solid rgba(120,150,220,.16)}
+.cell{border:1px solid rgba(120,150,220,.2);background:linear-gradient(145deg,rgba(130,165,255,.09),rgba(130,165,255,.02));box-shadow:inset 0 0 10px #0003}
 .num{z-index:6;display:grid;place-items:center;font-family:var(--digits);font-weight:800;color:#fff;pointer-events:none;text-shadow:0 0 14px var(--neon),0 0 5px #fffc}
-.rect{z-index:4;border:2.5px solid var(--neon);border-radius:10px;background:rgba(57,230,255,.15);box-shadow:inset 0 0 22px rgba(57,230,255,.28),0 0 14px rgba(57,230,255,.2)}
-.rect.ok{border-color:var(--good);background:rgba(77,255,161,.18);box-shadow:inset 0 0 24px rgba(77,255,161,.34),0 0 16px rgba(77,255,161,.24)}
-.rect.bad{border-color:var(--bad);border-style:dashed;background:rgba(255,93,115,.16);box-shadow:inset 0 0 20px rgba(255,93,115,.26)}
+.rect{--pane:var(--neon);z-index:4;overflow:hidden;border:2px solid color-mix(in srgb,var(--pane) 85%,#fff);border-radius:10px;background:linear-gradient(145deg,color-mix(in srgb,var(--pane) 52%,transparent),color-mix(in srgb,var(--pane) 20%,transparent) 55%,color-mix(in srgb,var(--pane) 34%,transparent));box-shadow:inset 0 2px 0 #fff6,inset 0 -7px 14px #0005,inset 0 0 24px color-mix(in srgb,var(--pane) 40%,transparent),0 0 16px color-mix(in srgb,var(--pane) 34%,transparent)}
+.rect::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#fff4 0,#fff1 22%,transparent 23% 46%,#ffffff14 47% 55%,transparent 56%)}
+.rect.bad{border-color:var(--bad);border-style:dashed;background:rgba(255,93,115,.16);box-shadow:inset 0 0 20px rgba(255,93,115,.26)}.rect.bad::after{display:none}
+.wave{position:absolute;z-index:3;border:3px solid var(--pane);border-radius:12px;pointer-events:none}
+.preview b{position:absolute;right:5px;bottom:4px;min-width:1.7em;padding:3px 6px;border-radius:99px;background:var(--neon);color:#06101f;font:800 14px/1.1 var(--digits);text-align:center}
 .preview{z-index:5;border:2.5px dashed var(--neon);border-radius:10px;background:rgba(57,230,255,.2);box-shadow:inset 0 0 18px rgba(57,230,255,.4);pointer-events:none}
 .at{z-index:7;border:2px solid #fff;border-radius:8px;pointer-events:none}
 .spark{position:fixed;z-index:20;width:9px;height:14px;border-radius:2px;pointer-events:none}
 button{border-color:var(--line);background:rgba(57,230,255,.07)}
 #say{color:var(--muted)}
 @media (max-height:620px){.chips{display:none}}
+#board::after{display:none}

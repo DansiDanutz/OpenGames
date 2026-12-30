@@ -8,7 +8,8 @@ import { createStats } from '../server/stats.js';
 import { inviteLink } from '../app/shell/invite.js';
 import { createLeaderboard } from '../server/leaderboard.js';
 import { startMatchServer } from '../server/match-server.js';
-import { createPlay } from '../server/play.js';
+import { createOffline } from '../server/offline.js';
+import { createPlay, joinPages } from '../server/play.js';
 import path from 'node:path';
 
 const ROOT = path.join(import.meta.dirname, '..'), isWebkit = process.argv[2] === 'webkit';
@@ -27,13 +28,14 @@ const accounts = createAccounts({ file: ':memory:', host: () => new URL(at).host
   admins: ['ann@example.org'], report: createReport({ games, stats, leaderboard, github }),
   // Google itself is played by the page below.
   google: { begin: () => { const state = crypto.randomUUID(); return { state, verifier: 'v', nonce: 'n', url: `https://accounts.google.com/o/oauth2/v2/auth?state=${state}` }; }, finish: async () => 'bea@gmail.com' } });
-const server = await startMatchServer({ leaderboard, accounts, site: createPlay({ games }), limits: { rankSameAddress: true } });
+const play = createPlay({ games });
+const server = await startMatchServer({ leaderboard, accounts, site: joinPages(play, createOffline({ play })), limits: { rankSameAddress: true } });
 at = `http://127.0.0.1:${server.port}`;
 // Chrome divides the size of a sandboxed frame by the pixel density of a phone it only plays, so that is 1 here.
 const PHONE = isWebkit ? devices['iPhone 13'] : { ...devices['Pixel 7'], deviceScaleFactor: 1 };
 const browser = await (isWebkit ? webkit.launch() : chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] }));
 const errors = [];
-async function open(hash = '') {
+async function open(hash = '', where = '/play') {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   // So that the test can cut every line of this phone, as another app does.
@@ -46,7 +48,7 @@ async function open(hash = '') {
   });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${at}/play${hash}`);
+  await page.goto(`${at}${where}${hash}`);
   await page.waitForSelector('#games li', { state: 'attached' });
   return page;
 }
@@ -60,7 +62,8 @@ async function fleetOnPhone(page, frame) {
   for (let i = 0; i < 2; i++) {
     await frame.waitForFunction(() => /^Your shot/.test(document.getElementById('whose').textContent), null, { timeout: 20_000 });
     await mySea('theirs');
-    await page.waitForTimeout(600);
+    // A computer without a graphics card draws the slide slowly, so wait for its end and not for a fixed time.
+    for (let t = 0; t < 50 && String(await seen()) !== 'theirs'; t++) await page.waitForTimeout(100);
     assert.deepEqual(await seen(), ['theirs']);
     const cell = await frame.evaluate(async () => {
       const el = document.getElementById("theirs"), box = el.getBoundingClientRect(), { n } = document.getElementById('mine').inspect();
@@ -106,6 +109,13 @@ try {
   assert.equal(await ann.locator('#install').isVisible(), isWebkit);
   if (isWebkit) { await ann.click('#install'); await ann.waitForSelector('text=Add to Home Screen'); }
   await shot(ann, 'library');
+  // The page of a game leads here: its game is open at once, for one friend, for a group or alone.
+  const direct = await open('', '/play/checkers');
+  await direct.waitForSelector('#share:not([hidden])');
+  assert.deepEqual([await direct.textContent('#roomTitle'), await direct.getAttribute('#group', 'href'), new URL(direct.url()).pathname], ['Checkers', '/live?game=checkers', '/play']);
+  await shot(direct, 'direct');
+  await direct.click('#roomBack');
+  await direct.context().close();
   // The same player after a reload: nothing to sign in to.
   const me = () => ann.evaluate(async () => { const { identity } = await import('/app/shell/store.js'); return [(await identity()).pub, localStorage.getItem('name')]; });
   await ann.fill('#name', 'Ann');
@@ -151,7 +161,7 @@ try {
   await signIn(other);
   assert.equal(await other.inputValue('#name'), 'Ann');
   await other.click('#accountRemove');
-  await other.click('text=Delete it and my points for good');
+  await other.click('text=Delete it, my rating and my points for good');
   await other.waitForSelector('text=Your account is deleted');
   await other.context().close();
   await ann.reload();
@@ -278,6 +288,23 @@ try {
   for (const p of [ann, bob]) await playing(p);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');
+  await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
+  await bob.click('#leave');
+  // A code typed on the page of another game leads to the right one.
+  await ann.click('#leave');
+  await card(ann, 'Checkers').getByText('Play', { exact: true }).click();
+  await ann.waitForFunction(() => /^[A-Z2-9]{8}$/.test(document.getElementById('code').textContent) && !document.getElementById('share').hidden);
+  await card(bob, 'Shikaku').getByText('Play', { exact: true }).click();
+  await bob.waitForSelector('#share:not([hidden])');
+  await bob.fill('#joinCode', await ann.textContent('#code'));
+  await bob.click('#joinForm button');
+  await bob.waitForSelector('#terms:not([hidden])');
+  assert.equal(await bob.textContent('#termsTitle'), 'Checkers');
+  await bob.click('#termsYes');
+  for (const p of [ann, bob]) await playing(p);
+  await bob.click('#leave');
+  await ann.waitForSelector('text=gave up');
+  await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
   await bob.click('#leave');
   await card(bob, 'Shikaku').getByText('Leaderboard').click();
   await bob.waitForFunction(() => document.querySelector('#boardRows tr') || /Nobody/.test(document.getElementById('boardText').textContent));

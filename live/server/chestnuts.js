@@ -3,7 +3,7 @@ import { SLOTS } from '../shared/config.js';
 import { ARENAS } from '../shared/arenas.js';
 import { createGame, step, finishEarly, glowCount } from '../shared/sim.js';
 import { botInput } from '../shared/bot.js';
-import { packPlayer, packNut, diffCells } from './protocol.js';
+import { packPlayer, packNut, diffCells } from '../shared/pack.js';
 
 const MAX_QUEUE = 6;
 const BOT_THINK_TICKS = 3;
@@ -22,6 +22,8 @@ export class ChestnutGame {
 
   isPlaying(slot) { return this.state.players[slot].on; }
   canTakeOver(slot) { return this.state.players[slot].alive; }
+  /** Knocked out: the others play on, and this player has lost already. */
+  isOut(slot) { return this.state.players[slot].on && !this.state.players[slot].alive; }
   arrive(slot) { this.controls[slot] = FRESH; }
 
   message(slot, message) {

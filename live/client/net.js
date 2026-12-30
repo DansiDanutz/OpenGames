@@ -4,14 +4,26 @@ const SILENCE_MS = 6000;
 const WAKE_SILENCE_MS = 2500;
 
 /** Phones discard tabs freely, so they keep the seat key for longer than one tab. */
-const storage = matchMedia('(pointer: coarse)').matches ? localStorage : sessionStorage;
+export const storage = matchMedia('(pointer: coarse)').matches ? localStorage : sessionStorage;
 
-function playerToken() {
+export function playerToken() {
   const saved = storage.getItem('og-live-token');
   if (saved) return saved;
   const token = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
   storage.setItem('og-live-token', token);
   return token;
+}
+
+/** A phone also throws the whole page away while its owner is in a chat. The room is remembered, so that the page goes
+    straight back to the seat instead of asking for the name while the others play on. */
+const ROOM = 'og-live-room', BACK_MS = 10 * 60_000;
+export const rememberRoom = (seat) => storage.setItem(ROOM, JSON.stringify({ ...seat, at: Date.now() }));
+export const forgetRoom = () => storage.removeItem(ROOM);
+export function rememberedRoom(code) {
+  try {
+    const { room, name, game, ranked, at } = JSON.parse(storage.getItem(ROOM));
+    return code && room === code && typeof name === 'string' && Date.now() - at < BACK_MS ? { name, game, ranked: ranked === true } : null;
+  } catch { return null; }
 }
 
 /** WebSocket that reconnects to the same seat after a phone sleeps or loses signal. */
@@ -28,6 +40,7 @@ export class Net {
       if (!document.hidden) this.checkSilence(SILENCE_MS);
     }, 2000);
     document.addEventListener('visibilitychange', () => {
+      this.look();
       if (document.hidden || !this.name || this.isStopped) return;
       if (this.socket?.readyState > 1) this.connect();
       else this.checkSilence(WAKE_SILENCE_MS);
@@ -46,10 +59,14 @@ export class Net {
     this.connect();
   }
 
-  join({ name, room, game }) {
+  /** Whether the person sees this page, so that the server knows when a notification is of use. */
+  look() { this.send({ t: 'look', hidden: document.hidden }); }
+
+  join({ name, room, game, ranked = false }) {
     this.name = name;
     this.room = room;
     this.game = game;
+    this.ranked = ranked;
     this.isStopped = false;
     this.connect();
   }
@@ -63,7 +80,7 @@ export class Net {
       this.attempt = 0;
       this.heardAt = performance.now();
       this.onStatus(true);
-      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, token: playerToken() });
+      this.send({ t: 'join', name: this.name, room: this.room, game: this.game, ranked: this.ranked, hidden: document.hidden, token: playerToken() });
     };
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;

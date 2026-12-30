@@ -1,5 +1,5 @@
 /* What this computer remembers: the player's name, settings, results and keys. */
-import { createIdentity, cleanName } from './session.js';
+import { createIdentity, cleanName, sign } from './session.js';
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
@@ -27,6 +27,11 @@ export const myRoom = {
   get value() { try { return JSON.parse(sessionStorage.getItem('room')); } catch { return null; } },
   set value(v) { if (v) sessionStorage.setItem('room', JSON.stringify(v)); else sessionStorage.removeItem('room'); },
 };
+/* The room whose host is told by a notification: a new page takes its seat again, when the phone has closed the old one. */
+export const calledRoom = {
+  get value() { return read('calledRoom', null); },
+  set value(v) { if (v) write('calledRoom', v); else localStorage.removeItem('calledRoom'); },
+};
 /* The last rules a player chose for a game. */
 export const lastTerms = (gameId) => read(`terms:${gameId}`, {});
 export const saveTerms = (gameId, terms) => write(`terms:${gameId}`, terms);
@@ -50,4 +55,9 @@ export async function identity() {
   const made = await createIdentity();
   await done(db.transaction('keys', 'readwrite').objectStore('keys').put(made, 'me'));
   return made;
+}
+/* What this device asks about its account, signed for one server, one action and this moment. */
+export async function signed(host, action, extra = {}) {
+  const me = await identity(), said = { ...extra, pub: me.pub, at: Date.now() };
+  return { ...said, sig: await sign(me, { opengames: 'account', host, action, ...said }) };
 }

@@ -3,9 +3,10 @@
 const FRAME_LIMIT = 32 * 1024;
 
 export class TableFrame {
-  constructor({ place, onMove }) {
+  constructor({ place, onMove, onSound }) {
     this.place = place;
     this.onMove = onMove;
+    this.onSound = onSound;
     this.id = null;
     this.frame = null;
     this.isReady = false;
@@ -22,6 +23,7 @@ export class TableFrame {
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.allow = 'focus-without-user-activation *';   // so the arrow keys work without a click first
     this.frame.title = name;
+    this.frame.name = globalThis.language?.now ?? '';       // a game in a locked frame learns the language from this
     this.frame.src = `/live/table/${id}/`;
     this.place.append(this.frame);
   }
@@ -38,7 +40,7 @@ export class TableFrame {
     if (!this.frame) return;
     if (this.isReady) this.frame.contentWindow.postMessage(message, '*');
     // A new round makes what waited for the last one useless.
-    else this.waiting = message.t === 'start' ? [...this.waiting.filter((m) => m.t === 'sound'), message] : [...this.waiting, message];
+    else this.waiting = message.t === 'start' ? [message] : [...this.waiting, message];
   }
 
   hear(event) {
@@ -46,6 +48,7 @@ export class TableFrame {
     let message;
     try { message = JSON.parse(event.data); } catch { return; }
     if (message?.t === 'move') this.onMove(message.move);
+    if (message?.t === 'play' && typeof message.name === 'string' && Number.isFinite(message.pan)) this.onSound(message.name, message.pan);
     if (message?.t !== 'ready') return;
     this.isReady = true;
     this.waiting.forEach((m) => this.tell(m));

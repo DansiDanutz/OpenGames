@@ -8,6 +8,7 @@ COPY LICENSE library.lock.json ./
 COPY app ./app
 COPY games ./games
 COPY kit ./kit
+COPY lang ./lang
 COPY live ./live
 COPY server ./server
 COPY web ./web

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { cleanAlert } from '../../server/push.js';
 import { SLOTS } from '../shared/config.js';
 
 export const MAX_MESSAGE_BYTES = 8192;
@@ -9,6 +10,7 @@ const ROOM_LENGTH = 6;
 const MAX_NAME = 12;
 const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 const EMOTES = 6;
+const isHex = (value, length) => typeof value === 'string' && value.length === length && /^[0-9a-f]+$/.test(value);
 
 export const isRoomCode = (value) => typeof value === 'string' && ROOM_PATTERN.test(value);
 
@@ -33,8 +35,13 @@ const PARSERS = {
     room: isRoomCode(m.room) ? m.room : null,
     game: isId(m.game) ? m.game : null,
     token: typeof m.token === 'string' && TOKEN_PATTERN.test(m.token) ? m.token : null,
+    isRanked: m.ranked === true,
+    isHidden: m.hidden === true,
   }),
+  me: (m) => (isHex(m.pub, 64) && isHex(m.sig, 128) ? { t: 'me', pub: m.pub, sig: m.sig } : null),
   i: (m) => (isInt(m.q, 0, 1e9) && isInt(m.d, 0, 4) ? { t: 'i', q: m.q, d: m.d, b: m.b === 1 } : null),
+  alert: (m) => ({ t: 'alert', alert: m.to ? cleanAlert(m) : null }),
+  look: (m) => ({ t: 'look', isHidden: m.hidden === true }),
   start: () => ({ t: 'start' }),
   humans: (m) => (isInt(m.n, 1, SLOTS) ? { t: 'humans', n: m.n } : null),
   bots: (m) => (isInt(m.n, 0, SLOTS - 1) ? { t: 'bots', n: m.n } : null),
@@ -58,25 +65,4 @@ export function parseMessage(raw) {
   }
   if (!data || typeof data !== 'object' || typeof data.t !== 'string' || !Object.hasOwn(PARSERS, data.t)) return null;
   return PARSERS[data.t](data);
-}
-
-const round3 = (n) => Math.round(n * 1000) / 1000;
-
-export const packPlayer = (p, ack) => [
-  round3(p.x), round3(p.y), p.dir, p.moving ? 1 : 0, p.alive ? 1 : 0,
-  (p.mitten ? 1 : 0) | (p.hat ? 2 : 0) | (p.grace > 0 ? 4 : 0),
-  round3(p.cold), p.nuts, p.range, p.skates, p.kills, ack,
-];
-
-export const packNut = (n) => [n.id, round3(n.x), round3(n.y), round3(n.fuse), n.owner, n.range];
-
-/** Cells whose content changed between two ticks. */
-export function diffCells(before, after) {
-  const cells = [];
-  for (let i = 0; i < after.grid.length; i++) {
-    if (before.grid[i] !== after.grid[i] || before.items[i] !== after.items[i] || before.glow[i] !== after.glow[i]) {
-      cells.push([i, after.grid[i], after.items[i], after.glow[i]]);
-    }
-  }
-  return cells;
 }

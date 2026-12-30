@@ -2,16 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script src="/web/language.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>__TITLE__</title>
 <meta name="description" content="__ABOUT__">
-<meta name="theme-color" content="#14264d">
+<meta name="theme-color" content="#100a20">
 <meta property="og:type" content="website">
 <meta property="og:title" content="__TITLE__">
 <meta property="og:description" content="__ABOUT__">
-<meta property="og:image" content="__ORIGIN__/live/og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image" content="__ORIGIN____PICTURE__">
+<meta property="og:image:width" content="__WIDTH__">
+<meta property="og:image:height" content="__HEIGHT__">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/live/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/live/app.css">
@@ -49,22 +50,27 @@
 <div id="offline" hidden>Reconnecting…</div>
 
 <section id="home">
+  <a class="mark" href="/">Open<b>Games</b></a>
+  <button id="language" type="button" data-language hidden></button>
   <h1>__HEADING__</h1>
   <form id="enter">
     __PICKS__
     <label for="name">What is your name?</label>
     <input id="name" maxlength="12" autocomplete="nickname" enterkeyhint="go" placeholder="Your name">
+    __RANKED__
     <button class="main" type="submit">__ENTER__</button>
     <p id="home-error" role="alert"></p>
   </form>
-  <p class="soft">Up to six people in a room, bots for the empty places. Nothing to install.</p>
+  __HOWTO__
+  <p class="soft">Up to six people, bots for the empty places. Nothing to install.</p>
 </section>
 
 <section id="panel" aria-label="Room">
   <button id="close-panel" type="button" aria-label="Close">✕</button>
   <h2>Room <span id="room"></span></h2>
-  <a id="whatsapp" class="main" target="_blank" rel="noopener">Send on WhatsApp</a>
+  <a id="whatsapp" class="main" target="_blank" rel="noopener">Invite on WhatsApp</a>
   <button id="copy" type="button"><span id="link"></span><b>Copy</b></button>
+  <div id="alerts" hidden><button id="alerts-go" type="button" hidden></button><p id="alerts-text" role="status"></p></div>
   <ul id="seats"></ul>
   <div id="setup">
     <label class="fill"><span>Game</span><select id="game"></select></label>
@@ -73,8 +79,11 @@
     <div class="fill"><span>Bots</span><button id="bots-less" type="button" aria-label="Fewer bots">−</button><b id="bots">2</b><button id="bots-more" type="button" aria-label="More bots">+</button></div>
     <p id="setup-note"></p>
   </div>
+  <p id="rank-note" hidden></p>
+  <details id="howto"><summary>How to play</summary><ol id="howto-lines"></ol></details>
   <button id="start" class="main" type="button">Start</button>
   <div class="exits">
+    <button id="board-open" type="button" hidden>Leaderboard</button>
     <button id="stop" type="button">Stop the round</button>
     <button id="leave" type="button">Leave the room</button>
   </div>
@@ -83,7 +92,16 @@
 <section id="result" aria-live="polite">
   <h2 id="result-title"></h2>
   <table><thead id="result-head"></thead><tbody id="result-rows"></tbody></table>
+  <p id="earned" hidden></p>
+  <p id="rated" hidden></p>
+  <a id="tell" class="main" target="_blank" rel="noopener">Tell a friend on WhatsApp</a>
   <p>The next round starts in a moment.</p>
+</section>
+<section id="board" hidden aria-labelledby="board-title">
+  <button id="board-close" type="button" aria-label="Close the leaderboard">✕</button>
+  <h2 id="board-title" tabindex="-1"></h2>
+  <p id="board-text" role="status"></p>
+  <table id="board-table" hidden><thead><tr><td>#</td><th scope="col">Player</th><td>Rating</td><td>Won</td><td>Lost</td></tr></thead><tbody id="board-rows"></tbody></table>
 </section>
 <script type="module" src="/live/app.js"></script>
 </body>

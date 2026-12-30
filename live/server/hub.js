@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import { verified } from '../../app/shell/session.js';
 import { TICK_RATE } from '../shared/config.js';
 import { describe } from './games.js';
 import { Room } from './room.js';
@@ -6,7 +8,12 @@ import { parseMessage, makeRoomCode, MAX_MESSAGE_BYTES } from './protocol.js';
 
 const MAX_ROOMS = 60;
 const MAX_CLIENTS = 240;
-const EMPTY_ROOM_MS = 120_000;
+/* A room waits while its people are in a chat. A round nobody came back to ends sooner, and then the room gives way
+   when every place is taken. */
+const EMPTY_ROOM_MS = 60 * 60_000;
+const EMPTY_ROUND_MS = 120_000;
+/* A host who is told when somebody comes may be away for longer. */
+const CALLED_ROOM_MS = 12 * 60 * 60_000;
 const MESSAGES_PER_SECOND = 90;
 const MAX_BUFFERED = 256 * 1024;
 const HEARTBEAT_MS = 15_000;
@@ -18,10 +25,12 @@ const JOIN_MS = 20_000;
 
 /** Owns every room, the shared 30 Hz clock and the WebSocket edge. */
 export class Hub {
-  constructor({ log = console, catalogue, roomOptions = {}, joinMs = JOIN_MS }) {
+  constructor({ log = console, catalogue, roomOptions = {}, ranks = null, push = null, joinMs = JOIN_MS, now = Date.now }) {
+    this.now = now;
     this.joinMs = joinMs;
     this.catalogue = catalogue;
-    this.roomOptions = { ...roomOptions, catalogue };
+    this.push = push;
+    this.roomOptions = { now, ranks, ring: push && ((to, message) => push.send(to, message)), ...roomOptions, catalogue };
     this.visitors = new Map();
     this.rooms = new Map();
     this.log = log;
@@ -37,7 +46,7 @@ export class Hub {
       return;
     }
     this.visitors.set(address, { ...from, opens: from.opens + 1 });
-    this.sockets.handleUpgrade(request, socket, head, (ws) => this.accept(ws, address));
+    this.sockets.handleUpgrade(request, socket, head, (ws) => this.accept(ws, address, request.headers.host));
   }
 
   count(address, change) {
@@ -85,7 +94,10 @@ export class Hub {
         for (const seat of room.connected) seat.send({ t: 'error', text: 'The round broke off. Please open the room again.' });
         continue;
       }
-      if (!room.connected.length && Date.now() - room.emptySince > EMPTY_ROOM_MS) this.rooms.delete(code);
+      if (room.connected.length) continue;
+      const emptyMs = this.now() - room.emptySince;
+      if (emptyMs > (room.alert ? CALLED_ROOM_MS : EMPTY_ROOM_MS)) this.rooms.delete(code);
+      else if (emptyMs > EMPTY_ROUND_MS && room.phase !== 'lobby') room.toLobby();
     }
   }
 
@@ -103,12 +115,21 @@ export class Hub {
     const wanted = code ?? this.freeCode();
     const existing = this.rooms.get(wanted);
     if (existing) return existing;
-    const own = [...this.rooms.values()].filter((room) => room.openedBy === address).length;
-    if (this.rooms.size >= MAX_ROOMS || own >= ROOMS_PER_ADDRESS) return null;
+    if (!this.makePlace(address)) return null;
     const room = new Room(wanted, { ...this.roomOptions, ...(game ? { game } : {}) });
     room.openedBy = address;
     this.rooms.set(wanted, room);
     return room;
+  }
+
+  /** Whoever tries one game after another gives up the own room that has been empty longest. When every room is taken,
+      one of somebody else that nobody came back to gives way as well. Rooms with people stay. */
+  makePlace(address) {
+    const all = [...this.rooms], own = all.filter(([, room]) => room.openedBy === address);
+    if (all.length < MAX_ROOMS && own.length < ROOMS_PER_ADDRESS) return true;
+    const longest = (rooms) => rooms.filter(([, room]) => !room.connected.length).sort(([, a], [, b]) => a.emptySince - b.emptySince)[0];
+    const left = longest(own) ?? (own.length < ROOMS_PER_ADDRESS ? longest(all.filter(([, room]) => this.now() - room.emptySince > EMPTY_ROUND_MS)) : null);
+    return Boolean(left) && this.rooms.delete(left[0]);
   }
 
   freeCode() {
@@ -117,9 +138,10 @@ export class Hub {
     return code;
   }
 
-  accept(socket, address) {
+  accept(socket, address, host) {
     this.count(address, 1);
     let seat = null;
+    let nonce = null;                                    // what the device of this person has to sign
     let budget = MESSAGES_PER_SECOND;
     const refill = setInterval(() => { budget = MESSAGES_PER_SECOND; }, 1000);
     // A line that sits in no room must not keep a place from somebody who plays.
@@ -134,11 +156,28 @@ export class Hub {
       if (socket.bufferedAmount > MAX_BUFFERED) socket.terminate();
       else socket.send(text);
     };
+    /** Who plays for the leaderboard proves with its own key which device it is, the same one as on /play. */
+    const askWho = () => {
+      nonce = randomBytes(32).toString('hex');
+      send({ t: 'who', nonce, room: seat.room.code });
+    };
+    const prove = async ({ pub, sig }) => {
+      const asked = nonce, mine = seat;
+      nonce = null;                                      // one answer to one question
+      if (!asked || !(await verified(pub, sig, { opengames: 'live', host, room: mine.room.code, nonce: asked }))) return;
+      if (seat === mine) mine.room.prove(mine.slot, send, { pub, address });
+    };
     const take = (message) => {
       // Somebody who opened the room in another tab plays there, not here.
       if (seat && !seat.room.isHeldBy(seat.slot, send)) seat = null;
       if (message.t === 'ping') send({ t: 'pong', c: message.c });
-      else if (message.t === 'join') seat = seat ?? this.seatPlayer(message, send, address);
+      else if (message.t === 'join') {
+        if (seat) return;
+        seat = this.seatPlayer(message, send, address);
+        if (seat && message.isRanked && this.roomOptions.ranks) askWho();
+      } else if (message.t === 'me') {
+        if (seat) prove(message).catch((error) => this.log.error('A player was not recognised:', error.message));
+      }
       else if (message.t === 'leave' && seat) {
         seat.room.quitSeat(seat.slot, send);
         seat = null;
@@ -169,14 +208,14 @@ export class Hub {
     });
   }
 
-  seatPlayer({ room: code, name, token, game }, send, address) {
+  seatPlayer({ room: code, name, token, game, isRanked, isHidden }, send, address) {
     const room = token && this.findRoom(code, game, address);
     if (!room) {
       send({ t: 'error', text: 'Every room is taken. Please try again in a few minutes.' });
       return null;
     }
     send({ t: 'games', games: describe(this.catalogue) });
-    const slot = room.join({ token, name, send });
+    const slot = room.join({ token, name, send, isRanked, isHidden });
     if (slot < 0) {
       send({ t: 'error', text: 'The room is full. Ask the host to add a place.' });
       return null;

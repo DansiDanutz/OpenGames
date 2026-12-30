@@ -46,6 +46,11 @@ async function makeMove(page, frame, id, n) {
   await frame.waitForFunction((old) => JSON.stringify(document.getElementById('board').inspect().view) !== old, before, { timeout: 8000 })
     .catch(async (error) => { throw new Error(`move ${n} did not arrive: ${JSON.stringify({ cells, isMeteor, ...await state(frame) })}`, { cause: error }); });
 }
+/* A game may be over early: Supernova now and then after four moves. */
+async function moveIfOn(page, frame, id, n) {
+  await ready(frame);
+  if (!/win|lose/.test((await state(frame)).whose)) await makeMove(page, frame, id, n);
+}
 /* The line is lost for a moment, as when somebody goes to another app; the table stays where it was. */
 async function loseLine(page, frame) {
   const before = JSON.stringify((await state(frame)).view);
@@ -68,6 +73,7 @@ async function turnPhone(page, frame, id) {
 }
 async function play(id) {
   const errors = [], page = await (await browser.newContext(PHONE)).newPage();
+  await page.addInitScript(() => { const all = [], Real = globalThis.AudioContext; globalThis.AudioContext = class extends Real { constructor(...a) { super(...a); all.push(this); } }; globalThis.heard = []; addEventListener('message', (e) => { if (/^{"t":"play"/.test(e.data)) globalThis.heard.push(JSON.parse(e.data).name); }); globalThis.sounds = { get states() { return all.map((x) => x.state); } }; });
   await page.addInitScript(() => { globalThis.lines = []; const Real = globalThis.WebSocket; globalThis.WebSocket = class extends Real { constructor(...a) { super(...a); globalThis.lines.push(this); } }; });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Refused to apply a stylesheet/.test(m.text())) errors.push(m.text()); });
@@ -77,6 +83,9 @@ async function play(id) {
   await frame.waitForFunction(() => document.getElementById('board').inspect?.().view);
   await page.waitForTimeout(1000);
   await fits(page, frame, id, 'upright');
+  // The page around the board makes its sounds: an iPhone keeps the frame silent until it is tapped, and drags do not count.
+  assert.deepEqual(await page.evaluate(() => globalThis.sounds.states), ['running', 'running'], `${id}: music and board may both sound`);
+  assert.equal(await frame.evaluate(() => globalThis.sounds.states.length), 0, `${id} makes a sound inside its frame`);
   // A tap where nothing can be done says why, and changes nothing.
   if (id === 'checkers') { await ready(frame); await tap(page, frame, 0, 0); assert.match((await state(frame)).say, /First pick|cannot/); }
   if (id === 'thin-ice') {
@@ -109,21 +118,41 @@ async function play(id) {
   await shot(page, `${id}-end`);
   // In the next game the seats change, and the board may be turned round.
   await frame.waitForFunction((seat) => { const { me, isMine } = document.getElementById('board').inspect(); return isMine && me !== seat; }, [...seats][0], { timeout: 30_000 });
-  for (let k = 0; k < 2; k++) { await ready(frame); await makeMove(page, frame, id, k); }
+  for (let k = 0; k < 2; k++) await moveIfOn(page, frame, id, k);
   await shot(page, `${id}-other-seat`);
   if (!isWebkit) {
     await turnPhone(page, frame, id);
-    if (id !== 'starfall') { await ready(frame); await makeMove(page, frame, id, 0); }   // its meteor button lies low
+    if (id !== 'starfall') await moveIfOn(page, frame, id, 0);   // its meteor button lies low
   }
+  const heard = await page.evaluate(() => globalThis.heard);
+  for (const name of ['begin', 'turn']) assert.ok(heard.includes(name), `${id}: ${name} is not heard`);
   assert.deepEqual(errors, []);
   await page.context().close();
   console.log(`ok  ${id}: ${n} moves by touch, then the other seat`);
+}
+/* On these phones the place of the board is about square, and the words under it change which way it is longer. The
+   board is drawn again for that, also while it still turns into place at the start: it has to end up straight. */
+async function level(id, width, height) {
+  const page = await (await browser.newContext({ ...PHONE, viewport: { width, height } })).newPage();
+  await page.goto(`http://127.0.0.1:${server.port}/play/${id}`);
+  await page.click('#solo');
+  await page.waitForSelector('#termsYes:visible, iframe:visible');
+  if (await page.isVisible('#termsYes')) await page.click('#termsYes');
+  const frame = await (await page.waitForSelector('iframe:visible')).contentFrame();
+  await frame.waitForFunction(() => document.getElementById('board')?.inspect?.().view);
+  await page.waitForTimeout(3000);
+  assert.ok((await state(frame)).isLevel, `${id} is crooked at ${width}x${height}`);
+  const cut = await frame.evaluate(() => [...document.querySelectorAll('#sides b')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+  assert.deepEqual(cut, [], `${id}: names are cut off at ${width}x${height}`);
+  await page.context().close();
+  console.log(`ok  ${id}: straight, with whole names, at ${width}x${height}`);
 }
 let failed = 0;
 for (let i = 0; i < ids.length; i += AT_ONCE) {
   const part = ids.slice(i, i + AT_ONCE);
   (await Promise.allSettled(part.map(play))).forEach((r, k) => { if (r.status === 'rejected') { failed += 1; console.error(`${part[k]}: ${r.reason.stack.slice(0, 900)}`); } });
 }
+for (const id of ids) for (const [w, h] of [[320, 568], [393, 659]]) await level(id, w, h).catch((error) => { failed += 1; console.error(`${id}: ${error.stack.slice(0, 600)}`); });
 await browser.close();
 console.log(failed ? `${failed} games failed.` : 'All games for taking turns work.');
 process.exit(failed ? 1 : 0);

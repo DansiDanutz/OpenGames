@@ -1,4 +1,5 @@
 @import "/kit/table.css";
+:root{--page:radial-gradient(110% 70% at 50% 40%,#33205a,#08040f)}
 .score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(94vw,480px);margin:0 auto;padding:0;list-style:none}
 .score li{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px;border-radius:14px;background:#ffffff12;border:2px solid transparent;font-weight:800;font-size:19px}
 .score li.p0{border-color:#ff9d00}.score li.p1{border-color:#0a95ff}

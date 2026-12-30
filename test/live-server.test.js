@@ -38,12 +38,68 @@ test('two people meet in a room by its link, and each gets the game of the room'
   assert.match(page, /<title>Play Shikaku with me<\/title>/);
   assert.match(page, /data-game="shikaku"/);
   assert.doesNotMatch(page, /__[A-Z]+__|name="pick"/);
+  // Whoever comes by the link can read the rules first, and again in the room.
+  const [first] = games.find((g) => g.id === 'shikaku').howto;
+  assert.ok(page.includes(`<li>${first}</li>`));
+  assert.ok((await ann.until('games')).games.every((g) => g.howto.length > 1));
   const bob = await connect(port);
   bob.send(join(2, room, 'gemhold'));
   assert.equal((await bob.until('hi')).slot, 1);
   bob.send({ t: 'start' });
   assert.equal((await ann.until('round')).game, 'shikaku');
   bob.ws.close(); ann.ws.close();
+});
+test('a room waits for its people while they are in a chat, and the one who opened it is the host again', async (t) => {
+  const clock = { ms: 1e6 }, { port, live } = await start(t, { now: () => clock.ms });
+  const ticks = () => new Promise((r) => setTimeout(r, 100));
+  const ann = await connect(port);
+  ann.send(join(1, null, 'checkers'));
+  const { room } = await ann.until('hi');
+  ann.ws.close();
+  while (live.hub.rooms.get(room).connected.length) await ticks();
+  clock.ms += 50 * 60_000;
+  await ticks();
+  const bob = await connect(port);
+  bob.send(join(2, room));
+  assert.equal((await bob.until('lobby')).game, 'checkers');
+  const back = await connect(port);
+  back.send(join(1, room));
+  const { slot } = await back.until('hi');
+  assert.equal(live.hub.rooms.get(room).leader, slot);
+  bob.ws.close(); back.ws.close();
+  while (live.hub.rooms.get(room).connected.length) await ticks();
+  clock.ms += 61 * 60_000;
+  await ticks();
+  assert.equal(live.hub.rooms.size, 0);
+});
+test('a round nobody came back to ends, and its room gives way when every place is taken', async (t) => {
+  const clock = { ms: 1e6 }, { port, live } = await start(t, { now: () => clock.ms });
+  const ann = await connect(port);
+  ann.send(join(1, null, 'checkers'));
+  const { room } = await ann.until('hi'), { rooms } = live.hub;
+  ann.send({ t: 'start' });
+  await ann.until('round');
+  ann.ws.close();
+  while (rooms.get(room).connected.length) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; rooms.size < 60; i++) assert.ok(live.hub.findRoom(null, 'shikaku', `10.0.0.${Math.floor(i / 6)}`));
+  assert.equal(live.hub.findRoom(null, 'shikaku', '10.0.1.1'), null, 'nobody loses a room they just left');
+  clock.ms += 121_000;
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(rooms.get(room).phase, 'lobby');
+  assert.ok(live.hub.findRoom(null, 'shikaku', '10.0.1.1'));
+  assert.equal(rooms.size, 60);
+});
+test('a link still opens its game when the room is gone, and shows the picture of that game', async (t) => {
+  const { port, at } = await start(t), read = async (p) => (await fetch(at + p)).text();
+  const gone = await read('/live/ABCDEF/checkers');
+  assert.match(gone, /<title>Play Checkers with me<\/title>/);
+  assert.match(gone, /data-game="checkers"/);
+  assert.match(gone, /og:image" content="https:\/\/127\.0\.0\.1:\d+\/covers\/checkers"/);
+  assert.match(await read('/live/ABCDEF/nothing'), /og:image" content="[^"]*\/live\/og\.jpg"/);
+  const ann = await connect(port);
+  ann.send(join(1, null, 'shikaku'));
+  assert.match(await read(`/live/${(await ann.until('hi')).room}/checkers`), /Play Shikaku with me/, 'the room knows better than the link');
+  ann.ws.close();
 });
 test('the first line of the match server still works beside the live rooms', async (t) => {
   const { port } = await start(t);
@@ -99,6 +155,22 @@ test('one address cannot open every room, and can still join one', async (t) => 
   assert.equal((await lines[7].until('hi')).slot, 1);
   lines.forEach((l) => l.ws.close());
 });
+test('who tries one game after another gets a new room, and loses the one left empty longest', async (t) => {
+  const { port, live } = await start(t);
+  const open = async (n) => { const line = await connect(port); line.send(join(n)); return { ...line, room: (await line.until('hi')).room }; };
+  const leave = async (line) => { line.ws.close(); while (live.hub.rooms.get(line.room).connected.length) await new Promise((r) => setTimeout(r, 5)); };
+  const lines = [];
+  for (let n = 0; n < 6; n++) lines.push(await open(n));
+  await leave(lines[3]);
+  await new Promise((r) => setTimeout(r, 20));
+  await leave(lines[1]);
+  const next = await open(7);
+  const left = [...live.hub.rooms.keys()];
+  assert.equal(left.length, 6);
+  assert.ok(!left.includes(lines[3].room), 'the room left first is gone');
+  for (const line of [lines[0], lines[1], lines[2], lines[4], lines[5], next]) assert.ok(left.includes(line.room));
+  [...lines, next].forEach((l) => l.ws.close());
+});
 test('a line that sits in no room is closed, one that plays is not', async (t) => {
   const { port } = await start(t, { joinMs: 200 });
   const idle = await connect(port), ann = await connect(port);
@@ -130,9 +202,11 @@ test('live pages are locked up like the others', async (t) => {
     const frame = await get(`/live/table/${g.id}/`);
     for (const rule of ['sandbox allow-scripts;', "connect-src 'none'", "frame-ancestors 'self'"]) assert.ok(frame.headers.get('content-security-policy').includes(rule), rule);
     assert.match(await frame.text(), /<script src="\/web\/game.js">/);
-    assert.match(await (await get(`/live/table/${g.id}/page.js`)).text(), /'\/live\/table\.js'/);
+    const page = await (await get(`/live/table/${g.id}/page.js`)).text();
+    assert.match(page, /'\/live\/table\.js'/);
+    assert.doesNotMatch(page, /'\/kit\/(sound|turns)\.js'/, 'its sounds are made by the page around it');
   }
-  for (const p of ['/live/og.jpg', '/live/app.js', '/live/table.js', '/live/ABCDEF']) assert.equal((await get(p)).status, 200, p);
+  for (const p of ['/live/og.jpg', '/live/app.js', '/live/table.js', '/live/sound.js', '/live/turns.js', '/live/ABCDEF']) assert.equal((await get(p)).status, 200, p);
   for (const p of ['/live/ABC', '/live/server/hub.js', '/live/table/shikaku/creator.json', '/live/table/shikaku/../../server/hub.js']) assert.equal((await get(p)).status, 404, p);
 });
 test('a game that changed so much that its live version no longer fits is noticed', () => {

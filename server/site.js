@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TYPES } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
+import { covers } from './pictures.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
 const CSS = fs.readFileSync(path.join(import.meta.dirname, 'site.css'));
@@ -24,7 +25,7 @@ const icon = (g, size) => `<img src="${gameUrl(g)}/icon" alt="" width="${size}" 
 function page(title, about, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
 <meta name="description" content="${escape(about)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(about)}"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/site.css"></head>
-<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/live">Live rooms</a><a href="/#games">Games</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
+<body><header><a class="mark" href="/">Open<b>Games</b></a><nav aria-label="Main"><a href="/play">Play</a><a href="/creators">Creators</a>${out(SOURCE, 'Source code')}</nav></header><main>${body}</main>
 <footer>Open-source games for two players. No payments, nothing of value to win.</footer></body></html>`;
 }
 
@@ -61,27 +62,25 @@ const STAR = `<section><h2>Star OpenGames on GitHub</h2><p>Stars help new player
 
 const ROOM = `<h2>The Creators room</h2><p>Every creator whose game is accepted is invited to a private room on GitHub. There we plan together how to bring players first, and then how creators and OpenGames can earn together. It is a place to plan, not a promise of money.</p>`;
 
-/* Pictures of real matches, by game: node tools/make-covers.js takes them. A game without one shows its icon. */
-const COVERS = path.join(import.meta.dirname, 'covers');
-const covers = new Map(fs.readdirSync(COVERS).filter((f) => f.endsWith('.jpg')).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(COVERS, f))]));
+/* A game without a picture shows its icon. */
 const cover = (id, fallback) => (covers.has(id) ? `<img class="cover" src="/covers/${id}" alt="" width="720" height="480">` : `<span class="cover plain"><img src="${fallback}" alt="" width="96" height="96"></span>`);
 const card = ({ id, url, name, summary, note, fallback }) => `<li><a href="${url}">${cover(id, fallback)}<span class="about">
 <b>${escape(name)}</b><span>${escape(summary)}</span><small>${note}</small></span></a></li>`;
 
 /* The one game that is only in live rooms, so it has no files in games/. */
-const CHESTNUTS = card({ id: 'chestnuts', url: '/live', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
+const CHESTNUTS = card({ id: 'chestnuts', url: '/live?game=chestnuts', name: 'POC! Hot Chestnuts', summary: 'A winter fair, a lantern each, and chestnuts that pop. Be the last one standing.', note: 'up to 6 people, 3 min', fallback: '/live/icon.svg' });
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const FAN = ['thin-ice', 'avioane', 'chestnuts'];
 
 const home = (games) => page('OpenGames', 'Free games to play with a friend. Send a link, tap it, and you are both in.', `<div class="hero"><div><h1>${COUNT[games.length + 1] ?? games.length + 1} games.<br>One link.<br>You\u2019re in.</h1><p class="lead">Pick a game, send the link on WhatsApp, and play together in seconds. Made for your phone.</p>
-<p class="ways"><a class="go" href="/live">Play with friends</a><a class="go quiet" href="/play">Play now, alone or online</a></p><p class="soft">Free. Nothing to install and no account.</p></div>
+<p class="ways"><a class="go" href="#games">Play</a></p><p class="soft">With a friend, a group or alone. Free, nothing to install and no account.</p></div>
 <div class="fan" aria-hidden="true">${FAN.filter((id) => covers.has(id) && (id === 'chestnuts' || games.some((g) => g.id === id))).map((id) => `<img src="/covers/${id}" alt="" width="720" height="480">`).join('')}</div></div>
 <h2 id="games">Pick a game</h2><ul class="games">${CHESTNUTS}${games.map((g) => card({ ...g, url: gameUrl(g), note: `2 players, ${g.minutes} min`, fallback: `${gameUrl(g)}/icon` })).join('')}</ul>
-<h2>How it works</h2><ol class="how"><li><b>Open a room</b><span>Pick the game and type your name.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Bots keep empty places warm.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
+<h2>How it works</h2><ol class="how"><li><b>Pick a game</b><span>Tap Play. Your game is open at once.</span></li><li><b>Send the link</b><span>WhatsApp or any other chat. Or play alone against the computer.</span></li><li><b>Tap and play</b><span>Friends tap the link and are in the game.</span></li></ol>
 <section class="make"><div><h2>Make your own game</h2><p>OpenGames is open source. Tell an AI coding tool your idea, publish it here, and keep everything it earns.</p></div><p><a class="go quiet" href="/creators">For creators</a></p></section>`);
 
 const gamePage = (g) => page(`${g.name} on OpenGames`, g.summary, `<div class="game"><div>${cover(g.id, `${gameUrl(g)}/icon`)}</div><div><div class="title">${icon(g, 64)}<div><h1>${escape(g.name)}</h1><p class="soft">by <a href="${escape(creatorUrl(g.author))}">${escape(g.author)}</a></p></div></div><p class="lead">${escape(g.summary)}</p>
-<p class="ways">${isHosted(g.id) ? `<a class="go" href="/live?game=${g.id}">Play with friends</a>` : ''}<a class="go${isHosted(g.id) ? ' quiet' : ''}" href="/play">Play alone or online</a></p></div></div>
+<p class="ways"><a class="go" href="/play/${g.id}">Play</a></p><p class="soft">With a friend, ${isHosted(g.id) ? 'a group of up to six, ' : ''}anybody online, or alone.</p></div></div>
 <h2>How to play</h2><ol class="rules">${g.howto.map((x) => `<li>${escape(x)}</li>`).join('')}</ol><p class="soft">Two players, about ${g.minutes} minutes. Version ${escape(g.version)}, licence ${escape(g.license)}.</p>
 ${g.support ? `<h2>Support the creator</h2><p>${out(g.support, g.support.replace('https://', ''))}</p><p class="soft">This goes to the creator on their own page. OpenGames takes nothing.${g.supportNote ? ` ${escape(g.supportNote)}` : ''}</p>` : ''}
 ${g.sponsor ? `<aside><small>Sponsor, paid to the creator</small><p><b>${escape(g.sponsor.name)}</b> ${escape(g.sponsor.text)}</p><p>${out(g.sponsor.url, new URL(g.sponsor.url).hostname, ' sponsored')}</p></aside>` : ''}`);
@@ -106,19 +105,21 @@ function dashboard(name, games, { stats, ranked }) {
 ${games.map((g) => dashboardGame(g, stats, ranked)).join('')}<h2>What you earn</h2><p>Support and sponsors pay you on your own pages, so your income is only shown there. OpenGames takes 0%. Views of a sponsor line are not counted; show a sponsor the matches above.</p>`);
 }
 
-const privacy = (contact, ways) => page('Privacy on OpenGames', 'What OpenGames keeps and why.', `<h1>Privacy</h1><p class="lead">You can play without an account. This page says what is kept, and why.</p>
-<h2>Without an account</h2><ul><li>Your name, your results and a key are kept on your own device.</li><li>A ranked match keeps the name you chose, a public key and the result on our server, to show the leaderboard.</li><li>We count how often each game is played, as one number per day.</li><li>We count visits to each page, as one number per day.</li><li>Your internet address is used to connect you and to stop abuse. It is not written to our database. In a direct match the other player's device sees it; you can turn that off under “Hide my internet address”.</li></ul>
-<h2>With an account</h2><ul><li>We keep your email address, the name you chose and the public keys of your devices, so your points follow you. Nothing else.</li><li>We use the address only to sign you in. No newsletters and no advertising.</li>${ways.email ? '<li>Codes are sent by Resend, which receives your address for that.</li>' : ''}${ways.google ? '<li>If you sign in with Google, Google tells us your email address and learns that you use OpenGames. We ask Google for nothing else and keep no access to your Google account.</li>' : ''}<li>It is kept until you delete the account. “Delete my account” in the app removes the address, the devices and your points at once.</li></ul>
+const ALERTS = '<li>If you ask to be told when your friend arrives, your browser gives us an address for notifications. It stays in the memory of our server for as long as that game is open, and is not written to our database. The notification travels encrypted through the service of the maker of your browser, such as Google, Apple, Mozilla or Microsoft. You can turn it off with the same button.</li><li>What you send on WhatsApp goes from your own phone. We do not see who you send it to.</li>';
+const privacy = (contact, ways, isAlerting) => page('Privacy on OpenGames', 'What OpenGames keeps and why.', `<h1>Privacy</h1><p class="lead">You can play without an account. This page says what is kept, and why.</p>
+<h2>Without an account</h2><ul><li>Your name, your results, your points and a key are kept on your own device.</li><li>A ranked match, or a round in a live room when you chose to count it, keeps the name you chose, a public key and the result on our server, to show the leaderboard.</li><li>We count how often each game is played, as one number per day.</li><li>We count visits to each page, as one number per day.</li><li>Your internet address is used to connect you and to stop abuse. It is not written to our database. In a direct match the other player's device sees it; you can turn that off under “Hide my internet address”.</li>${isAlerting ? ALERTS : ''}</ul>
+<h2>With an account</h2><ul><li>We keep your email address, the name you chose and the public keys of your devices, and when each was added, so your name and rating follow you.</li><li>We keep your points, so they follow you too: the total and your days in a row and, for the last two weeks, how many games you played and won each day, which games, and which missions were done. For the last 30 rounds in live rooms we keep their random numbers, and for each device how much of this it has told us, so that nothing counts twice. Before you sign in, all of this is only on your device.</li><li>We keep nothing else for an account.</li><li>We use the address only to sign you in. No newsletters and no advertising.</li>${ways.email ? '<li>Codes are sent by Resend, which receives your address for that.</li>' : ''}${ways.google ? '<li>If you sign in with Google, Google tells us your email address and learns that you use OpenGames. We ask Google for nothing else and keep no access to your Google account.</li>' : ''}<li>It is kept until you delete the account. “Delete my account” in the app removes the address, the devices, your rating and your points from our server at once. The device you do it on keeps its own copy of the points.</li></ul>
 <h2>Ask or complain</h2><p>${escape(contact)}. You can ask what we keep about you, correct it or have it removed, and you can complain to your data protection authority.</p>`);
 const CONTENT = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', connection: 'close' };
 const html = (status, body) => ({ status, headers: { ...CONTENT, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': PAGE_POLICY }, body });
 const part = (text) => { try { return decodeURIComponent(text); } catch { return null; } };
 
 /* games: [{ id, name, author, files, ... }] from readLibrary. Returns the answer to a path, or null. */
-export function createSite({ games, stats = null, ranked = null, contact = null, ways = { email: true, google: false } }) {
+export function createSite({ games, stats = null, ranked = null, contact = null, ways = { email: true, google: false }, isAlerting = false }) {
   const find = (id) => games.find((g) => g.id === id);
   const routes = [
     [/^\/$/, () => html(200, home(games))],
+    [/^\/404$/, () => missing],                         // also what http.js shows a person who followed a wrong link
     [/^\/site\.css$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=300' }, body: CSS })],
     [/^\/icon\.svg$/, () => ({ status: 200, headers: { ...CONTENT, 'content-type': TYPES['.svg'], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: ICON })],
     [/^\/covers\/([a-z0-9-]{1,40})$/, (id) => covers.has(id) && { status: 200, headers: { ...CONTENT, 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }, body: covers.get(id) }],
@@ -127,7 +128,7 @@ export function createSite({ games, stats = null, ranked = null, contact = null,
       const g = find(id);
       return g && { status: 200, headers: { ...CONTENT, 'content-type': TYPES[path.extname(g.icon)], 'cache-control': 'max-age=300', 'content-security-policy': ICON_POLICY }, body: g.files.get(g.icon) };
     }],
-    ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways))]] : []),
+    ...(contact ? [[/^\/privacy$/, () => html(200, privacy(contact, ways, isAlerting))]] : []),
     [/^\/creators$/, () => html(200, creators(games))],
     [/^\/creators\/([^/]{1,400})$/, (text) => {
       const name = part(text), own = games.filter((g) => g.author === name);

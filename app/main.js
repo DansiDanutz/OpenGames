@@ -2,7 +2,7 @@ import { app, BrowserWindow, WebContentsView, clipboard, dialog, ipcMain, net, p
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { inviteText, whatsappUrl } from './shell/invite.js';
+import { inviteText, resultText, whatsappUrl } from './shell/invite.js';
 import { TYPES, readKit, readLibrary, resolveFile } from './library.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -143,14 +143,19 @@ async function openLink({ id, kind } = {}) {
 }
 shellCall('link', openLink);
 /* Copies an invite, or opens it in WhatsApp, where the player picks the friend and sends it. */
-shellCall('invite', async ({ id, code, how, terms, name } = {}) => {
+shellCall('invite', async ({ id, code, how, terms, name, result } = {}) => {
   const game = games.find((g) => g.id === id);
   if (!game) throw new Error('unknown game');
-  const text = inviteText({ game, code, server: SERVER, terms, name });
+  const text = inviteText({ game, code, server: SERVER, terms, name, result });
   if (how === 'code') clipboard.writeText(code);
   else if (how === 'message') clipboard.writeText(text);
   else if (how === 'whatsapp') await shell.openExternal(whatsappUrl(text));
   else throw new Error('unknown way to invite');
+});
+shellCall('tell', async ({ id, result } = {}) => {
+  const game = games.find((g) => g.id === id);
+  if (!game || !result) throw new Error('unknown game');
+  await shell.openExternal(whatsappUrl(resultText({ game, server: SERVER, result })));
 });
 /* Leaderboards live on the match server. The window itself never opens a web address. */
 const HTTP = SERVER.replace(/^ws/, 'http'), ASK_MS = 15_000, RESULT_MS = 60_000, MAX_RESULT = 4 * 1024 * 1024;
@@ -168,10 +173,10 @@ shellCall('account:on', async () => {
   const { on, email } = await ask('/account');
   return on === true && email === true ? { email: true, google: false } : null;
 });
-const ACCOUNT_ACTIONS = ['start', 'finish', 'me', 'name', 'leave', 'remove'], MAX_ACCOUNT = 4096;
+const ACCOUNT_ACTIONS = ['start', 'finish', 'me', 'name', 'leave', 'remove', 'points'], MAX_ACCOUNT = 4096, MAX_POINTS = 16_384;
 shellCall('account', async ({ action, body } = {}) => {
   const text = JSON.stringify(body) ?? '';
-  if (!ACCOUNT_ACTIONS.includes(action) || text.length > MAX_ACCOUNT) throw new Error('bad request');
+  if (!ACCOUNT_ACTIONS.includes(action) || text.length > (action === 'points' ? MAX_POINTS : MAX_ACCOUNT)) throw new Error('bad request');
   const res = await net.fetch(`${HTTP}/account/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, signal: AbortSignal.timeout(RESULT_MS), credentials: 'omit', redirect: 'error', bypassCustomProtocolHandlers: true });
   return { ok: res.ok, body: await res.json() };
 });
