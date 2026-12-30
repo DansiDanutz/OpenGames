@@ -7,15 +7,16 @@ import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
 import { covers, previewOf } from './pictures.js';
+import { letIn } from './embed.js';
 import { LANGUAGE_SCRIPT, LANGUAGE_TAG, WORDS_SCRIPT, inLanguage } from './lang.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
-const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const SHELL_POLICY = letIn("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 /* The frame of a game has no origin, so 'self' means nothing in it and the host stands there by name. It needs its scheme:
    newer versions of Safari's engine take a name without one for no address at all, and then no game starts. */
-export const GAME_POLICY = "sandbox allow-scripts; default-src 'none'; script-src 'self' HOSTS; style-src 'self' HOSTS 'unsafe-inline'; img-src 'self' HOSTS data:; font-src 'self' HOSTS; media-src 'self' HOSTS; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+export const GAME_POLICY = letIn("sandbox allow-scripts; default-src 'none'; script-src 'self' HOSTS; style-src 'self' HOSTS 'unsafe-inline'; img-src 'self' HOSTS data:; font-src 'self' HOSTS; media-src 'self' HOSTS; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 /* The page around a game that runs without internet (web/frame.js). The game in it gets these rules too. */
-const FRAME_POLICY = "default-src 'none'; script-src 'self' 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+const FRAME_POLICY = letIn("default-src 'none'; script-src 'self' 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 const STAND_IN = '/web/play.html';                      // /play as a phone keeps it
 export const FILE_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";   // a picture opened as a page runs nothing
 const MANIFEST = { name: 'OpenGames', short_name: 'OpenGames', description: 'Open-source games for two players.', id: '/play', start_url: '/play', scope: '/', display: 'standalone', background_color: '#100a20', theme_color: '#100a20',

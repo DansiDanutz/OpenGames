@@ -10,6 +10,7 @@ services:
     ulimits: { nofile: 65536 }
     sysctls: { net.core.somaxconn: 4096 }
     tmpfs: [/tmp]
+    environment: { EMBED_ORIGIN: "${EMBED_ORIGIN:-}" }
     volumes: ["data:/data"]
     ports: ["3478:3478/udp"]        # STUN goes past the proxy; 4310 is for Caddy only
   caddy:

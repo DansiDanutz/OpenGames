@@ -6,12 +6,13 @@ import { TYPES } from '../app/library.js';
 import { TINTS } from '../app/shell/looks.js';
 import { isHosted } from '../live/server/games.js';
 import { covers } from './pictures.js';
+import { letIn } from './embed.js';
 
 const SOURCE = 'https://github.com/DansiDanutz/OpenGames';
 /* Every card has the light of its game, and a picture keeps its name on the way to the page of the game. */
 const CSS = Buffer.concat([fs.readFileSync(path.join(import.meta.dirname, 'site.css')), Buffer.from(
   Object.entries(TINTS).map(([id, tint]) => `.games a[href*="${id}"],.of-${id}{--tint:${tint}}`).join('') + [...covers.keys()].map((id) => `:is(.games,.game) .cover[src$="/${id}"]{view-transition-name:cover-${id}}`).join(''))]);
-const PAGE_POLICY = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const PAGE_POLICY = letIn("default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 const ICON_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1e1535"/><circle cx="11" cy="16" r="6" fill="#ff9a08"/><circle cx="21" cy="16" r="6" fill="#19d3ad"/></svg>';
 

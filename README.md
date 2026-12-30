@@ -105,6 +105,8 @@ Or use `deploy/`: `PLAY_DOMAIN=play.example.org docker compose -f deploy/compose
 
 Node 26 or newer. Put a proxy with TLS in front of it, so players use `wss://`. `TRUST_PROXY` is the number of proxies in front; leave it at 0 without one, or anybody can pretend to be another address. `STUN_PORT` (UDP, not behind the proxy) lets players find a direct connection over the internet. Without `DATA_DIR` there are no leaderboards and no counts. Back up `leaderboard.db` and `stats.db`. `GET /health` answers when the server is up. On one computer, 3000 players sent 5,850 messages a second through the server with none lost (99% under 30 ms, 95 MB of memory).
 
+`EMBED_ORIGIN=https://world.example.org` lets that one website show OpenGames inside its own pages. Without it no other website can. Give `deploy/` the same variable; it has to be there at every install.
+
 The server also has public pages without scripts: `/` (the games), `/games/<id>` (a page to share), `/creators` (how to start) and `/creators/<author>` (a dashboard with matches per day). For play it keeps one number per game and day, nothing about players. A match counts when two players at different addresses stay for a minute, at most 20 a day per address and game; play against the computer is never counted. Visits are counted the same way: each time `/`, `/play`, `/creators` or a `/games/<id>` page is shown adds one to that page's number for the UTC day. No address, browser, cookie or anything else about the visitor is kept.
 
 ## Sign-in
