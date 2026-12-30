@@ -52,10 +52,13 @@ import XCTest
     window.windowLevel = .normal + 1
     window.rootViewController = root
     window.makeKeyAndVisible()
+    // With SMALL=1 the app is no larger than a phone, also on an iPad: GitHub's Macs draw 3D without a graphics chip.
+    let all = root.view.bounds.size, isSmall = ProcessInfo.processInfo.environment["SMALL"] != nil
+    let size = isSmall ? CGSize(width: min(all.width, 402), height: min(all.height, 874)) : all
     for (i, phone) in phones.enumerated() {
       root.addChild(phone.page)
-      let part = root.view.bounds.height / CGFloat(phones.count)
-      phone.page.view.frame = CGRect(x: 0, y: CGFloat(i) * part, width: root.view.bounds.width, height: part)
+      let part = size.height / CGFloat(phones.count)
+      phone.page.view.frame = CGRect(x: 0, y: CGFloat(i) * part, width: size.width, height: part)
       phone.watch()
       root.view.addSubview(phone.page.view)
       phone.page.didMove(toParent: root)
@@ -128,7 +131,7 @@ import XCTest
       XCTAssertNotEqual(out?["line"] as? String, "function", name)
       XCTAssertEqual(out?["origin"] as? String, "null", name)
       try await ann.click("#leave")
-      try await ann.status("You gave up")
+      try await ann.until("/You gave up|You lose/.test(document.getElementById('status').textContent)")   // the computer may be done first
       try await ann.click("#leave")
       try await ann.until("!document.getElementById('library').hidden || !document.getElementById('room').hidden")
       try await ann.js("if (document.getElementById('library').hidden) document.getElementById('roomBack').click()")
