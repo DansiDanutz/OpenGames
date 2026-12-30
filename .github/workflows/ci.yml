@@ -89,3 +89,8 @@ jobs:
           s.sendto(b"\x00\x01\x00\x00\x21\x12\xa4\x42" + os.urandom(12), ("127.0.0.1", 3478))
           assert s.recv(200)[:2] == b"\x01\x01"
           PY
+      - name: Who holds the ports, when a server could not start
+        if: failure()
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
+          docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
