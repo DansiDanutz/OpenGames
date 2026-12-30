@@ -3,7 +3,8 @@
 import { cells, generate, isRight, isSolved, solve } from '/table/shikaku/rules.js';
 import * as sound from '/kit/sound.js';
 import { whatsappUrl } from '/app/shell/invite.js';
-import { earn, tell } from '/app/shell/progress.js';
+import { earn } from '/app/shell/points.js';
+import { tell } from '/app/shell/progress.js';
 import { guardBack } from '/web/back.js';
 import { BOARDS } from '/web/quest-boards.js';
 import { LEVELS, TIERS, WORLDS, addDaily, better, daily, dayOf, score, streakOn, unpack } from '/web/quest-levels.js';
