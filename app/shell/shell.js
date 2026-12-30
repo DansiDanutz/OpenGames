@@ -424,7 +424,7 @@ const during = (mine, still) => ({
     keep(mine);
   },
   // What only the game's page knows, such as a hidden fleet, is gone with the page. Such a match cannot go on.
-  changed: () => { if (still() && !mine.nearby && !isSecret(mine.game)) { const saved = mine.session.saved(); myMatch.value = saved && { ...saved, matchNo: mine.matchNo }; } },
+  changed: () => { if (still() && !mine.nearby && !isSecret(mine.game)) { const saved = mine.session.saved(); myMatch.value = saved && { ...saved, matchNo: mine.matchNo, ...(mine.solo ? { alone: mine.game.id, hash: mine.game.hash } : {}) }; } },
   entry: ({ player }) => { if (player !== mine.seat) mine.heard = Date.now(); else mine.hasMoved = true; },
   ended: ({ score }) => drawScore(mine, score),
   over: ({ result, me: seat, transcript }) => finish(mine, result, seat, transcript),
@@ -439,7 +439,7 @@ const during = (mine, still) => ({
   },
 });
 /* Without a server or another person. */
-async function playAlone(game, terms) {
+async function playAlone(game, terms, kept = null) {
   if (current) return;
   const mine = { game, terms, solo: true };
   current = mine;
@@ -448,7 +448,7 @@ async function playAlone(game, terms) {
     if (!(await openTable(mine, 'Against the computer', still))) return;
     mine.session = new Solo({ table: mine.table, game, terms, name: settings.name || 'Player', sound: settings.sound, on: during(mine, still) });
     mine.table.onMove = (move) => mine.session.play(move);
-    await mine.session.open();
+    await mine.session.open(kept);
   } catch (error) { if (still()) leave(error.message); }
 }
 /* Two people and one phone, also without a server. */
@@ -649,6 +649,7 @@ function showEarned(mine, outcome) {
 }
 function finish(mine, result, seat, transcript) {
   mine.over = true;
+  myMatch.value = null;
   const outcome = result.winner === null ? 'draws' : result.winner === seat ? 'wins' : 'losses';
   addResult(mine.solo ? soloKey(mine.game.id) : mine.game.id, outcome);
   const words = { draws: 'It is a draw.', wins: result.reason === 'resigned' ? 'You win. The other player gave up.' : 'You win.', losses: result.reason === 'resigned' ? 'You gave up.' : 'You lose.' };
@@ -715,6 +716,7 @@ myInvite.value = null;
 const asked = /^\/play\/([a-z0-9-]+)$/.exec(location.pathname)?.[1], askedGame = library.find((g) => g.id === asked);
 if (location.hash || asked) history.replaceState(null, '', asked ? '/play' : location.pathname);
 const here = myRoom.value, saved = (isCalledBack && calledRoom.value) || here, savedGame = saved && library.find((g) => g.id === saved.game && g.hash === saved.hash);
+const aloneMatch = myMatch.value, aloneGame = library.find((g) => g.id === aloneMatch?.alone && g.hash === aloneMatch.hash);
 const keptMatch = saved?.back === here?.back && saved?.matchNo === myMatch.value?.matchNo ? myMatch.value : null;
 myRoom.value = myMatch.value = null;
 let isInvited = !!invite;
@@ -730,6 +732,7 @@ if (invite) {
   screen('invited');
   $('invitedTitle').focus();
 } else if (savedGame && !ticket && (!askedGame || askedGame === savedGame)) begin(savedGame, { t: 'back', back: saved.back }, rulesOf(savedGame, saved.terms) ?? lastTerms(savedGame.id), rulesOf(savedGame, saved.accepted), saved.matchNo, undefined, keptMatch && { ...keptMatch, room: saved });
+else if (aloneGame && !ticket && (!askedGame || askedGame === aloneGame)) playAlone(aloneGame, aloneMatch.terms, aloneMatch);
 else if (askedGame && !ticket) enter(askedGame);
 /* The player tapped a notification and this page was still there. If it waits in another room by now, it goes to the right one. */
 desk.alerts?.onCalled((url) => {
