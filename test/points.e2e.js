@@ -44,6 +44,8 @@ try {
     const page = await open(device, '/play');
     await page.waitForSelector('#missions li');
     assert.deepEqual(await missions(page), ['Play 2 different games', 'Play Shikaku', 'Win 2 games', 'Play with another person']);
+    const order = () => page.evaluate(() => (document.getElementById('games').compareDocumentPosition(document.getElementById('today')) & 4 ? 'games first' : 'missions first'));
+    assert.equal(await order(), 'games first', 'a newcomer sees the games first');
     await fits(page);
     await shot(page, `${kind}-start`);
     // Giving up brings nothing.
@@ -68,6 +70,7 @@ try {
     await page.click('#leave');
     assert.deepEqual(await missions(page), ['Play 2 different games', 'Play Shikaku, done', 'Win 2 games', 'Play with another person']);
     assert.match(await page.textContent('#levelText'), /^35 points\. 65 more to level 2\.$/);
+    assert.equal(await order(), 'missions first');
     await page.locator('#library').evaluate((x) => x.scrollTo(0, 0));
     await shot(page, `${kind}-after`);
     // The next day, on the same page.
