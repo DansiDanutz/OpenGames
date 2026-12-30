@@ -306,7 +306,7 @@ async function showLeaderboard(game) {
 $('boardBack').onclick = () => screen('library');
 async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket = undefined, kept = null) {
   if (current) return;
-  const mine = { game, terms, accepted, matchNo, tries: 0, nearby: !!Socket };
+  const mine = { game, terms, accepted, matchNo, tries: 0, nearby: !!Socket, said: ask.t === 'back' ? saved.said ?? null : null };
   current = mine;
   const still = () => current === mine;
   if (ask.t !== 'create') waiting('Connecting', game.name);
@@ -354,7 +354,7 @@ async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket
 /* For a page that a phone throws away: the room, and which of its matches this page had begun. */
 const keep = (mine) => {
   if (mine.nearby) return;
-  const room = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo };
+  const room = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo, said: mine.said };
   myRoom.value = room;
   if (mine.isCalled) calledRoom.value = room;
 };
@@ -422,7 +422,10 @@ const during = (mine, still) => ({
     mine.hasMoved = entries.some((e) => e.player === seat);
     if (mine.solo) return;
     mine.them = players[1 - seat].name;
+    // Either of the two may be the host of the next match, with the same rules and no second question.
+    mine.terms = mine.accepted = { options: agreed.options, rounds: agreed.rounds, ranked: agreed.ranked || !!(seat ? mine.accepted : mine.terms)?.ranked };
     mine.matchNo = mine.nextNo;
+    mine.said = null;
     keep(mine);
   },
   // What only the game's page knows, such as a hidden fleet, is gone with the page. Such a match cannot go on.
@@ -551,7 +554,7 @@ function pageGone(mine, isMidMatch) {
   }
   mine.started = mine.over = true;
   screen('match');
-  say('Your match ended when this page closed.');
+  say(mine.said ?? 'Your match ended when this page closed.');
   offerAgain(mine);
 }
 /* A phone threw this page away in the middle of a match: the same match again, up to its last move. The line follows. */
@@ -655,7 +658,8 @@ function finish(mine, result, seat, transcript) {
   const outcome = result.winner === null ? 'draws' : result.winner === seat ? 'wins' : 'losses';
   addResult(mine.solo ? soloKey(mine.game.id) : mine.game.id, outcome);
   const words = { draws: 'It is a draw.', wins: result.reason === 'resigned' ? 'You win. The other player gave up.' : 'You win.', losses: result.reason === 'resigned' ? 'You gave up.' : 'You lose.' };
-  say(words[outcome]);
+  say(mine.said = words[outcome]);
+  if (mine.hasRoom) keep(mine);                          // for a page that is thrown away after the match
   drawScore(mine, result.score);
   const [own, other] = seat ? [...result.score].reverse() : result.score;
   mine.result = { outcome: { wins: 'win', draws: 'draw', losses: 'loss' }[outcome], score: mine.rounds > 1 ? `${own} : ${other}` : '', computer: !!mine.solo, isHard: mine.isHard };

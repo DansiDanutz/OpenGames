@@ -11,12 +11,13 @@ const ID = /^[0-9a-f]{8}$/;
 /* What server/match-server.js does for one room: seat 0 asked for the match, seat 1 was asked. Never ranked.
    say(seat, msg) sends to a player. */
 export function createRoom(say, { awayMs = AWAY_MS } = {}) {
-  const seats = [{ isHere: false, wants: null }, { isHere: false, wants: null }];
-  let epoch = 0, match = 0, isOver = false, timer = null;
+  const seats = [{ isHere: false, wants: null, swaps: false }, { isHere: false, wants: null, swaps: false }];
+  let epoch = 0, match = 0, host = 0, isOver = false, timer = null;
   const introduce = (isNew) => {
     epoch += 1;
+    if (isNew && match && seats.every((s) => s.swaps)) host = 1 - host;
     if (isNew) match += 1;
-    seats.forEach((s, i) => { s.wants = null; say(i, { t: 'paired', host: i === 0, epoch, match, ticket: null, pub: null }); });
+    seats.forEach((s, i) => { s.wants = null; say(i, { t: 'paired', host: i === host, epoch, match, ticket: null, pub: null }); });
   };
   const close = (why) => {
     if (isOver) return;
@@ -37,6 +38,7 @@ export function createRoom(say, { awayMs = AWAY_MS } = {}) {
   const want = (i, msg, isNew) => {
     if (!epoch || msg.epoch !== epoch) return;
     seats[i].wants = msg.t;
+    if (isNew) seats[i].swaps = msg.swaps === true;
     if (!seats[1 - i].isHere) return;
     if (seats[1 - i].wants === msg.t) introduce(isNew); else say(1 - i, { t: msg.t });
   };

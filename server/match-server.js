@@ -60,10 +60,10 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
   }
   /* A room holds two players for as many matches as they like, and outlives their connections: a phone that shows
      another app cuts its own. `back` proves whose seat it is. */
-  const emptySeat = () => ({ ws: null, alert: null, rang: {}, rings: 0, back: null, pub: null, address: null, wants: null, timer: null });
+  const emptySeat = () => ({ ws: null, alert: null, rang: {}, rings: 0, back: null, pub: null, address: null, wants: null, swaps: false, timer: null });
   function openRoom(ws, key, isInvite = true) {
     const code = newCode();
-    const room = { code, key, seats: [emptySeat(), emptySeat()], epoch: 0, match: 0, began: 0, born: Date.now(), ticket: null, address: isInvite ? ws.og.address : null, timer: null, away: null, played: null, soon: null };
+    const room = { code, key, seats: [emptySeat(), emptySeat()], epoch: 0, match: 0, host: 0, began: 0, born: Date.now(), ticket: null, address: isInvite ? ws.og.address : null, timer: null, away: null, played: null, soon: null };
     rooms.set(code, room);
     if (isInvite) seen(room.address).invites += 1;
     expire(room, L.waitMs);
@@ -148,6 +148,8 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     a.wants = b.wants = null;
     expire(room, Math.min(L.pairMs, room.born + L.roomMs - Date.now()));
     if (isNew) {
+      // The host makes the first move, so the two take turns at it. Older pages do not say that they can.
+      if (room.match && a.swaps && b.swaps) room.host = 1 - room.host;
       room.match += 1; room.began = Date.now();
       const canRank = !!leaderboard && !!a.pub && !!b.pub && a.pub !== b.pub && (L.rankSameAddress || a.address !== b.address);
       room.ticket = canRank ? randomUUID() : null;
@@ -159,7 +161,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
         room.played.unref();
       }
     }
-    room.seats.forEach(({ ws }, i) => tell(ws, { t: 'paired', host: i === 0, epoch: room.epoch, match: room.match, ticket: room.ticket, pub: room.ticket ? room.seats[1 - i].pub : null }));
+    room.seats.forEach(({ ws }, i) => tell(ws, { t: 'paired', host: i === room.host, epoch: room.epoch, match: room.match, ticket: room.ticket, pub: room.ticket ? room.seats[1 - i].pub : null }));
   }
   function stopWaiting(ws) {
     clearTimeout(ws.og.timer);
@@ -174,6 +176,7 @@ export function startMatchServer({ port = 0, host = '127.0.0.1', proxies = 0, li
     const { room } = ws.og, peer = other(ws);
     if (!room?.epoch || msg.epoch !== room.epoch) return;  // asked before the two were introduced again
     room.seats[ws.og.seat].wants = what;
+    if (isNew) room.seats[ws.og.seat].swaps = msg.swaps === true;
     if (peer.ws && peer.wants === what) {
       // Two players who only ask for new matches must not fill the memory.
       const wait = isNew ? room.began + L.againMs - Date.now() : 0;

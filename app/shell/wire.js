@@ -91,7 +91,8 @@ export function meet({ url, key, ask, on, Socket = globalThis.WebSocket, againMs
   connect();
   return {
     link: () => say({ t: 'link', epoch }),
-    again: () => say({ t: 'again', epoch }),
+    /* swaps: this page can be the host of one match and the guest of the next. */
+    again: () => say({ t: 'again', epoch, swaps: true }),
     /* What the server may tell this device while the player looks at something else, or null for nothing. */
     alert: (what) => say({ t: 'alert', ...what }),
     isOpen: () => !ended && ws.readyState === 1,
