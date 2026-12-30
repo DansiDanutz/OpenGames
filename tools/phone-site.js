@@ -19,10 +19,13 @@ export async function phoneSite({ host, stunPort = null, app = 'android', site =
   const live = await createLive({ games }), play = createPlay({ games, stunPort });
   const shell = play(PLAY).body.toString(), phone = fs.readFileSync(path.join(ROOT, 'web/phone.js'));
   const policy = play(PLAY).headers['content-security-policy'];
+  const rooms = live.pages(live.pages.standIn);
   const own = serve(new Map([
     [PLAY, asset('play.html', swap(swap(shell, '<html lang="en">', `<html lang="en" data-app="${app}"${site ? ` data-site="${site}"` : ''}>`),
       '<script type="module" src="/web/desk.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/web/phone.js"></script>'), policy.replace("connect-src 'self'", "connect-src 'self' WSHOST"))],
     ['/web/phone.js', asset('phone.js', phone)],
+    // The live rooms hear it too, so that they do not offer to install an app somebody is already in (web/install.js).
+    [live.pages.standIn, asset('live.html', swap(rooms.body.toString(), '<html lang="en">', `<html lang="en" data-app="${app}">`), rooms.headers['content-security-policy'].replace("connect-src 'self'", "connect-src 'self' WSHOST"))],
   ]));
   const pages = joinPages(own, play, live.pages);
   const index = { host, pages: { play: play.standIn, live: live.pages.standIn, quest: play.quest }, files: {} }, files = new Map();
