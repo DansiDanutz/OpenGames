@@ -16,7 +16,8 @@
     "kit": "node tools/build-kit.js",
     "live": "node tools/build-live.js",
     "pack-app": "node tools/pack.js",
-    "pack-android": "node tools/pack-android.js"
+    "pack-android": "node tools/pack-android.js",
+    "pack-ios": "node tools/pack-ios.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

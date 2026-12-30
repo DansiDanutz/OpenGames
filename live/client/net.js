@@ -74,7 +74,7 @@ export class Net {
   connect() {
     clearTimeout(this.retry);
     if (this.socket && this.socket.readyState <= 1) return;
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live/ws`);
+    const socket = new WebSocket(`${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/live/ws`);
     this.socket = socket;
     socket.onopen = () => {
       this.attempt = 0;

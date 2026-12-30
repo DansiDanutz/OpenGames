@@ -11,6 +11,9 @@ let library = [], opened = 0, place = {}, second = 0, used = 0;
 let opening = false, hasOpened = false;                 // a game that is being fetched, and whether one was
 let onGame = () => {}, onGone = () => {};
 
+/* Where the website is. The iPhone's app has its pages under an address of its own and says here whose they are. */
+const SITE = new URL(document.documentElement.dataset.site ?? location.origin);
+
 const find = (id) => {
   const game = library.find((g) => g.id === id);
   if (!game) throw new Error('unknown game');
@@ -46,7 +49,7 @@ globalThis.desk = {
   async games() {
     const answer = await ask('/web/games.json');
     library = answer.games;
-    return { server: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/`, stun: answer.stunPort ? `stun:${location.hostname}:${answer.stunPort}` : null, games: library };
+    return { server: `${SITE.protocol === 'https:' ? 'wss' : 'ws'}://${SITE.host}/`, stun: answer.stunPort ? `stun:${SITE.hostname}:${answer.stunPort}` : null, games: library };
   },
   /* beside: a second page of the same match, for the other player on this phone. */
   async openGame(id, mine, { beside = false } = {}) {
@@ -103,12 +106,12 @@ globalThis.desk = {
     if (confirm(language.say(`Open ${new URL(url).hostname}?\n\n${url}\n\nThis page does not belong to OpenGames.`))) open(url, '_blank', 'noopener,noreferrer');
   },
   async invite(id, code, how, says) {
-    const text = inviteText({ game: find(id), code, server: location.origin, ...says });
+    const text = inviteText({ game: find(id), code, server: SITE.origin, ...says });
     if (how === 'whatsapp') open(whatsappUrl(text), '_blank', 'noopener,noreferrer');
     else await navigator.clipboard.writeText(how === 'code' ? code : language.invite(text));
   },
   /* The result of a match, for a friend the player picks in WhatsApp. */
-  async tell(id, result) { open(whatsappUrl(resultText({ game: find(id), server: location.origin, result })), '_blank', 'noopener,noreferrer'); },
+  async tell(id, result) { open(whatsappUrl(resultText({ game: find(id), server: SITE.origin, result })), '_blank', 'noopener,noreferrer'); },
   /* A notification when the friend arrives. The app on a phone (web/phone.js) has none. */
   alerts: document.documentElement.dataset.app ? null : alerts,
   onGame(fn) { onGame = fn; },
