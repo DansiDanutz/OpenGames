@@ -167,8 +167,8 @@ test('signing out leaves the points with the account, and signing in again doubl
 });
 test('deleting the account removes the points from the server and leaves a copy here only', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-points-')), file = path.join(dir, 'a.db');
-  t.after(() => fs.rmSync(dir, { recursive: true }));
   const { device } = world(t, file), a = device(), b = device();
+  t.after(() => fs.rmSync(dir, { recursive: true }));   // after the server has closed the file
   await a.play(WIN); await a.enter(); await b.enter();
   const had = a.points();
   await a.ask('remove');
