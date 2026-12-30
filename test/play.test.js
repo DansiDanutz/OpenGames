@@ -28,6 +28,14 @@ test('a game is locked up: no origin, no network, no frames', () => {
     assert.ok(play(`/table/${g.id}/${g.page}`).body.toString().indexOf('/web/game.js') < play(`/table/${g.id}/${g.page}`).body.toString().indexOf('page.js'));
   }
 });
+test('a game names every script it needs at once, and only scripts there are', () => {
+  for (const g of games) {
+    const named = [...play(`/table/${g.id}/${g.page}`).body.toString().matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+    for (const p of [`/table/${g.id}/page.js`, `/table/${g.id}/${g.rules}`, '/kit/ui.js', '/kit/engine.js']) assert.ok(named.includes(p), `${g.id}: ${p}`);
+    for (const p of named) assert.equal(play(p)?.status, 200, `${g.id}: ${p}`);
+    assert.equal(new Set(named).size, named.length);
+  }
+});
 test('the app page runs its own scripts only and cannot be framed', () => {
   assert.match(policy('/play'), /script-src 'self';/);
   assert.match(policy('/play'), /frame-ancestors 'none'/);

@@ -4,9 +4,10 @@ import { inviteText, whatsappUrl } from '/app/shell/invite.js';
 import { guardBack } from '/web/back.js';
 import { isSaved, wholePage } from '/web/saved.js';
 
-const MAX_MESSAGE = 32 * 1024, MAX_PER_SECOND = 200, REACH_MS = 2500;
+const MAX_MESSAGE = 32 * 1024, MAX_PER_SECOND = 200, REACH_MS = 2500, CALM_MS = 1000, WAIT_MS = 15_000;
 const frames = new Map();                               // the token of a match -> its frame; two when two people share a phone
 let library = [], opened = 0, place = {}, second = 0, used = 0;
+let opening = false, hasOpened = false;                 // a game that is being fetched, and whether one was
 let onGame = () => {}, onGone = () => {};
 
 const find = (id) => {
@@ -21,6 +22,7 @@ async function ask(where, init = {}, ms = 15_000) {
 }
 function closeGame() {
   opened += 1;
+  opening = false;
   for (const frame of frames.values()) frame.remove();
   frames.clear();
 }
@@ -35,6 +37,7 @@ addEventListener('message', (event) => {
   if (typeof event.data !== 'string' || event.data.length > MAX_MESSAGE) return;
   let msg;
   try { msg = JSON.parse(event.data); } catch { return; }
+  if (msg?.t === 'ready') { opening = false; hasOpened = true; }
   onGame(token, msg);
 });
 
@@ -48,6 +51,7 @@ globalThis.desk = {
   async openGame(id, mine, { beside = false } = {}) {
     const game = find(id);
     if (!beside) closeGame();
+    opening = true;
     const turn = opened, whole = await isSaved(game) && !(await isReachable()) ? await wholePage(game) : null;
     if (turn !== opened) return;                         // the player has left in the meantime
     const frame = document.createElement('iframe');
@@ -132,13 +136,24 @@ async function keepAwake() {
 new MutationObserver(() => { screenChanged(); keepAwake(); }).observe(document.body, { attributeFilter: ['data-screen'] });
 document.addEventListener('visibilitychange', keepAwake);
 
-/* The whole app is kept on this phone, so it also opens in an airplane. */
+/* The whole app is kept on this phone, so it also opens in an airplane. That is about 2 MB, and on a slow line it
+   would hold up the game somebody was just invited to. So it waits: for the list of games, for the first game to be
+   there, or for a while on another screen. */
+const calm = () => new Promise((resolve) => {
+  const since = Date.now(), look = setInterval(() => {
+    const waited = Date.now() - since;
+    if (opening || !screenNow() || !library.length || waited < CALM_MS) return;
+    if (screenNow() !== 'library' && !hasOpened && waited < WAIT_MS) return;
+    clearInterval(look);
+    resolve();
+  }, 500);
+});
 const saved = document.getElementById('saved');
 function sayOffline() { document.body.classList.toggle('is-offline', navigator.onLine === false); }
 for (const type of ['online', 'offline']) addEventListener(type, sayOffline);
 sayOffline();
 if ('serviceWorker' in navigator && !document.documentElement.dataset.app) {   // the app on a phone has every file in it
-  navigator.serviceWorker.register('/sw.js').then((worker) => {
+  calm().then(() => navigator.serviceWorker.register('/sw.js')).then((worker) => {
     saved.hidden = false;
     if (!worker.active) saved.textContent = 'Saving the games on this device\u2026';
     return navigator.serviceWorker.ready;

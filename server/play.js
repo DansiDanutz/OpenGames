@@ -50,9 +50,23 @@ function preview({ id, name, summary, title = name ? `Play ${name} with me` : 'O
   return `<title>${escape(name ? `${name} on OpenGames` : 'OpenGames')}</title><meta name="description" content="${escape(says.description)}">${Object.entries(says).map(([k, v]) => `<meta property="og:${k}" content="${escape(v)}">`).join('')}<meta name="twitter:card" content="summary_large_image">`;
 }
 /* Before anything of the game: what is first in the page runs first. */
-export function gamePage(data) {
+export function gamePage(data, modules = []) {
   const html = data.toString(), doctype = /^\s*<!doctype html>/i.exec(html)?.[0] ?? '';
-  return `${doctype}<script src="/web/game.js"></script>${html.slice(doctype.length)}`;
+  return `${doctype}<script src="/web/game.js"></script>${modules.map((address) => `<link rel="modulepreload" href="${escape(address)}">`).join('')}${html.slice(doctype.length)}`;
+}
+/* Every script a page of a game leads to. A phone that hears about all of them at once does not ask for one after
+   another, which on a slow line is most of the wait. Comments show examples and are left out. */
+const IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.{0,2}\/[^"'\s]+)\1/g;
+export function modulesOf(html, home, read) {
+  const found = new Set();
+  const follow = (link, from) => {
+    const address = decodeURIComponent(new URL(link, `https://game.invalid${from}`).pathname), text = found.has(address) ? null : read(address);
+    if (!text) return;
+    found.add(address);
+    for (const [, , next] of text.toString().replace(/\/\*[^]*?\*\//g, '').matchAll(IMPORT)) follow(next, address);
+  };
+  for (const [, src] of html.toString().matchAll(/<script\b[^>]*type="module"[^>]*\bsrc="([^"]+)"/g)) follow(src, home);
+  return [...found];
 }
 
 export function asset(name, data, policy = null, headers = {}) {
@@ -77,11 +91,12 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
   for (const [f, data] of kit) all.set(`/kit/${f}`, asset(f, data, null, OPEN));
   for (const g of games) {
+    const home = `/table/${g.id}/`, read = (address) => (address.startsWith(home) ? g.files.get(address.slice(home.length)) : address.startsWith('/kit/') ? kit.get(address.slice(5)) : null);
     all.set(`/icons/${g.id}`, asset(g.icon, g.files.get(g.icon), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
     for (const [f, data] of g.files) {
       if (!TYPES[path.extname(f)]) continue;
       const isPage = path.extname(f) === '.html';         // every page a game could go to is locked the same way
-      all.set(`/table/${g.id}/${f}`, isPage ? asset(f, gamePage(data), GAME_POLICY, OPEN) : asset(f, data, FILE_POLICY, OPEN));
+      all.set(`/table/${g.id}/${f}`, isPage ? asset(f, gamePage(data, modulesOf(data, home + f, read)), GAME_POLICY, OPEN) : asset(f, data, FILE_POLICY, OPEN));
     }
   }
   return all;

@@ -243,4 +243,5 @@ board.pointOf = (r, c) => { const { left, top, width } = board.getBoundingClient
 
 setSound(kept.isLoud);
 drawMap(); show('map');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// Later than the page itself, which should not wait for the other games.
+if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('/sw.js').catch(() => {}), 4000);
