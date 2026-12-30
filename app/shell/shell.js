@@ -9,7 +9,8 @@ import { showAdmin } from './admin.js';
 import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myRoom } from './store.js';
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
-import { earn, tell } from './progress.js';
+import { earn, sync, useServer } from './points.js';
+import { tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
 import { describe, drawChoices, readChoices, drawTerms, drawLeaderboard } from './rules.js';
 
@@ -25,7 +26,7 @@ const TEXT = {
   too_many: 'You met many players in a short time. Please wait a minute and try again.',
   bad_request: 'The match server did not accept that. Please try again.',
 };
-const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, RETRY_MS = 1500, MAX_TRIES = 20;
+const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, OPEN_MS = 45_000, SLOW_MS = 4000, RETRY_MS = 1500, MAX_TRIES = 20;
 let signedIn = null;
 let server = '', stun = null, library = [], current = null;      // current: { game, meeting, session, table, wire, over }
 
@@ -95,6 +96,7 @@ function leave(text) {
   desk.closeGame();
   drawLibrary();
   screen('library');
+  syncPoints();
   if (text) notice(text);
 }
 /* A player is in the game first. The room is open at once, so that one tap sends the invite; whoever opened it chooses
@@ -329,7 +331,11 @@ async function openTable(mine, mode, still, beside = false) {
   await desk.openGame(mine.game.id, token, { beside });
   if (!still()) return false;
   await placeGame();
-  await Promise.race([mine.table.ready, new Promise((_, no) => setTimeout(() => no(new Error('The game did not open.')), 10000))]);
+  // A game comes over a phone line the first time, so a slow one gets time and the player hears why it takes long.
+  const slow = setTimeout(() => { if (still()) say('Still loading the game. The connection is slow.'); }, SLOW_MS);
+  let late;
+  try { await Promise.race([mine.table.ready, new Promise((_, no) => { late = setTimeout(() => no(new Error('The game did not load. Check your internet connection and try again.')), OPEN_MS); })]); }
+  finally { clearTimeout(slow); clearTimeout(late); }
   return still();
 }
 /* What happens during a match, the same with a person and with the computer. */
@@ -566,7 +572,10 @@ $('name').onchange = () => { settings.name = $('name').value; $('name').value = 
 $('hide').onchange = () => { settings.hideAddress = $('hide').checked; };
 addEventListener('resize', placeGame);
 // A page that comes back may be a day older, or points came in from a live room.
-for (const [where, what] of [[document, 'visibilitychange'], [globalThis, 'pageshow']]) where.addEventListener(what, () => { if (!document.hidden && library.length && !$('library').hidden) drawLibrary(); });
+for (const [where, what] of [[document, 'visibilitychange'], [globalThis, 'pageshow']]) where.addEventListener(what, () => { if (document.hidden || !library.length || $('library').hidden) return; drawLibrary(); syncPoints(); });
+addEventListener('online', () => syncPoints());
+/* What other devices of the account did in the meantime. */
+function syncPoints() { if (signedIn && account.value) sync().then(() => { if (!$('library').hidden) drawLibrary(); }); }
 new ResizeObserver(placeGame).observe($('stage'));
 desk.onGame((token, msg) => { current?.tables?.get(token)?.receive(msg); });
 desk.onGameGone(() => { if (current && !current.over) { current.session?.close(); current.wire?.close(); current.meeting?.cancel(); current.hasRoom = false; stop(current, 'The game stopped working.'); } });
@@ -609,12 +618,14 @@ else if (askedGame && !ticket) enter(askedGame);
 desk.accountOn().then((ways) => {
   if (!ways) return undefined;
   const { host } = new URL(server);
+  useServer(host, library);
   for (const note of document.querySelectorAll('.privacyAt')) note.textContent = `More: https://${host}/privacy`;
-  signedIn = createAccount({ desk, host, ways, changed: () => { $('name').value = settings.name; }, close: () => screen(isInvited ? 'invited' : 'library'), beforeGoogle: () => { myInvite.value = isInvited ? inviteHash : ''; },
+  signedIn = createAccount({ desk, host, ways, changed: () => { $('name').value = settings.name; if (!$('library').hidden) drawLibrary(); }, close: () => { drawLibrary(); screen(isInvited ? 'invited' : 'library'); }, beforeGoogle: () => { myInvite.value = isInvited ? inviteHash : ''; },
     openAdmin: (load) => showAdmin({ load, show: () => { screen('admin'); $('adminTitle').focus(); } }) });
   $('adminBack').onclick = () => { signedIn.draw(); screen('signin'); $('signinTitle').focus(); };
   $('account').onclick = () => { if (current) return; signedIn.draw(); screen('signin'); $('signinTitle').focus(); };
   $('account').hidden = false;
+  if (!$('library').hidden) drawLibrary();
   if (!ticket) return signedIn.refresh();
   screen('signin');
   return signedIn.fromGoogle(ticket);

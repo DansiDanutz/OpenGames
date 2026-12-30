@@ -3,7 +3,8 @@
 import { cells, generate, isRight, isSolved, solve } from '/table/shikaku/rules.js';
 import * as sound from '/kit/sound.js';
 import { whatsappUrl } from '/app/shell/invite.js';
-import { earn, tell } from '/app/shell/progress.js';
+import { earn } from '/app/shell/points.js';
+import { tell } from '/app/shell/progress.js';
 import { guardBack } from '/web/back.js';
 import { BOARDS } from '/web/quest-boards.js';
 import { LEVELS, TIERS, WORLDS, addDaily, better, daily, dayOf, score, streakOn, unpack } from '/web/quest-levels.js';
@@ -243,4 +244,5 @@ board.pointOf = (r, c) => { const { left, top, width } = board.getBoundingClient
 
 setSound(kept.isLoud);
 drawMap(); show('map');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// Later than the page itself, which should not wait for the other games.
+if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('/sw.js').catch(() => {}), 4000);

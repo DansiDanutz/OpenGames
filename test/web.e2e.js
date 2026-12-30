@@ -161,7 +161,7 @@ try {
   await signIn(other);
   assert.equal(await other.inputValue('#name'), 'Ann');
   await other.click('#accountRemove');
-  await other.click('text=Delete it and my rating for good');
+  await other.click('text=Delete it, my rating and my points for good');
   await other.waitForSelector('text=Your account is deleted');
   await other.context().close();
   await ann.reload();
@@ -288,6 +288,7 @@ try {
   for (const p of [ann, bob]) await playing(p);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');
+  await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
   await bob.click('#leave');
   // A code typed on the page of another game leads to the right one.
   await ann.click('#leave');
@@ -303,6 +304,7 @@ try {
   for (const p of [ann, bob]) await playing(p);
   await bob.click('#leave');
   await ann.waitForSelector('text=gave up');
+  await bob.waitForSelector('#leave:has-text("Back to games")');   // the end reaches the two at different moments
   await bob.click('#leave');
   await card(bob, 'Shikaku').getByText('Leaderboard').click();
   await bob.waitForFunction(() => document.querySelector('#boardRows tr') || /Nobody/.test(document.getElementById('boardText').textContent));

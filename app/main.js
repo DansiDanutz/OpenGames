@@ -168,10 +168,10 @@ shellCall('account:on', async () => {
   const { on, email } = await ask('/account');
   return on === true && email === true ? { email: true, google: false } : null;
 });
-const ACCOUNT_ACTIONS = ['start', 'finish', 'me', 'name', 'leave', 'remove'], MAX_ACCOUNT = 4096;
+const ACCOUNT_ACTIONS = ['start', 'finish', 'me', 'name', 'leave', 'remove', 'points'], MAX_ACCOUNT = 4096, MAX_POINTS = 16_384;
 shellCall('account', async ({ action, body } = {}) => {
   const text = JSON.stringify(body) ?? '';
-  if (!ACCOUNT_ACTIONS.includes(action) || text.length > MAX_ACCOUNT) throw new Error('bad request');
+  if (!ACCOUNT_ACTIONS.includes(action) || text.length > (action === 'points' ? MAX_POINTS : MAX_ACCOUNT)) throw new Error('bad request');
   const res = await net.fetch(`${HTTP}/account/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, signal: AbortSignal.timeout(RESULT_MS), credentials: 'omit', redirect: 'error', bypassCustomProtocolHandlers: true });
   return { ok: res.ok, body: await res.json() };
 });
