@@ -101,6 +101,18 @@ test('a link still opens its game when the room is gone, and shows the picture o
   assert.match(await read(`/live/${(await ann.until('hi')).room}/checkers`), /Play Shikaku with me/, 'the room knows better than the link');
   ann.ws.close();
 });
+test('the page of a room says who invites, and shows no name as code', async (t) => {
+  const { port, at } = await start(t), pageOf = async (code) => (await fetch(`${at}/live/${code}/checkers`)).text();
+  const line = await connect(port);
+  line.send({ ...join(1, 'ABCDEF', 'checkers'), name: '<b>Ann' });
+  await line.until('lobby');
+  const html = await pageOf('ABCDEF');
+  assert.match(html, /<p class="invited">[^<]*Ann[^<]* invites you to play\.<\/p>/);
+  assert.match(html, /<img class="cover" src="\/covers\/checkers"/);
+  assert.match(await pageOf('ABCDEG'), /<p class="invited">A friend invites you to play\.<\/p>/);
+  assert.doesNotMatch(await (await fetch(`${at}/live`)).text(), /class="invited"/);
+  line.ws.close();
+});
 test('the first line of the match server still works beside the live rooms', async (t) => {
   const { port } = await start(t);
   const ws = new WebSocket(`ws://127.0.0.1:${port}/`);

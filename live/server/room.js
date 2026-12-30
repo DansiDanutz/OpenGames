@@ -47,6 +47,12 @@ export class Room {
   isConnected(slot) { return Boolean(this.seats[slot]?.send); }
   nameOf(slot) { return this.seats[slot]?.name ?? BOT_NAMES[slot]; }
 
+  /** For the page of the invite. Null when the host chose no name, or is gone. */
+  get hostName() {
+    const name = this.seats.find((seat) => seat && seat.token === this.host)?.name;
+    return name && !/^Player( \d+)?$/.test(name) ? name : null;
+  }
+
   /** Whoever opened the room, also after a while away in a chat. Until then the earliest connected player. */
   get leader() {
     const host = this.seats.findIndex((seat) => seat?.send && seat.token === this.host);

@@ -48,6 +48,8 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #enter .check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
 .check input { width: 22px; height: 22px; flex: none; accent-color: var(--ember); }
 #enter .small { max-width: none; margin-top: -8px; font-size: 14px; line-height: 1.35; }
+#home .cover { width: min(340px, 100%); height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 20px; box-shadow: inset 0 0 0 1px #ffffff21, 0 14px 34px #0007; }
+#home .invited { font-size: 18px; text-align: center; }
 #home-error { min-height: 1.4em; text-align: center; color: #ffb3a8; font-weight: 600; }
 .soft { color: var(--mist); text-align: center; max-width: 34ch; text-wrap: balance; }
 
@@ -98,6 +100,11 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 #panel, #result { position: fixed; background: linear-gradient(#ffffff14, transparent 120px), var(--deep); border-radius: 26px; padding: 20px; box-shadow: inset 0 0 0 1px #ffffff21, 0 24px 60px #000a; }
 #panel { right: max(16px, env(safe-area-inset-right)); top: 50%; width: min(350px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 13px; visibility: hidden; opacity: 0; transform: translate(40px, -50%); transition: opacity .2s, transform .35s cubic-bezier(.32, .72, 0, 1), visibility .2s; }
 [data-screen=game].panel-open #panel { visibility: visible; opacity: 1; transform: translate(0, -50%); }
+/* Whoever came by a link needs the button that starts, and not the settings or another invite first. */
+.is-guest #panel :is(#start, #seats, h2, #setup) { order: -1; }
+.is-guest #panel #start { position: static; }
+.is-guest #setup > :not(p) { display: none; }
+.is-guest #whatsapp { min-height: 48px; background: var(--line); color: var(--snow); box-shadow: none; font-size: 17px; }
 #panel h2 { font-size: 22px; line-height: 1.2; }
 #room { color: var(--ember); letter-spacing: .06em; }
 #close-panel { position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; font-size: 17px; }
@@ -176,9 +183,11 @@ h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1; font-weight: 800; text-a
 /* The games of games/, each in its own frame below the bar */
 body:not([data-game=chestnuts]) { background: var(--glow), var(--night); }
 body:not([data-game=chestnuts]) :is(#view, #pad, #stick, #drop, #stats, #watching, #frost, #clock) { display: none !important; }
-[data-screen=home] :is(#table, #wait) { display: none; }
+[data-screen=home] #wait { display: none; }
 #table { position: fixed; inset: calc(max(10px, env(safe-area-inset-top)) + 50px) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #table:empty { display: none; }
+/* A game that is fetched before its round. It has its size, but lies beside the page: Safari's engine gives a touch to a hidden frame on top. */
+:is(#table.is-ahead, [data-screen=home] #table) { visibility: hidden; pointer-events: none; transform: translateX(-200vw); }
 #table iframe { display: block; width: 100%; height: 100%; border: 0; }
 #wait { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; text-align: center; font-size: 19px; }
 #wait h2 { font-size: 44px; line-height: 1; color: var(--ember); }
@@ -209,7 +218,7 @@ body:not([data-game=chestnuts]) #result { top: auto; bottom: 16px; transform: tr
 }
 @media (max-height: 460px) {
   #home { flex-flow: row wrap; gap: 12px 40px; }
-  #home .soft { display: none; }
+  #home :is(.soft, .cover) { display: none; }
   .chip b { display: none; }
   #panel { top: 8px; bottom: 8px; width: min(560px, calc(100vw - 32px)); max-height: none; padding: 14px 18px; gap: 9px; align-content: start; transform: translateX(24px); }
   [data-screen=game].panel-open #panel { transform: none; }
