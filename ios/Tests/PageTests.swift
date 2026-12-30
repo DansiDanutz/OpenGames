@@ -152,7 +152,7 @@ import XCTest
   }
 
   func testRoomForAGroup() async throws {
-   for i in 1 ... 10 {   // TEMPORARY, five times
+   for i in 1 ... 5 {   // TEMPORARY, five times
     let ann = Phone(link: URL(string: Site().origin.absoluteString + "/live?game=chestnuts"))
     try await open(ann)
     try await ann.until("location.pathname === '/live' && document.querySelector('#picks input:checked')?.value === 'chestnuts'")
@@ -165,8 +165,8 @@ import XCTest
       let last = performance.now(); setInterval(() => { const now = performance.now(); if (now - last > 700) say('stood still ' + Math.round(now - last)); last = now; }, 100);
       document.getElementById('enter').requestSubmit();
       """)
-    try? await ann.until("document.getElementById('link')?.textContent.startsWith('http') || document.body.classList.contains('is-alone')")
-    print("CONNECTED BY: log \(i)", (try? await ann.text("return window.health.join(' | ') + ' alone=' + document.body.classList.contains('is-alone')")) ?? "none")
+    try? await ann.until("document.getElementById('link')?.textContent.startsWith('http') || document.body.classList.contains('is-alone')", 40)
+    print(Date(), "CONNECTED BY: log \(i)", (try? await ann.text("return window.health.join(' | ') + ' alone=' + document.body.classList.contains('is-alone')")) ?? "none")
     print("CONNECTED BY: room \(i)")
     try await shot("live-room")
     window.isHidden = true
