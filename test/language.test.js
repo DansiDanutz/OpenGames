@@ -67,6 +67,19 @@ test('an invite speaks the language of who sends it, and its preview too', () =>
   assert.equal(inviteIn('ro', inRomanian, text), 'Hai să jucăm Țintar pe OpenGames!\nApasă și joacă: https://x.org/play/tintar?in=ro#tintar=ABCDEFGH&by=Dan\nSau scrie codul acesta în aplicație: ABCDEFGH');
   assert.match(createPlay({ games })('/play/tintar', ask({}, '?in=ro')).body.toString(), /og:title" content="Hai să jucăm Țintar"/);
 });
+test('somebody without a name of their own is called a player in the language of the page', () => {
+  assert.equal(inRomanian('Player 4506 invites you to play.'), 'Jucător 4506 te invită la joacă.');
+  assert.equal(inRomanian('Player 4506 is thinking\u2026'), 'Jucător 4506 se gândește\u2026');
+  assert.equal(inRomanian('Players invites you to play.'), 'Players te invită la joacă.');
+});
+test('a game with a sentence mark in its name fits in every sentence', () => {
+  const sentences = fs.readdirSync(RO).flatMap((file) => Object.keys(JSON.parse(fs.readFileSync(path.join(RO, file), 'utf8')))).filter((key) => key.includes('{game}'));
+  assert.ok(sentences.length > 10);
+  const fill = (key, game) => key.replace(/^button:/, '').replace('{game}', game).replace(/\{\w+:d\}/g, '7').replace(/\{\w+(:\w)?\}/g, 'Ana');
+  for (const key of sentences) assert.equal(inRomanian(fill(key, 'POC! Hot Chestnuts')), inRomanian(fill(key, 'Checkers')).replace('Checkers', 'POC! Hot Chestnuts'), key);
+  const link = 'https://x.org/live/ABCDEF/chestnuts';
+  assert.equal(inviteIn('ro', inRomanian, `Play POC! Hot Chestnuts with me. Tap and you are in: ${link}`), `Hai să jucăm POC! Hot Chestnuts. Apasă și ești în joc: ${link}?in=ro`);
+});
 test('every game, and every text that stands in a page, has Romanian', () => {
   const missing = new Set();
   const need = (text) => { const t = text.replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); if (/\p{L}{2}/u.test(t) && !/^__\w+__$/.test(t) && allInRomanian(t) === null) missing.add(t); };
