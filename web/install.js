@@ -66,17 +66,19 @@ function show({ brief = false } = {}) {
 export const invited = () => { if (!isApp) sessionStorage.setItem(INVITED, 'yes'); };
 /* After a match. brief: the steps come only when asked for, where the next round starts by itself. */
 export function offer({ brief = false, delay = 0 } = {}) {
-  hide();
+  hide({ keepSteps: true });
+  if (card) return;
   const said = Number(localStorage.getItem(LATER));
   if (isApp || !(isApple || isAndroid) || !sessionStorage.getItem(INVITED) || navigator.onLine === false || (said && Date.now() - said < QUIET_MS)) return;
   if (!offered && localStorage.getItem(DONE)) return;   // a browser that offers it again has it no longer
   timer = setTimeout(() => { if (wayNow() === 'wait') wanted = { brief }; else show({ brief }); }, delay);
 }
-/* Something else begins. That is no answer, so the next match asks again. Somebody who is reading the steps keeps them. */
-export function hide() {
+/* Something else begins. That is no answer, so the next match asks again. keepSteps: where rounds begin by themselves,
+   somebody who is reading the steps keeps them. */
+export function hide({ keepSteps = false } = {}) {
   clearTimeout(timer);
   wanted = null;
-  if (!card?.dataset.open) close();
+  if (!(keepSteps && card?.dataset.open)) close();
 }
 /* The button that is always there, for everybody whose browser can do it. */
 function drawButton() { if (button) button.hidden = isApp || !(offered || isApple); }

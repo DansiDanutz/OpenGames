@@ -238,7 +238,7 @@ const onMessage = {
     clearTimeout(resultTimer);
     ui.hideResult();
     ui.togglePanel(false);
-    install.hide();
+    install.hide({ keepSteps: true });
     if (message.game === ARENA) arena?.round(message);
     else startTable(message);
   },

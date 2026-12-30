@@ -159,6 +159,9 @@ try {
     await shot(guest, 'live-steps');
     await hear(guest, round);
     assert.equal(await guest.locator(`${CARD} li:visible`).count(), 3);
+    await hear(guest, { ...end, id: 'w' });
+    await guest.waitForTimeout(1500);
+    assert.equal(await guest.locator(`${CARD} li:visible`).count(), 3, 'also when that round ends');
     await guest.click('text=It is on my phone now');
     await hear(guest, { ...end, id: 'z' });
     await isQuiet(guest);
