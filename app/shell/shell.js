@@ -3,11 +3,11 @@ import { blocked, reportMail, shownName } from './safe.js';
 import { Solo } from './solo.js';
 import { Together, canShare, isSecret } from './together.js';
 import { createTable } from './table.js';
-import { meet, link } from './wire.js';
+import { lineAhead, meet, link } from './wire.js';
 import { createNearby } from './nearby.js';
 import { createAccount } from './account.js';
 import { showAdmin } from './admin.js';
-import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myMatch, myRoom, calledRoom } from './store.js';
+import { account, settings, identity, record, soloKey, addResult, lastTerms, saveTerms, myInvite, myMatch, myRoom, calledRoom, joinedRoom } from './store.js';
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
 import { TINTS } from './looks.js';
@@ -29,6 +29,7 @@ const TEXT = {
   no_match: 'There is no open match with that code, or your friend has a different version of the game.',
   too_many: 'You met many players in a short time. Please wait a minute and try again.',
   bad_request: 'The match server did not accept that. Please try again.',
+  browser: 'This browser is too old to play with other people. Open the link in Chrome or Safari, up to date.',
 };
 const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, OPEN_MS = 45_000, SLOW_MS = 4000, RETRY_MS = 1500, MAX_TRIES = 20;
 let signedIn = null;
@@ -77,7 +78,7 @@ function drawLibrary() {
   drawToday(library, (id) => enter(library.find((g) => g.id === id)));
   $('games').replaceChildren(...library.map((game) => {
     const history = [played(record(game.id), 'on this computer'), played(record(soloKey(game.id)), 'against the computer')].filter(Boolean).join(' ');
-    const card = el('li', {}, el('div', { className: 'face' }, ...(game.hasCover ? [el('img', { className: 'cover', src: `/covers/${game.id}`, alt: '', loading: 'lazy' })] : []), el('img', { className: 'art', src: `/icons/${game.id}`, alt: '' })),
+    const card = el('li', {}, el('div', { className: 'face' }, ...(game.hasCover ? [el('img', { className: 'cover', src: `/covers/${game.id}`, alt: '', loading: 'lazy' })] : []), el('img', { className: 'art', src: `/icons/${game.id}`, alt: '', loading: 'lazy' })),
       el('div', { className: 'about' }, el('h3', { textContent: game.name }), el('p', { className: 'what', textContent: game.summary }),
         el('p', { className: 'facts', textContent: `1 or 2 players, about ${game.minutes} min.` }),
         el('p', { className: 'facts', textContent: `By ${game.author}, ${game.license} license.` }),
@@ -95,9 +96,17 @@ for (const button of document.querySelectorAll('#share button')) {
     try {
       await desk.invite(mine.game.id, mine.code, how, { terms: mine.terms, name: settings.name, result: mine.boast ?? null });
       $('shared').textContent = SHARED[how];
+      mine.isShared = true;
+      if (how !== 'whatsapp') warmRoom();
     } catch { $('shared').textContent = `That did not work. You can send this code: ${mine.code}`; }
   };
 }
+/* The invite is on its way, so the game is fetched now. Not before the player is back from the chat: a phone throws a large
+   page away sooner while another app is open. */
+function warmRoom() {
+  if (current?.isShared && current.code && !current.met && !document.hidden) desk.warmGame?.(current.game.id);
+}
+document.addEventListener('visibilitychange', warmRoom);
 function waiting(title, text) {
   $('waitTitle').textContent = title;
   $('waitText').textContent = text;
@@ -348,17 +357,22 @@ $('everyone').onclick = () => showLeaderboard('all');
 $('boardBack').onclick = () => screen('library');
 async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket = undefined, kept = null) {
   if (current) return;
-  const mine = { game, terms, accepted, matchNo, tries: 0, nearby: !!Socket, said: ask.t === 'back' ? saved.said ?? null : null };
+  const mine = { game, terms, accepted, matchNo, tries: 0, nearby: !!Socket, said: ask.t === 'back' ? saved?.said ?? null : null, invite: ask.isInvite ? ask.code : null };
   current = mine;
   const still = () => current === mine;
   if (ask.t !== 'create') waiting('Connecting', game.name);
-  const { pub } = await identity();
+  let pub;
+  try { ({ pub } = await identity()); } catch (error) {
+    console.error('No key for this player:', error);
+    if (still()) leave(TEXT.browser);
+    return;
+  }
   if (!still()) return;
   const { isInvite } = ask;
   if (ask.t === 'join') desk.install?.invited();
   if (kept && !(await takeUp(mine, kept, still))) return;
   const when = (fn) => (msg) => { if (still()) fn(msg); };
-  const meeting = mine.meeting = meet({ url: server, Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
+  const meeting = mine.meeting = meet({ url: server, Socket: Socket ?? ahead?.Socket, key: `${game.id}@${game.hash}`, ask: { ...ask, pub }, saysLooking: !!desk.alerts && !Socket, on: {
     seat: when(({ back, met }) => {
       mine.hasRoom = true;
       mine.back = back;
@@ -400,9 +414,11 @@ const keep = (mine) => {
   const room = { game: mine.game.id, hash: mine.game.hash, back: mine.back, terms: mine.terms, accepted: mine.accepted, matchNo: mine.matchNo, said: mine.said };
   myRoom.value = room;
   if (mine.isCalled) calledRoom.value = room;
+  if (mine.invite) joinedRoom.value = { ...room, invite: mine.invite };
 };
 function forget(mine) {
   myRoom.value = null;
+  if (mine?.back && joinedRoom.value?.back === mine.back) joinedRoom.value = null;
   if (mine?.back && calledRoom.value?.back === mine.back) calledRoom.value = null;
 }
 const theirName = (mine) => mine.them ?? 'The other player';
@@ -573,7 +589,7 @@ async function play(mine, met, still) {
   const isMidMatch = mine.started && !mine.over;
   mine.wire?.close();
   mine.wire = null;
-  if (!mine.started) waiting('Player found', 'Connecting your two computers.');
+  if (!mine.started) waiting('Player found', 'Connecting you to each other.');
   const turn = mine.turn = {}, isNow = () => still() && mine.turn === turn;
   const isSame = met.match === mine.matchNo, have = isSame ? mine.session?.match ?? null : null;
   try {
@@ -595,7 +611,7 @@ async function play(mine, met, still) {
 /* The line did not come about: once more, but not for ever. */
 function retry(mine, isNow) {
   if (++mine.tries <= MAX_TRIES) { setTimeout(() => { if (isNow()) mine.meeting.link(); }, RETRY_MS); return; }
-  if (!mine.started) { leave('Your two computers could not be connected. Please try again.'); return; }
+  if (!mine.started) { leave('You could not be connected to each other. Please try again.'); return; }
   if (!mine.over) say('The connection could not be brought back. You can leave the match.');
 }
 /* One of the two pages was closed and has lost the match. The room is still there. */
@@ -822,6 +838,8 @@ drawLibrary();
 function rulesOf(game, terms) {
   try { return terms && { ...cleanTerms(game.options, { ...terms, ranked: false, ticket: null }), ranked: terms.ranked === true }; } catch { return null; }
 }
+/* The name of somebody who has not chosen one. */
+const UNNAMED = /^Player \d+$/;
 /* A link from an invite. A link alone connects nobody: the other player would learn this player's address. */
 const ticket = /^#google=([0-9a-f]{64}|failed)$/.exec(location.hash)?.[1];   // back from Google, perhaps to an invite
 const inviteHash = ticket ? myInvite.value : location.hash, invite = readInvite(inviteHash, library), isCalledBack = location.hash === '#room';
@@ -832,18 +850,32 @@ const here = myRoom.value, saved = (isCalledBack && calledRoom.value) || here, s
 const aloneMatch = myMatch.value, aloneGame = library.find((g) => g.id === aloneMatch?.alone && g.hash === aloneMatch.hash);
 const keptMatch = saved?.back === here?.back && saved?.matchNo === myMatch.value?.matchNo ? myMatch.value : null;
 myRoom.value = myMatch.value = null;
-let isInvited = !!invite;
+let isInvited = !!invite, ahead = null;
 if (invite) {
   const { game, code, terms, by } = invite;
   $('invitedTitle').textContent = game.name;
-  $('invitedText').textContent = `${by || 'A friend'} invites you to play.`;
+  $('invitedText').textContent = `${!by || UNNAMED.test(by) ? 'A friend' : shownName(by)} invites you to play.`;
   showGame('invited', game);
   $('invitedTerms').hidden = !terms;
   drawTerms($('invitedTerms'), $('invitedRules'), game, terms ?? cleanTerms(game.options, {}));
-  $('invitedYes').onclick = () => { isInvited = false; begin(game, { t: 'join', code, isInvite: true }, {}, terms); };
-  $('invitedNo').onclick = () => { isInvited = false; screen('library'); };
+  const yes = $('invitedYes'), wasEarly = globalThis.isEarlyYes === true, mySeat = joinedRoom.value;
+  /* The same invite a second time leads back to the seat. Its room may be gone by now, and then it is like any old invite. */
+  const seat = mySeat?.invite === code && mySeat.game === game.id && mySeat.hash === game.hash ? mySeat : null;
+  yes.onclick = () => {
+    isInvited = false;
+    if (seat) begin(game, { t: 'back', back: seat.back, code, isInvite: true }, rulesOf(game, seat.terms) ?? {}, rulesOf(game, seat.accepted), seat.matchNo);
+    else begin(game, { t: 'join', code, isInvite: true }, {}, wasEarly ? null : terms);   // rules nobody could read yet are asked about
+  };
+  $('invitedNo').onclick = () => { isInvited = false; ahead?.close(); desk.closeGame(); screen('library'); };
+  yes.disabled = false;
+  yes.textContent = 'Play';
   screen('invited');
-  $('invitedTitle').focus();
+  if (wasEarly) yes.click();
+  else {
+    $('invitedTitle').focus();
+    ahead = lineAhead(server);
+  }
+  desk.warmGame?.(game.id);
 } else if (savedGame && !ticket && (!askedGame || askedGame === savedGame)) begin(savedGame, { t: 'back', back: saved.back }, rulesOf(savedGame, saved.terms) ?? lastTerms(savedGame.id), rulesOf(savedGame, saved.accepted), saved.matchNo, undefined, keptMatch && { ...keptMatch, room: saved });
 else if (aloneGame && !ticket && (!askedGame || askedGame === aloneGame)) playAlone(aloneGame, aloneMatch.terms, aloneMatch);
 else if (askedGame && !ticket) enter(askedGame);

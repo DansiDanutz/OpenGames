@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
-import { cleanDescription, isPlayerAddress } from '../app/shell/wire.js';
+import { cleanDescription, isPlayerAddress, lineAhead } from '../app/shell/wire.js';
 import { bindingAnswer, createAllowance, startStun } from '../server/stun.js';
 import { startMatchServer } from '../server/match-server.js';
 import { until } from './helpers.js';
@@ -66,4 +66,30 @@ test('STUN gives an IPv4 address written as IPv6 as IPv4', () => {
   const answer = bindingAnswer(request(), { address: '::ffff:192.0.2.5', port: 9 });
   assert.equal(answer.length, 32);
   assert.deepEqual([...answer.subarray(28, 32)].map((b, i) => b ^ [0x21, 0x12, 0xa4, 0x42][i]), [192, 0, 2, 5]);
+});
+
+test('a line that is open ahead is handed over once, and never a dead one', async () => {
+  const made = [];
+  class Line { constructor(url) { Object.assign(this, { url, readyState: 0 }); made.push(this); } close() { this.readyState = 3; this.onclose?.(); } }
+  const page = Object.assign(new EventTarget(), { hidden: false }), look = (hidden) => { page.hidden = hidden; page.dispatchEvent(new Event('visibilitychange')); };
+  const ahead = lineAhead('wss://x', { Real: Line, page });
+  look(true);
+  assert.equal(made[0].readyState, 3, 'closed while the player looks at something else');
+  look(false);
+  made[1].readyState = 1;
+  const mine = new ahead.Socket('wss://x');
+  assert.equal(mine, made[1]);
+  let opened = 0;
+  mine.onopen = () => { opened += 1; };
+  await until(() => opened === 1);
+  look(true); look(false);
+  assert.equal(mine.readyState, 1, 'it belongs to the match now');
+  assert.notEqual(new ahead.Socket('wss://x'), mine);
+  const other = lineAhead('wss://x', { Real: Line, page });
+  made.at(-1).close();                                   // the server had enough of it
+  assert.equal(new other.Socket('wss://x').readyState, 0);
+  const last = made.length, few = lineAhead('wss://x', { Real: Line, page, ms: 5 });
+  await new Promise((r) => { setTimeout(r, 120); });
+  assert.equal(made.length - last, 4, 'renewed a few times only');
+  few.close();
 });

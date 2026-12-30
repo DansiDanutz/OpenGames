@@ -93,6 +93,18 @@ test('an invite shows the name and the picture of its game in a chat', () => {
   assert.doesNotMatch(read('/play', '"><script>'), /og:image"|"><script>/);
   for (const p of ['/play/nothing', '/play/', '/play/checkers/x']) assert.equal(site.has(p), false, p);
 });
+test('the page of an invite has its game before any code runs, and hears of its code at once', () => {
+  const page = (address, headers) => play(address, headers).body.toString(), html = page('/play/checkers');
+  assert.match(html, /<h1 id="invitedTitle" tabindex="-1">Checkers<\/h1>/);
+  assert.match(html, /id="invitedCover" class="cover" alt="" src="\/covers\/checkers"/);
+  assert.ok(html.indexOf('/web/first.js') < html.indexOf('</head>'));
+  const ahead = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+  for (const address of ahead) assert.ok(play.has(address), address);
+  for (const address of ['/app/shell/shell.js', '/app/shell/wire.js', '/kit/engine.js', '/web/desk.js']) assert.ok(ahead.includes(address), address);
+  assert.match(page('/play'), /<h1 id="invitedTitle" tabindex="-1"><\/h1>/);
+  assert.doesNotMatch(html, /words-ro/);
+  assert.match(page('/play/checkers', { 'x-shown-language': 'ro' }), /rel="preload" as="script" href="\/web\/words-ro.js"/);
+});
 test('the letters and the pictures of the games are there, and are kept for a phone without internet', () => {
   const kept = new Set(play.saved.map(([address]) => address)), css = play('/app/shell/shell.css').body.toString();
   const letters = [...css.matchAll(/url\("([^"]+\.woff2)"\)/g)].map((m) => m[1]);

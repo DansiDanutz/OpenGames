@@ -32,6 +32,12 @@ export const calledRoom = {
   get value() { return read('calledRoom', null); },
   set value(v) { if (v) write('calledRoom', v); else localStorage.removeItem('calledRoom'); },
 };
+/* The room this device joined by an invite. Somebody who closes the page in a chat's own browser taps the same invite again,
+   and gets the same seat. */
+export const joinedRoom = {
+  get value() { return read('joinedRoom', null); },
+  set value(v) { if (v) write('joinedRoom', v); else localStorage.removeItem('joinedRoom'); },
+};
 /* The match of that room as far as it has come, so that it goes on in the new page. */
 export const myMatch = {
   get value() { try { return JSON.parse(sessionStorage.getItem('match')); } catch { return null; } },

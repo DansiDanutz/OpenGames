@@ -111,6 +111,38 @@ export function meet({ url, key, ask, on, Socket = globalThis.WebSocket, againMs
   };
 }
 
+/* A line to the match server that is open before the player taps Play, which on a slow phone line saves most of a second. It
+   says nothing until then. The server cuts lines that say nothing, so it is renewed a few times and then left alone.
+   Returns { Socket, close }: Socket gives this line to the first who asks, and new ones after that. */
+const AHEAD_MS = 14_000, MAX_AHEAD = 4;
+export function lineAhead(url, { Real = globalThis.WebSocket, page = globalThis.document, ms = AHEAD_MS } = {}) {
+  let line = null, timer = null, left = MAX_AHEAD, isOver = false;
+  const drop = () => { clearTimeout(timer); const old = line; line = null; if (old) { old.onclose = old.onerror = null; old.close(); } };
+  const open = () => {
+    drop();
+    if (isOver || page?.hidden || left-- <= 0) return;
+    const mine = line = new Real(url);
+    mine.onclose = mine.onerror = () => { if (line === mine) line = null; };
+    timer = setTimeout(open, ms);
+    timer.unref?.();
+  };
+  /* A phone that slept may hold a dead line that looks open. */
+  const seen = () => { if (page.hidden) drop(); else open(); };
+  const close = () => { isOver = true; drop(); page?.removeEventListener?.('visibilitychange', seen); };
+  page?.addEventListener?.('visibilitychange', seen);
+  open();
+  function Socket(where) {
+    const mine = line;
+    line = null;
+    close();
+    if (!mine || mine.readyState > 1) return new Real(where);
+    mine.onclose = mine.onerror = null;
+    if (mine.readyState === 1) queueMicrotask(() => mine.onopen?.());
+    return mine;
+  }
+  return { Socket, close };
+}
+
 /* Resolves to { mode: 'direct' | 'relay', theirs, send, close, onMessage, onClose }. `have` is the match this side is in the
    middle of, `theirs` the other side's. */
 export function link({ host, peer, send }, { have = null, hideAddress = false, iceServers = [], directMs = DIRECT_MS, beatMs = BEAT_MS, quietMs = QUIET_MS, Connection = globalThis.RTCPeerConnection } = {}) {
