@@ -4,6 +4,7 @@ import path from 'node:path';
 import { FILE_POLICY, GAME_POLICY, asset, gamePage, modulesOf, serve, swap } from '../../server/play.js';
 import { readKit } from '../../app/library.js';
 import { previewOf } from '../../server/pictures.js';
+import { inLanguage } from '../../server/lang.js';
 import { DEFAULT_GAME } from './games.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -77,14 +78,15 @@ export function createLivePages({ games, catalogue, isRanked = false, gameOf = (
     };
     return Object.entries(parts).reduce((page, [mark, text]) => page.replaceAll(mark, () => (['__PICKS__', '__RANKED__', '__HOWTO__'].includes(mark) ? text : escape(text))), template);
   };
-  const shell = ({ code, asked, host }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
+  /* The title and the preview in the language of the link; the page itself chooses its own (lang/page.js). */
+  const shell = ({ code, asked, host, headers }) => serve(new Map([['/', asset('live.html', page({ code, asked, host }).replace(/^[\s\S]*<\/head>/, (head) => inLanguage(head, headers).replace('<html lang="ro">', '<html lang="en">')), SHELL_POLICY, { 'cache-control': 'no-store' })]]))('/', host ? { host } : {});
   const all = collect(games, catalogue);
   all.set(STAND_IN, asset('live.html', page({}), SHELL_POLICY));
   const files = serve(all);
   const pages = (pathname, headers = {}) => {
     const host = HOST.test(headers.host ?? '') ? headers.host : '';
     const [, room, asked] = ROOM.exec(pathname) ?? [], code = room?.toUpperCase();
-    return pathname === '/live' || code ? shell({ code, asked, host }) : files(pathname, headers);
+    return pathname === '/live' || code ? shell({ code, asked, host, headers }) : files(pathname, headers);
   };
   pages.has = (pathname) => pathname === '/live' || ROOM.test(pathname) || files.has(pathname);
   /* Without internet only the arena is played here, against bots. The other games are at /play. */

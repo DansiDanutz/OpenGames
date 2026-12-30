@@ -152,10 +152,11 @@ async function proveDevice({ nonce, room }) {
 
 const isHost = () => net === online && lobby?.leader === slot && slot >= 0;
 /** Tells the server how to reach the host of this room, or no longer to. */
+const inWords = (text) => globalThis.language?.say(text) ?? text;   // in the language of the page (lang/page.js)
 async function askAlert(wasOn = false) {
   const to = await alerts.alertAddress().catch(() => null);
   if (!isHost() || (!to && !wasOn)) return;
-  send({ t: 'alert', to, arrived: { title: '%name% is here', body: `Tap to play ${ui.gameName(lobby.game)} together.` } });
+  send({ t: 'alert', to, arrived: { title: inWords('%name% is here'), body: inWords(`Tap to play ${ui.gameName(lobby.game)} together.`) } });
   if (to) localStorage.setItem(CALLED, JSON.stringify({ room: net.room, token: playerToken() }));
   else localStorage.removeItem(CALLED);
 }

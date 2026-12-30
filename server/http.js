@@ -1,4 +1,6 @@
 /* Over plain HTTP: GET /leaderboard?game=<id>, POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
+import { withLanguage } from './lang.js';
+
 const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096, MAX_POINTS_BYTES = 16_384;
 const MAX_TICKETS = 200_000;
 const GAME = /^[a-z0-9-]{1,40}$/;
@@ -95,12 +97,12 @@ export function answerHttp(context) {
   if (action && accounts.has(action)) return takeAccount({ ...context, action }).catch(fail);
   if (site && req.method === 'GET') {
     try {
-      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, req.headers));
+      if (site.has(url.pathname)) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site(url.pathname, withLanguage(req.headers, url)));
     } catch (error) { return fail(error); }
   }
   // A person with a wrong link gets a page with a way on, and not a line of code.
   const isPerson = req.method === 'GET' && /\btext\/html\b/.test(req.headers.accept ?? '') && !['/leaderboard', '/result'].includes(url.pathname);
-  if (isPerson && site?.has('/404')) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site('/404', req.headers));
+  if (isPerson && site?.has('/404')) return ++from.pages > limits.pagesPerMinute ? reply(res, 429, { error: 'too_many' }) : send(res, site('/404', withLanguage(req.headers, url)));
   if (!leaderboard) return reply(res, 404, { error: 'not_found' });
   if (req.method === 'POST' && url.pathname === '/result') return takeResult({ ...context, url }).catch(fail);
   if (req.method === 'GET' && url.pathname === '/leaderboard') {
