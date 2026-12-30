@@ -25,7 +25,6 @@
   "by": "de",
   "With a friend, a group of up to six, anybody online, or alone.": "Cu un prieten, în grup de până la șase, cu oricine e online sau singur.",
   "With a friend, anybody online, or alone.": "Cu un prieten, cu oricine e online sau singur.",
-  "How to play": "Cum se joacă",
   "Two players, about {n:d} minutes. Version {v:d}, licence {license}.": "Doi jucători, cam {n} {n|minut|minute|de minute}. Versiunea {v}, licență {license}.",
   "This goes to the creator on their own page. OpenGames takes nothing.": "Banii ajung la creator, pe pagina lui. OpenGames nu ia nimic.",
   "Sponsor, paid to the creator": "Sponsor, plătit creatorului",
@@ -112,5 +111,8 @@
   "{contact}. You can ask what we keep about you, correct it or have it removed, and you can complain to your data protection authority.": "{contact}. Poți întreba ce păstrăm despre tine, poți cere corectarea sau ștergerea și poți depune o plângere la autoritatea pentru protecția datelor.",
   "Not found": "Pagina nu există",
   "There is no such page.": "Nu există o astfel de pagină.",
-  "See the games": "Vezi jocurile"
+  "See the games": "Vezi jocurile",
+
+  "If you ask to be told when your friend arrives, your browser gives us an address for notifications. It stays in the memory of our server for as long as that game is open, and is not written to our database. The notification travels encrypted through the service of the maker of your browser, such as Google, Apple, Mozilla or Microsoft. You can turn it off with the same button.": "Dacă ceri să fii anunțat când vine prietenul tău, browserul ne dă o adresă pentru notificări. Ea rămâne în memoria serverului nostru cât timp jocul acela e deschis și nu este scrisă în baza noastră de date. Notificarea circulă criptată prin serviciul producătorului browserului tău, cum ar fi Google, Apple, Mozilla sau Microsoft. O poți opri de la același buton.",
+  "What you send on WhatsApp goes from your own phone. We do not see who you send it to.": "Ce trimiți pe WhatsApp pleacă de pe telefonul tău. Noi nu vedem cui trimiți."
 }

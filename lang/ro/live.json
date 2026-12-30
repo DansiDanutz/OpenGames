@@ -91,5 +91,22 @@
   "{name} got you": "Te-a eliminat {name}",
   "+1 chestnut": "+1 castană",
   "Skates: faster": "Patine: mai rapid",
-  "Blizzard!": "Viscol!"
+  "Blizzard!": "Viscol!",
+
+  "The connection was lost and the round is over. Start again when everybody is back.": "Legătura s-a întrerupt și runda s-a încheiat. Porniți din nou când s-au întors toți.",
+  "{name} is here": "A venit {name}",
+  "Tap to play {game} together.": "Apasă ca să jucați împreună {game}.",
+  "Somebody is here": "A venit cineva",
+  "You get a notification when somebody comes.": "Primești o notificare când vine cineva.",
+  "Tell me when somebody comes": "Anunță-mă când vine cineva",
+  "On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.": "Pe iPhone, adaugă OpenGames pe ecranul principal ca să primești o notificare când vine cineva.",
+  "Tell a friend on WhatsApp": "Spune-i unui prieten pe WhatsApp",
+  "It was a draw at {game}.": "A fost egal la {game}.",
+  "I just won at {game}.": "Tocmai am câștigat la {game}.",
+  "I just lost at {game}.": "Tocmai am pierdut la {game}.",
+  "Your turn!": "E rândul tău!",
+  "Tap and you are in the room: {link}": "Apasă și intri în cameră: {link}",
+  "Drop a chestnut and get away: after a moment it pops in all four directions. Whoever it catches is out.": "Lasă o castană și fugi: după o clipă pocnește în toate cele patru direcții. Pe cine prinde, acela iese.",
+  "It also breaks boxes. Some hide more chestnuts, a longer pop, faster skates, a mitten or a hat.": "Sparge și cutii. Unele ascund mai multe castane, o pocnitură mai lungă, patine mai rapide, o mănușă sau o căciulă.",
+  "After a minute and a half the snow closes in from the edges. The last one standing wins.": "După un minut și jumătate, zăpada se strânge dinspre margini. Câștigă ultimul rămas în picioare."
 }
