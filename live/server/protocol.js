@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { shownName } from '../../app/shell/safe.js';
 import { cleanAlert } from '../../server/push.js';
 import { SLOTS } from '../shared/config.js';
 
@@ -23,6 +24,9 @@ export const cleanName = (value) => {
   return [...text.replace(/\s+/g, ' ').trim()].slice(0, MAX_NAME).join('') || 'Player';
 };
 
+/** Everybody in the room sees it. */
+const nameFor = (value) => shownName(cleanName(value));
+
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 const isId = (value) => typeof value === 'string' && ID_PATTERN.test(value);
@@ -31,7 +35,7 @@ const isMove = (value) => Boolean(value) && typeof value === 'object' && !Array.
 
 const PARSERS = {
   join: (m) => ({
-    t: 'join', name: cleanName(m.name),
+    t: 'join', name: nameFor(m.name),
     room: isRoomCode(m.room) ? m.room : null,
     game: isId(m.game) ? m.game : null,
     token: typeof m.token === 'string' && TOKEN_PATTERN.test(m.token) ? m.token : null,
