@@ -32,8 +32,8 @@ const server = await startMatchServer({ live, push, site: joinPages(live.pages, 
 const at = `http://127.0.0.1:${server.port}`;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--proxy-server=direct://', '--host-resolver-rules=MAP wa.me 127.0.0.1:9'] });   // nothing goes to WhatsApp
 const PHONE = { ...devices['Pixel 7'], deviceScaleFactor: 1 }, errors = [];
-async function phone(name) {
-  const context = await browser.newContext(PHONE);
+async function phone(name, locale = 'en-US') {
+  const context = await browser.newContext({ ...PHONE, locale });
   await context.grantPermissions(['notifications'], { origin: at });
   await context.addInitScript(([subscription, who]) => {
     if (globalThis.top !== globalThis) return;             // a game in its frame has no storage
@@ -187,6 +187,30 @@ try {
   await returned.waitForSelector('body[data-screen=game]');
   await returned.waitForFunction(() => /Ann/.test(document.getElementById('seats').textContent) && /Bob/.test(document.getElementById('seats').textContent) && !document.getElementById('humans-less').parentElement.hidden && document.getElementById('setup-note').textContent === 'At most 6 together.');
   step('the host of a live room is told who came, and is the host again');
+
+  const danaPhone = await phone('Dana', 'ro-RO'), dana = await open(danaPhone, '/play/tintar');
+  await dana.click('#alertsGo');
+  await dana.waitForSelector('text=Primești o notificare când vine prietenul tău.', { timeout: 60_000 });
+  await dana.waitForFunction(() => localStorage.getItem('calledRoom'));
+  await shot(dana, 'romanian');
+  await dana.evaluate(() => look(false));
+  const code = await dana.textContent('#code'), before = sent.length;
+  const friend = await open(bobPhone, `/play/tintar#tintar=${code}`);
+  await friend.click('#invitedYes');
+  await until(() => sent.length > before, 'the notification in Romanian');
+  assert.deepEqual(JSON.parse(sent.at(-1)), { title: 'A venit prietenul tău', body: 'Apasă ca să joci Țintar.', tag: 'room', url: '/play/tintar#room' });
+  await friend.close(); await dana.close();
+  const gazda = await open(danaPhone, '/live?game=tintar');
+  await gazda.click('#enter .main');
+  await gazda.waitForSelector('text=Primești o notificare când vine cineva.');
+  await gazda.waitForFunction(() => /\/live\/[A-Z0-9]{6}\/tintar/.test(location.pathname) && localStorage.getItem('og-live-called')?.includes(location.pathname.split('/')[2]));
+  const camera = new URL(gazda.url()).pathname, told = sent.length;
+  await shot(gazda, 'romanian-live');
+  await gazda.close();
+  await (await open(bobPhone, camera)).click('#enter .main');
+  await until(() => sent.length > told, 'the notification of the live room in Romanian');
+  assert.deepEqual(JSON.parse(sent.at(-1)), { title: 'A venit Bob', body: 'Apasă ca să jucați împreună Țintar.', tag: 'room', url: `${camera}#room` });
+  step('a phone in Romanian is told in Romanian');
   assert.deepEqual(errors, []);
   console.log('Alerts and rematches work.');
 } catch (error) {

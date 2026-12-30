@@ -23,6 +23,7 @@ export class TableFrame {
     this.frame.setAttribute('sandbox', 'allow-scripts');
     this.frame.allow = 'focus-without-user-activation *';   // so the arrow keys work without a click first
     this.frame.title = name;
+    this.frame.name = globalThis.language?.now ?? '';       // a game in a locked frame learns the language from this
     this.frame.src = `/live/table/${id}/`;
     this.place.append(this.frame);
   }

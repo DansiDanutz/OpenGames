@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { TYPES, readKit } from '../app/library.js';
 import { isHosted } from '../live/server/games.js';
 import { previewOf } from './pictures.js';
+import { LANGUAGE_SCRIPT, LANGUAGE_TAG, WORDS_SCRIPT, inLanguage } from './lang.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const SHELL_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' WSHOST; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -34,7 +35,8 @@ const ARENA = '<ul class="games"><li><img class="art" src="/icons/chestnuts" alt
 const QUEST = { path: '/quest', page: '/web/quest.html', game: 'shikaku', files: ['quest.js', 'quest.css', 'quest-levels.js', 'quest-boards.js'] };
 const QUEST_CARD = '<ul class="games"><li><img class="art" src="/icons/shikaku" alt=""><div class="about"><h3>Shikaku Quest</h3><p>108 boards to solve in your own time, from tiny to fiendish, and a new one every day.</p><p class="facts">For one person.</p></div><div class="actions"><a class="go wide" href="/quest" aria-label="Play Shikaku Quest">Play</a></div></li></ul>';
 function shellPage(hasQuest) {
-  let html = read('app/shell/index.html').toString();
+  let html = swap(read('app/shell/index.html').toString(), '<title>', `${LANGUAGE_TAG}<title>`);
+  html = swap(html, '<form id="nameForm" class="name">', '<button type="button" data-language="short" hidden></button><form id="nameForm" class="name">');
   html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
   html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
   html = swap(html, '<ul id="games" class="games"></ul>', `<p id="saved" role="status" hidden></p>${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games" class="games"></ul>`);
@@ -54,7 +56,7 @@ function preview({ id, name, summary, title = name ? `Play ${name} with me` : 'O
 /* Before anything of the game: what is first in the page runs first. */
 export function gamePage(data, modules = []) {
   const html = data.toString(), doctype = /^\s*<!doctype html>/i.exec(html)?.[0] ?? '';
-  return `${doctype}<script src="/web/game.js"></script>${modules.map((address) => `<link rel="modulepreload" href="${escape(address)}">`).join('')}${html.slice(doctype.length)}`;
+  return `${doctype}<script src="/web/game.js"></script>${LANGUAGE_TAG}${modules.map((address) => `<link rel="modulepreload" href="${escape(address)}">`).join('')}${html.slice(doctype.length)}`;
 }
 /* Every script a page of a game leads to. A phone that hears about all of them at once does not ask for one after
    another, which on a slow line is most of the wait. Comments show examples and are left out. */
@@ -85,6 +87,8 @@ function collect(games, kit, stunPort, shell, hasQuest) {
     ['/web/manifest.json', asset('manifest.json', JSON.stringify(MANIFEST))],
     ['/web/games.json', asset('games.json', JSON.stringify({ stunPort, games: games.map(({ dir, icon, rules, files, ...rest }) => ({ ...rest, isGroup: isHosted(rest.id) })) }))],
     ['/web/game.js', asset('game.js', read('web/game.js'), null, OPEN)],
+    ['/web/language.js', asset('language.js', LANGUAGE_SCRIPT, null, OPEN)],
+    ['/web/words-ro.js', asset('words-ro.js', WORDS_SCRIPT, null, OPEN)],
   ]);
   all.set(STAND_IN, asset('play.html', shell, SHELL_POLICY));
   if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
@@ -133,7 +137,7 @@ export function createPlay({ games, stunPort = null }) {
   const play = (pathname, headers = {}) => {
     const game = asked(pathname);
     if (!game) return files(pathname, headers);
-    const html = swap(game.html ?? shell, '<title>OpenGames</title>', preview(game, HOST.test(headers.host ?? '') ? headers.host : ''));
+    const html = swap(game.html ?? shell, '<title>OpenGames</title>', inLanguage(preview(game, HOST.test(headers.host ?? '') ? headers.host : ''), headers));
     return serve(new Map([[pathname, asset('play.html', html, SHELL_POLICY)]]))(pathname, headers);
   };
   play.has = (pathname) => Boolean(asked(pathname)) || files.has(pathname);

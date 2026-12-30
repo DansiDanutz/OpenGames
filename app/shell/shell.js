@@ -173,13 +173,15 @@ $('alertsGo').onclick = async () => {
   } catch { showAlerts('off', 'That did not work. This browser may not allow notifications.'); }
   finally { $('alertsGo').disabled = false; }
 };
+/* A notification is not a text of the page, so it is put into the player's language here (lang/page.js). */
+const inWords = (text) => globalThis.language?.say(text) ?? text;
 /* Tells the server how to reach this device, or no longer to. */
 async function askAlert(mine) {
   if (!desk.alerts || mine.nearby) return;
   const to = await desk.alerts.alertAddress().catch(() => null), { name } = mine.game;
   if (current !== mine || (!to && !mine.isCalled)) return;
   mine.isCalled = !!to;
-  mine.meeting.alert(to && { to, arrived: { title: ARRIVED, body: `Tap to play ${name}.` }, again: { title: 'Another match?', body: `The other player wants to play ${name} again.` } });
+  mine.meeting.alert(to && { to, arrived: { title: inWords(ARRIVED), body: inWords(`Tap to play ${name}.`) }, again: { title: inWords('Another match?'), body: inWords(`The other player wants to play ${name} again.`) } });
   if (mine.back) keep(mine);
 }
 /* From the room to something else: the room closes, the game stays. */
