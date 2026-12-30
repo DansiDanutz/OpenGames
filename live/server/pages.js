@@ -25,6 +25,7 @@ const PATCHES = {
   gemhold: [FROM_KIT, FROM_SOUND],
   shikaku: [FROM_KIT, FROM_SOUND, ['update({ view }) {', "update({ view, players }) { $('theirName').textContent = players[1 - me].name;"]],
   ...Object.fromEntries(['thin-ice', 'supernova', 'flipside', 'starfall', 'tintar', 'checkers'].map((id) => [id, [FROM_KIT, FROM_SOUND, FROM_TURNS]])),
+  'frog-bluff': [FROM_KIT, FROM_SOUND, FROM_TURNS, ["return { type: 'seal', hash };", "return { type: 'seal', hash, ...choice };"]],
   avioane: [
     FROM_KIT,
     FROM_SOUND,

@@ -24,7 +24,7 @@ const chosen = (t) => mine.get(t.view.seals[t.me]) ?? (picked === null ? null : 
 
 /* When both players have chosen, the page opens my choice by itself. */
 async function connectOpening(game, page) {
-  let table = null, me = 0, opened = null;
+  let table = null, me = 0, opened = null, round = 0;
   const open = (view, isAgain) => {
     const hash = view.seals[me];
     if (view.reason || view.seals.includes(null) || view.open[me] || !mine.has(hash) || (opened === hash && !isAgain)) return;
@@ -33,8 +33,18 @@ async function connectOpening(game, page) {
   };
   table = await connect(game, {
     ...page,
-    start(m) { ({ me } = m); page.start(m); open(m.view, true); },
-    update(m) { page.update(m); open(m.view, m.isAgain); },
+    start(m) {
+      ({ me, view: { round } } = m);
+      // In a live room the server knows my choice, and gives it back to a page that was reloaded.
+      if (m.view.mine) mine.set(m.view.seals[me], m.view.mine);
+      page.start(m); open(m.view, true);
+    },
+    update(m) {
+      // Both frogs have moved, whoever opened last. What the other one did is what a player wants to hear.
+      page.update(m.view.round > round ? { ...m, by: 1 - me } : m);
+      ({ round } = m.view);
+      open(m.view, m.isAgain);
+    },
     // After a lost line the same choice may arrive twice. That is nothing to worry a player with.
     refused(m) { if (!/already open/.test(m.error)) page.refused(m); },
   });
@@ -209,7 +219,13 @@ playTurns(connectOpening, rules, {
   },
   async show(t, before, by) {
     const { view } = t;
-    if (view.round > before.round && view.last) { picked = null; drawPlan(t); await showRound(t, view.last); return; }
+    if (view.round > before.round && view.last) {
+      picked = null; drawPlan(t);
+      await showRound(t, view.last);
+      // In a live room my choice may end the round at once. Then it was my turn before and is again, and kit/turns.js says nothing.
+      if (!before.seals[t.me] && view.turn === t.me) sound.play('turn');
+      return;
+    }
     if (by === t.me) { picked = null; drawPlan(t); return; }
     // The other one has chosen: its frog gets ready.
     if (view.seals[by] && !before.seals[by]) { sound.play('tick'); wobble(t, by); }
