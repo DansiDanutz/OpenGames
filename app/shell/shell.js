@@ -10,7 +10,7 @@ import { account, settings, identity, record, soloKey, addResult, lastTerms, sav
 import { readInvite } from './invite.js';
 import { drawToday } from './today.js';
 import { earn, sync, useServer } from './points.js';
-import { tell } from './progress.js';
+import { dayOf, tell } from './progress.js';
 import { cleanTerms } from '/kit/engine.js';
 import { describe, drawChoices, readChoices, drawTerms, drawLeaderboard } from './rules.js';
 
@@ -68,7 +68,7 @@ function drawLibrary() {
         el('p', { className: 'facts', textContent: `1 or 2 players, about ${game.minutes} min. By ${game.author}, ${game.license} license.` }),
         el('p', { className: 'facts', textContent: history || 'Not played yet.' }), ...creatorLines(game)),
       el('div', { className: 'actions' }, el('button', { className: 'go', type: 'button', textContent: 'Play', ariaLabel: `Play ${game.name}`, onclick: () => enter(game) })),
-      el('button', { type: 'button', className: 'ranks', onclick: () => showLeaderboard(game) }, podium(), 'Leaderboard'));
+      el('button', { type: 'button', className: 'ranks', onclick: () => showLeaderboard('game', game) }, podium(), 'Leaderboard'));
   }));
 }
 const SHARED = { whatsapp: 'WhatsApp is opening. Choose your friend there and send it.', message: 'The invite is copied.', code: 'The code is copied.' };
@@ -287,23 +287,43 @@ function askRules(mine, { terms, name }) {
     $('termsTitle').focus();
   });
 }
-async function showLeaderboard(game) {
-  $('boardTitle').textContent = `${game.name} leaderboard`;
+/* Of one game, of all games together, or of the daily missions. */
+const LEAVERS = 'Players who leave more than one match in five are not shown.';
+const BOARDS = {
+  game: { note: `Everyone starts with a rating of 1200. Beating a stronger player is worth more. ${LEAVERS}`, empty: 'Nobody has finished a ranked match yet.' },
+  all: { note: `Matches with other people in all games count, when you choose it. A win gives 3, a draw gives 1. A loss costs nothing. ${LEAVERS}`, empty: 'Nobody has finished a ranked match yet.', join: () => 'You are not on it yet. Play a match with another person to get on it.' },
+  missions: { note: 'Who did the most missions in the last seven days. There are new ones every day.', empty: 'Nobody has done a mission this week.', join: () => (account.value ? 'You are not on it yet. Do a mission of today to get on it.' : 'Only signed-in players are on it.') },
+};
+let boardAsked = 0;
+async function showLeaderboard(kind, game = null) {
+  const mark = ++boardAsked, { note, empty, join } = BOARDS[kind];
+  $('boardTitle').textContent = game ? `${game.name} leaderboard` : 'All players';
+  $('boardTabs').hidden = !!game;
+  $('tabGames').ariaPressed = String(kind === 'all');
+  $('tabMissions').ariaPressed = String(kind === 'missions');
+  $('boardNote').textContent = note;
   $('boardRows').replaceChildren();
   $('boardText').textContent = 'Loading';
-  $('boardTable').hidden = true;
-  screen('board');
-  $('boardTitle').focus();
+  $('boardTable').hidden = $('boardMe').hidden = true;
+  if ($('board').hidden) { screen('board'); $('boardTitle').focus(); }
   try {
-    const [{ players }, me] = await Promise.all([desk.leaderboard(game.id), identity()]);
-    if ($('boardTitle').textContent !== `${game.name} leaderboard`) return;
-    $('boardText').textContent = players.length ? '' : 'Nobody has finished a ranked match yet.';
+    if (kind === 'missions' && account.value) await sync();        // what was done just now counts too
+    const mine = account.value?.id ?? (await identity()).pub;
+    const { players, total, me } = await desk.leaderboard(game ? { game: game.id } : { me: mine, ...(kind === 'missions' ? { day: dayOf() } : {}) });
+    if (mark !== boardAsked) return;
+    $('boardText').textContent = players.length ? '' : empty;
     $('boardTable').hidden = !players.length;
-    drawLeaderboard($('boardRows'), players, account.value?.id ?? me.pub);
+    drawLeaderboard($('boardHead'), $('boardRows'), kind, players, mine);
+    $('boardMe').textContent = game ? '' : me ? `You are number ${me.place} of ${total}.` : join();
+    $('boardMe').hidden = !!game;
   } catch {
-    $('boardText').textContent = 'The leaderboard cannot be reached. Check your internet connection and try again.';
+    if (mark === boardAsked) $('boardText').textContent = 'The leaderboard cannot be reached. Check your internet connection and try again.';
   }
 }
+$('tabGames').onclick = () => showLeaderboard('all');
+$('tabMissions').onclick = $('missionRanks').onclick = () => showLeaderboard('missions');
+$('everyoneArt').append(podium());
+$('everyone').onclick = () => showLeaderboard('all');
 $('boardBack').onclick = () => screen('library');
 async function begin(game, ask, terms = {}, accepted = null, matchNo = 0, Socket = undefined, kept = null) {
   if (current) return;

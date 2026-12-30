@@ -97,7 +97,8 @@ globalThis.desk = {
   },
   /* The admin view opens in a browser only. */
   canAdmin: true,
-  leaderboard: (id) => ask(`/leaderboard?game=${find(id).id}`),
+  /* { game } for one game, { me } for all games together with the place of this player, { me, day } for the daily missions. */
+  leaderboard: ({ game, me, day }) => ask(`/leaderboard?${new URLSearchParams(game ? { game: find(game).id } : day ? { of: 'missions', me, day } : { me })}`),
   async openLink(id, kind) {
     const game = find(id), url = kind === 'support' ? game.support : game.sponsor?.url;
     if (!url) throw new Error('unknown link');

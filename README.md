@@ -68,6 +68,8 @@ The player who starts a match chooses the rules: the board, easy or hard, heads-
 
 **Leaderboards.** Each game has one. After a ranked match the signed moves go to the match server, which replays the whole match before it changes any rating (Elo, from 1200). It accepts only the two players it introduced. Two players can rank against each other five times a day, and not from the same internet address. Players who leave more than one match in five are not shown.
 
+Two more leaderboards are for everybody, on `/players` and behind “All players” in the app. The one of all games adds up the ranked results of every game: a win gives 3, a draw 1, a loss nothing (`overall` in `server/leaderboard.js`). The one of daily missions counts the missions of the last seven days, at most four a day, for signed-in players only, because the points of a guest stay on the device (`missions` in `server/accounts.js`). Missions are told by the player's device and are not checked like a ranked match. Both are worked out from what is stored already, so there are no new tables.
+
 ## Earning
 A creator may add `creator.json` to their game: a page where players can support them and one sponsor line (`.claude/skills/grow-game`). OpenGames takes nothing and never handles money. A line is text with an https page, marked “Sponsor”, on the game's card only, never inside a match. The app asks before it opens the browser, and counts nothing. Not allowed: gambling, crypto, adult content, alcohol, tobacco, loans, politics. The maintainers may refuse or remove a line.
 

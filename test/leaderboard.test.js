@@ -138,6 +138,27 @@ test('beating a stronger player is worth more', () => {
   assert.deepEqual([gain(1200, 1200, 1), gain(1200, 1600, 1), gain(1600, 1200, 1), gain(1200, 1200, 0.5)], [16, 29, 3, 0]);
 });
 
+test('the leaderboard of all games counts everybody once, with every game', () => {
+  const b = board({ rankSameAddress: true, top: 2 }), [ann, bob, cat, dan] = ['a', 'b', 'c', 'd'].map((x, i) => ({ slot: i, pub: x.repeat(64), name: `P${x}`, address: '1' }));
+  let round = 0;
+  const win = (game, ...people) => b.live.finish({ round: `r${++round}`, game, people, winner: 0 });
+  assert.deepEqual(b.overall(ann.pub), { players: [], total: 0, me: null });
+  win('shikaku', ann, bob); win('gemhold', ann, bob); win('chestnuts', bob, cat);
+  b.live.finish({ round: 'draw', game: 'gemhold', people: [bob, cat], winner: null });
+  const { players, total, me } = b.overall(cat.pub);
+  assert.deepEqual(players.map((p) => [p.place, p.name, p.score, p.wins, p.losses, p.draws, p.games]), [[1, 'Pa', 6, 2, 0, 0, 2], [2, 'Pb', 4, 1, 2, 1, 3]]);
+  assert.deepEqual([total, me.place, me.score], [3, 3, 1], 'the own place is known below the last one shown');
+  assert.equal(b.overall(dan.pub).me, null);
+  b.remove(ann.pub);
+  assert.deepEqual(b.overall().players.map((p) => p.name), ['Pb', 'Pc']);
+});
+test('who often leaves is not on the leaderboard of all games either', () => {
+  const b = board({ rankSameAddress: true, newPlayer: 3 }), [ann, bob] = ['a', 'b'].map((x, i) => ({ slot: i, pub: x.repeat(64), name: `P${x}`, address: '1' }));
+  b.live.finish({ round: 'r', game: 'shikaku', people: [ann, bob], winner: 0 });
+  for (const game of ['gemhold', 'tintar']) b.live.leave({ round: game, game, person: ann });
+  assert.deepEqual([b.overall(ann.pub).me, b.overall().players.map((p) => p.name)], [null, ['Pb']]);
+});
+
 /* ---- over the network */
 const withServer = async (options, run) => { const s = await startMatchServer(options); try { await run(s, `http://127.0.0.1:${s.port}`); } finally { await s.close(); } };
 async function ticketFrom(port, identities) {
@@ -162,6 +183,11 @@ test('a result travels to the leaderboard over HTTP, and everybody can read it',
     for (const r of again) assert.deepEqual(await r.json(), { ok: true, finished: true, counted: true, points: [-16, 16] });
     const { players } = await (await fetch(`${url}/leaderboard?game=shikaku`)).json();
     assert.deepEqual(players.map((p) => p.name), ['Bob', 'Ann']);
+    const all = await (await fetch(`${url}/leaderboard?me=${identities[0].pub}`)).json();
+    assert.deepEqual([all.players.map((p) => p.name), all.total, all.me.place], [['Bob', 'Ann'], 2, 2]);
+    assert.equal((await fetch(`${url}/leaderboard?me=x`)).status, 400);
+    assert.deepEqual(await (await fetch(`${url}/leaderboard?of=missions&day=20000`)).json(), { players: [], total: 0, me: null });
+    for (const wrong of ['of=x', 'of=missions&day=x', 'of=missions&game=shikaku']) assert.equal((await fetch(`${url}/leaderboard?${wrong}`)).status, 400);
     assert.equal((await fetch(`${url}/health`)).status, 200);
   });
 });

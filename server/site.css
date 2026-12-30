@@ -61,3 +61,8 @@ aside{margin-top:32px;padding:14px 18px;border:1px dashed var(--line);border-rad
   .how{grid-template-columns:1fr;gap:10px}.how li{display:grid;grid-template-columns:36px 1fr;column-gap:14px;padding:14px}.how li::before{grid-row:1/3;margin:0}
   .game{grid-template-columns:1fr;gap:16px;margin-top:4px}.make .go{width:100%}.make p{width:100%}}
 @media (max-width:330px){.games{grid-template-columns:1fr}}
+/* The leaderboard of all games. */
+.ranks{width:100%;max-width:760px;border-collapse:collapse;font-variant-numeric:tabular-nums}.ranks th,.ranks td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}.ranks thead th{color:var(--soft);font-weight:500;font-size:14px}
+.ranks th:nth-child(2){width:50%;text-align:left;overflow-wrap:anywhere}.ranks th:first-child,.ranks td:first-child{text-align:left}.ranks tbody th{color:var(--ink)}.ranks td:nth-child(3){color:var(--go);font-weight:800}
+@media (max-width:700px){.ranks th,.ranks td{padding:9px 4px}}
+@media (max-width:400px){.ranks thead th{font-size:12px}.ranks:not(.missions) :is(th,td):nth-child(6){display:none}}

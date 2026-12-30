@@ -1,9 +1,10 @@
-/* Over plain HTTP: GET /leaderboard?game=<id>, POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
+/* Over plain HTTP: GET /leaderboard?game=<id> (without a game: all games together, me=<key> adds that player's place;
+   of=missions&day=<number>: the daily missions), POST /result?ticket=<id>, GET /health, and the public pages (site.js). */
 import { withLanguage } from './lang.js';
 
 const MAX_RESULT_BYTES = 4 * 1024 * 1024, MAX_ACCOUNT_BYTES = 4096, MAX_POINTS_BYTES = 16_384;
 const MAX_TICKETS = 200_000;
-const GAME = /^[a-z0-9-]{1,40}$/;
+const GAME = /^[a-z0-9-]{1,40}$/, PLAYER = /^[0-9a-f]{64}$/, DAY = /^\d{1,6}$/;
 
 /* A ticket names one match this server introduced. Only such a match can be ranked. */
 export function createTickets(lifeMs, max = MAX_TICKETS) {
@@ -106,10 +107,14 @@ export function answerHttp(context) {
   if (!leaderboard) return reply(res, 404, { error: 'not_found' });
   if (req.method === 'POST' && url.pathname === '/result') return takeResult({ ...context, url }).catch(fail);
   if (req.method === 'GET' && url.pathname === '/leaderboard') {
-    const game = url.searchParams.get('game') ?? '';
+    const game = url.searchParams.get('game'), me = url.searchParams.get('me'), of = url.searchParams.get('of'), day = url.searchParams.get('day');
     if (++from.reads > limits.readsPerMinute) return reply(res, 429, { error: 'too_many' });
-    if (!GAME.test(game)) return reply(res, 400, { error: 'bad_request' });
-    try { return reply(res, 200, { players: leaderboard.top(game) }); } catch (error) { return fail(error); }
+    if (game === null ? me !== null && !PLAYER.test(me) : !GAME.test(game)) return reply(res, 400, { error: 'bad_request' });
+    if (of !== null) {
+      if (of !== 'missions' || game !== null || (day !== null && !DAY.test(day))) return reply(res, 400, { error: 'bad_request' });
+      try { return reply(res, 200, accounts?.missions({ me, day: day === null ? null : Number(day) }) ?? { players: [], total: 0, me: null }); } catch (error) { return fail(error); }
+    }
+    try { return reply(res, 200, game === null ? leaderboard.overall(me) : { players: leaderboard.top(game) }); } catch (error) { return fail(error); }
   }
   return reply(res, 404, { error: 'not_found' });
 }

@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('desk', {
   placeGame: (bounds) => ipcRenderer.invoke('game:bounds', bounds),
   toGame: (token, msg) => ipcRenderer.invoke('game:send', { token, msg }),
   submitResult: (value) => ipcRenderer.invoke('result', value),
-  leaderboard: (game) => ipcRenderer.invoke('leaderboard', game),
+  leaderboard: (what) => ipcRenderer.invoke('leaderboard', what),
   accountOn: () => ipcRenderer.invoke('account:on'),
   account: (action, body) => ipcRenderer.invoke('account', { action, body }),
   openLink: (id, kind) => ipcRenderer.invoke('link', { id, kind }),
