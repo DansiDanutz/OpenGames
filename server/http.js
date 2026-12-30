@@ -89,7 +89,7 @@ export function answerHttp(context) {
   const fail = (error) => { console.error('A request failed:', error.message); reply(res, 500, { error: 'failed' }); };
   req.on('error', () => res.destroy());
   if (req.method === 'GET' && url.pathname === '/health') return reply(res, 200, { ok: true });
-  if (req.method === 'GET' && url.pathname === '/account') return reply(res, 200, { on: !!accounts, ...accounts?.ways });
+  if (req.method === 'GET' && url.pathname === '/account') return reply(res, 200, { on: !!accounts, ...accounts?.ways, contact: accounts?.contact });
   // The key a browser wants before it takes notifications from here; null where there are none.
   if (req.method === 'GET' && url.pathname === '/alerts') return reply(res, 200, { key: push?.publicKey ?? null });
   if (accounts?.ways.google && req.method === 'GET' && url.pathname === '/account/google') return backFromGoogle({ ...context, url }).catch(fail);

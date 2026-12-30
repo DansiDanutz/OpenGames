@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { canonical, cleanTerms } from '../kit/engine.js';
+import { shownName } from '../app/shell/safe.js';
 import { cleanName } from '../app/shell/session.js';
 
 const START = 1200, K = 32, DAY_MS = 24 * 60 * 60 * 1000;
@@ -177,7 +178,7 @@ export function createLeaderboard({ file, library, limits = {}, referee = askRef
       chain = out.catch(() => {});
       return out;
     },
-    top: (game) => q.top.all(game, L.newPlayer, L.minFinished, L.top).map((p) => ({ ...p })),
+    top: (game) => q.top.all(game, L.newPlayer, L.minFinished, L.top).map((p) => ({ ...p, name: shownName(p.name) })),
     /* A device that signs in brings its points. Where the account already has some, its rating stays and the numbers are added. */
     move({ from, to }) {
       if (from === to) return;

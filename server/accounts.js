@@ -19,9 +19,9 @@ export const cleanEmail = (v) => {
 };
 const newId = () => randomBytes(32).toString('hex');
 
-/* mail: async ({ to, code }) => void. google: see google.js. Both are optional. host: () => the name this server is asked by. moved: ({ from, to }) joins the points of a device to an account.
+/* mail: async ({ to, code }) => void. google: see google.js. Both are optional. host: () => the name this server is asked by. contact: who answers for this server, shown to everybody. moved: ({ from, to }) joins the points of a device to an account.
    games: [{ id, name }], for the missions of the day. admins: the addresses that may read report(), an async function that gives what admin.js makes. */
-export function createAccounts({ file, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, games = [], admins = [], report = async () => ({}) }) {
+export function createAccounts({ file, contact, mail = null, google = null, host, limits = {}, clock = Date.now, moved = () => {}, removed = () => {}, games = [], admins = [], report = async () => ({}) }) {
   const L = { ...LIMITS, ...limits };
   const isAdmin = (email) => admins.includes(email);
   const db = new DatabaseSync(file);
@@ -214,6 +214,7 @@ export function createAccounts({ file, mail = null, google = null, host, limits 
   const OF = { start: mail, finish: mail, google, enter: google };
   return {
     ways: { email: !!mail, google: !!google },
+    contact,
     has: (action) => Object.hasOwn(actions, action) && (!Object.hasOwn(OF, action) || !!OF[action]),
     /* Back from Google, in a browser. Resolves to a ticket for the device that left, or null. */
     async cameBack({ state, code }) {

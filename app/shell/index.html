@@ -35,6 +35,7 @@
   <section class="prefs">
     <label class="check"><input type="checkbox" id="hide"> Hide my internet address from other players</label>
     <p>A direct connection shows your address to the person you play. With this on, your moves go through the server instead.</p>
+    <button type="button" class="link" id="unblock" hidden></button>
   </section>
 </main>
 
@@ -89,6 +90,7 @@
     <p id="boardText" role="status"></p>
     <table id="boardTable"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Drawn</th></tr></thead><tbody id="boardRows"></tbody></table>
     <p class="small">Everyone starts with a rating of 1200. Beating a stronger player is worth more. Players who leave more than one match in five are not shown.</p>
+    <p class="small"><a id="boardReport" class="link" hidden>Report a name by email</a></p>
     <div class="row"><button type="button" id="boardBack">Back to games</button></div>
   </div>
 </main>
@@ -142,6 +144,7 @@
   <div class="status"><p id="status" role="status"></p><p id="rules" class="small"></p><button id="again" class="go" type="button" hidden>Play again</button><button id="leave" type="button">Give up</button></div>
   <p id="earned" role="status" hidden></p>
   <div id="after" hidden><button type="button" class="go" id="tell" data-how="whatsapp"></button></div>
+  <div id="person" hidden><button type="button" class="link" id="personOpen">Report or block this player</button><span id="personWays" hidden><button type="button" id="personBlock">Block this player</button> <a id="personReport" class="link" hidden>Report this player by email</a></span></div>
   <div id="stage"><div id="cover" hidden><h2 id="coverTitle"></h2><p>Only this player may look now.</p><button type="button" id="coverGo" class="go">I have the phone</button></div></div>
 </main>
 <div id="notice" role="alert"></div>

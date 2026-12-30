@@ -308,5 +308,13 @@
   "lost {a:d}:{b:d}": "am pierdut cu {a}:{b}",
   "Can you beat me?": "Mă poți învinge?",
   "Can you do better?": "Tu te descurci mai bine?",
-  "Let’s play {game} again!": "Hai să mai jucăm {game}!"
+  "Let’s play {game} again!": "Hai să mai jucăm {game}!",
+  "Report or block this player": "Raportează sau blochează jucătorul",
+  "Block this player": "Blochează jucătorul",
+  "Report this player by email": "Raportează jucătorul prin e-mail",
+  "Report a name by email": "Raportează un nume prin e-mail",
+  "Blocked. You will not play with this player again.": "Blocat. Nu vei mai juca cu acest jucător.",
+  "You blocked this player.": "Ai blocat acest jucător.",
+  "Unblock all players ({n:d})": "Deblochează toți jucătorii ({n})",
+  "Privacy": "Confidențialitate"
 }

@@ -98,7 +98,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     if site.isOwn(url), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) {
       parts.scheme = "https"
       if let there = parts.url { present(SFSafariViewController(url: there), animated: true) }
-    } else if url.scheme == "https" { UIApplication.shared.open(url) }
+    } else if url.scheme == "https" || url.scheme == "mailto" { UIApplication.shared.open(url) }
   }
   func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { quiet() }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) { quiet(); view.load(URLRequest(url: site.home)) }

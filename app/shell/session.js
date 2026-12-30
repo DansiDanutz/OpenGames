@@ -7,6 +7,7 @@
    can choose it. Before that the host states the rules of the match (board, difficulty,
    number of games) and the other player accepts them or leaves. */
 import { canonical, cleanTerms } from '../../kit/engine.js';
+import { shownName } from './safe.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -97,7 +98,7 @@ export class Session {
     if (players[this.#me].pub !== this.#identity.pub) return false;
     const match = await sha256(canonical({ game: this.#game.id, hash: this.#game.hash, seed, terms, players }));
     const past = entries.map(({ player, move }) => ({ player, move })), last = entries.at(-1);
-    const fingerprint = await this.#table.start({ seed, me: this.#me, players: players.map((p) => ({ name: p.name })), terms, sound: this.#sound, past });
+    const fingerprint = await this.#table.start({ seed, me: this.#me, players: players.map((p) => ({ name: shownName(p.name) })), terms, sound: this.#sound, past });
     if (this.#closed || (last && last.fingerprint !== fingerprint)) return false;
     Object.assign(this, { seed, players });
     this.#them = players[1 - this.#me];
@@ -223,7 +224,7 @@ export class Session {
     if (this.#ticket && this.#theirPub && msg.pub !== this.#theirPub) return this.#fail('This is not the player the server introduced.');
     if (msg.game !== this.#game.id || msg.hash !== this.#game.hash) return this.#fail('The other player has a different version of this game.');
     this.#them = { pub: msg.pub, name: cleanName(msg.name), commit: msg.commit };
-    this.#on.opponent?.({ name: this.#them.name, tag: msg.pub.slice(0, 4) });
+    if (this.#on.opponent?.({ name: this.#them.name, pub: msg.pub }) === false) return this.#fail('You blocked this player.');
     if (this.#host) return this.#wait(this.#termsMs, 'The other player did not answer.');
     return this.#review(msg.terms);
   }
@@ -261,7 +262,7 @@ export class Session {
     this.players = pair.map(({ pub, name }) => ({ pub, name }));
     const match = await sha256(canonical({ game: this.#game.id, hash: this.#game.hash, seed: this.seed, terms: this.#terms, players: this.players }));
     if (this.#closed) return undefined;
-    const fingerprint = await this.#table.start({ seed: this.seed, me: this.#me, players: pair.map((p) => ({ name: p.name })), terms: this.#terms, sound: this.#sound });
+    const fingerprint = await this.#table.start({ seed: this.seed, me: this.#me, players: pair.map((p) => ({ name: shownName(p.name) })), terms: this.#terms, sound: this.#sound });
     if (this.#closed) return undefined;
     this.#head = await sha256(`${match}|${fingerprint}`);
     this.#match = match;

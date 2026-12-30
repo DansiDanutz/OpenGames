@@ -88,6 +88,8 @@ globalThis.desk = {
     const { on, email, google } = await ask('/account');
     return on === true ? { email: email === true, google: google === true } : null;
   },
+  /* Who answers for this server, for a report. */
+  contact: async () => (await ask('/account')).contact ?? null,
   /* To Google and back to this page. */
   toGoogle(url) {
     if (new URL(url).origin !== 'https://accounts.google.com') throw new Error('not Google');
