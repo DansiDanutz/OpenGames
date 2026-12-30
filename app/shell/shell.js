@@ -793,6 +793,7 @@ desk.lobby?.use({
       await wait(HEARD_MS);
     }
     if (current && current !== mine) return true;          // something else began in the meantime
+    isInvited = false;                                    // an invite that was on the screen is put aside
     leave();
     if (isTable) enter(library.find((g) => g.id === id));
     return isTable;
