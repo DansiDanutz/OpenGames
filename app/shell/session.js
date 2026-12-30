@@ -31,7 +31,7 @@ const signedMove = (match, player, n, move) => ({ match, player, n, move });
 const signedEntry = (e) => ({ seq: e.seq, prev: e.prev, player: e.player, n: e.n, move: e.move, sig: e.sig, fingerprint: e.fingerprint });
 const MAX_MOVE_BYTES = 1400;           // so that a whole match always fits what the server takes
 const isSmall = (move) => enc.encode(JSON.stringify(move) ?? '').length <= MAX_MOVE_BYTES;
-const MAX_WAITING = 128, MAX_ENTRIES = 2000, MAX_PROPOSALS_PER_SECOND = 40, HANDSHAKE_MS = 15000, PACE = 10, PACE_MS = 500, TERMS_MS = 120000;
+const MAX_WAITING = 128, MAX_ENTRIES = 2000, MAX_PROPOSALS_PER_SECOND = 40, HANDSHAKE_MS = 15000, OPENING_MS = 60000, PACE = 10, PACE_MS = 500, TERMS_MS = 120000;
 
 /* table: what the game's page gives us
      start({ seed, me, players, terms, sound }) -> fingerprint
@@ -43,11 +43,11 @@ export class Session {
   #wire; #table; #on; #identity; #host; #game;
   #me; #them; #name; #secret; #commit; #match; #head; #seq = 0; #sentN = 0; #seenN = [0, 0];
   #queue = Promise.resolve(); #inbox = Promise.resolve(); #waiting = 0; #closed = false; #over = false; #log = [];
-  #sending = Promise.resolve(); #handshakeMs; #termsMs; #terms = null; #ticket; #theirPub; #sound; #accepted = false; #reviewing = false; #timer = null; #rate = { second: 0, used: 0 };
+  #sending = Promise.resolve(); #handshakeMs; #openingMs; #termsMs; #terms = null; #ticket; #theirPub; #sound; #accepted = false; #reviewing = false; #timer = null; #rate = { second: 0, used: 0 };
   #unseen = new Map(); #isCaughtUp = true; #isAsked = false;
 
-  constructor({ wire, table, identity, host, game, name, on, terms = {}, ticket = null, theirPub = null, sound = true, handshakeMs = HANDSHAKE_MS, termsMs = TERMS_MS }) {
-    this.#handshakeMs = handshakeMs; this.#termsMs = termsMs; this.#ticket = ticket; this.#theirPub = theirPub; this.#sound = sound;
+  constructor({ wire, table, identity, host, game, name, on, terms = {}, ticket = null, theirPub = null, sound = true, handshakeMs = HANDSHAKE_MS, openingMs = OPENING_MS, termsMs = TERMS_MS }) {
+    this.#handshakeMs = handshakeMs; this.#openingMs = openingMs; this.#termsMs = termsMs; this.#ticket = ticket; this.#theirPub = theirPub; this.#sound = sound;
     if (host) this.#terms = cleanTerms(game.options ?? [], { ...terms, ticket });
     this.#wire = wire; this.#table = table; this.#identity = identity; this.#host = host;
     this.#game = game; this.#name = cleanName(name); this.#on = on;
@@ -58,7 +58,8 @@ export class Session {
   open() {
     this.#inbox = this.#inbox.then(() => this.#greet()).catch(() => this.#fail('The match could not start.'));
     const greeted = this.#inbox;
-    this.#wait(this.#handshakeMs, 'The other computer did not start the match.');
+    // The other phone may still be fetching the game over a slow line. A line that is dead is noticed by the wire.
+    this.#wait(this.#openingMs, 'The other computer did not start the match.');
     this.#listen();
     return greeted;
   }

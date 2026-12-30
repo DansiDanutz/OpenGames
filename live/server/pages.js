@@ -1,7 +1,8 @@
 /* The pages of the live rooms: /live, a page for every open room, and the games' own pages in their live version. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { FILE_POLICY, GAME_POLICY, asset, gamePage, serve, swap } from '../../server/play.js';
+import { FILE_POLICY, GAME_POLICY, asset, gamePage, modulesOf, serve, swap } from '../../server/play.js';
+import { readKit } from '../../app/library.js';
 import { previewOf } from '../../server/pictures.js';
 import { DEFAULT_GAME } from './games.js';
 
@@ -42,6 +43,7 @@ const RANKED = '<label class="check"><input type="checkbox" id="ranked" checked>
 
 const WWW = path.join(ROOT, 'www'), BUILT = new Set(fs.readdirSync(WWW).map((f) => `/live/${f}`));
 function collect(games, catalogue) {
+  const { files: kit } = readKit(path.join(ROOT, '../kit'));
   const all = new Map(fs.readdirSync(WWW).map((f) => [`/live/${f}`, asset(f, fs.readFileSync(path.join(WWW, f)))]));
   for (const f of ['og.jpg', 'icon.svg']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), FILE_POLICY, f.endsWith('.jpg') ? { 'content-type': 'image/jpeg' } : {}));
   for (const f of ['table.js', 'sound.js']) all.set(`/live/${f}`, asset(f, fs.readFileSync(path.join(ROOT, 'client', f)), null, OPEN));
@@ -49,10 +51,13 @@ function collect(games, catalogue) {
   for (const g of games.filter(({ id }) => catalogue.has(id))) {
     for (const [f, data] of g.files) {
       const url = `/live/table/${g.id}/${f}`;
-      if (f === g.page) all.set(`/live/table/${g.id}/`, asset(f, gamePage(data), GAME_POLICY, OPEN));
-      else if (f === 'page.js') all.set(url, asset(f, livePage(g.id, data.toString()), FILE_POLICY, OPEN));
+      if (f === g.page) continue;
+      if (f === 'page.js') all.set(url, asset(f, livePage(g.id, data.toString()), FILE_POLICY, OPEN));
       else if (/\.(js|css|svg|png|webp|jpg|woff2|mp3|ogg)$/.test(f)) all.set(url, asset(f, data, FILE_POLICY, OPEN));
     }
+    const home = `/live/table/${g.id}/`, data = g.files.get(g.page);
+    const read = (address) => (address.startsWith('/kit/') ? kit.get(address.slice(5)) : all.get(address)?.body);
+    all.set(home, asset(g.page, gamePage(data, modulesOf(data, home, read)), GAME_POLICY, OPEN));
   }
   return all;
 }

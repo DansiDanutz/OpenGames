@@ -26,7 +26,7 @@ const TEXT = {
   too_many: 'You met many players in a short time. Please wait a minute and try again.',
   bad_request: 'The match server did not accept that. Please try again.',
 };
-const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, RETRY_MS = 1500, MAX_TRIES = 20;
+const SCREENS = ['library', 'room', 'nearby', 'terms', 'board', 'signin', 'invited', 'wait', 'match', 'admin'], IDLE_MS = 3 * 60 * 1000, OPEN_MS = 45_000, SLOW_MS = 4000, RETRY_MS = 1500, MAX_TRIES = 20;
 let signedIn = null;
 let server = '', stun = null, library = [], current = null;      // current: { game, meeting, session, table, wire, over }
 
@@ -394,7 +394,11 @@ async function openTable(mine, mode, still, beside = false) {
   await desk.openGame(mine.game.id, token, { beside });
   if (!still()) return false;
   await placeGame();
-  await Promise.race([mine.table.ready, new Promise((_, no) => setTimeout(() => no(new Error('The game did not open.')), 10000))]);
+  // A game comes over a phone line the first time, so a slow one gets time and the player hears why it takes long.
+  const slow = setTimeout(() => { if (still()) say('Still loading the game. The connection is slow.'); }, SLOW_MS);
+  let late;
+  try { await Promise.race([mine.table.ready, new Promise((_, no) => { late = setTimeout(() => no(new Error('The game did not load. Check your internet connection and try again.')), OPEN_MS); })]); }
+  finally { clearTimeout(slow); clearTimeout(late); }
   return still();
 }
 /* What happens during a match, the same with a person and with the computer. */
