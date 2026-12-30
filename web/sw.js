@@ -2,7 +2,7 @@
    every file with its mark, so a new version of anything is fetched, and only that. With internet nothing changes:
    the server is asked first, and what is saved is the answer only when it cannot be reached. */
 const PREFIX = 'opengames-', CACHE = `${PREFIX}${VERSION}`;
-const SLOW_MS = 4000, REST_MS = 15_000, AT_ONCE = 6;
+const SLOW_MS = 4000, REST_MS = 15_000, AT_ONCE = 3;
 const KNOWN = new Map(FILES.map(([path]) => [path, addressOf(path)]));
 let restUntil = 0;
 
@@ -18,7 +18,7 @@ async function save() {
     for (let next = left.pop(); next; next = left.pop()) {
       const [path, mark] = next, address = addressOf(path);
       const had = (await Promise.all(before.map((c) => find(c, address)))).find((r) => markOf(r) === mark);
-      const response = had ?? await fetch(address, { cache: 'no-cache', credentials: 'omit' });
+      const response = had ?? await fetch(address, { cache: 'no-cache', credentials: 'omit', priority: 'low' });
       if (!response.ok) throw new Error(`${path}: ${response.status}`);
       await cache.put(address, response);
     }

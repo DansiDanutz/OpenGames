@@ -52,6 +52,7 @@ export async function wholePage(game) {
     modules.set(path, await dataUrl(new Blob([await withFiles(named, home)], { type: 'text/javascript;charset=utf-8' })));
     await Promise.all([...uses].map(add));
   }
+  for (const link of page.querySelectorAll('link[rel=modulepreload]')) link.remove();   // everything is inside already
   const inline = (text) => text.replace(/<\/(script)/gi, '<\\/$1');
   for (const script of page.querySelectorAll('script[src]')) {
     const path = pathOf(script.getAttribute('src'), home);

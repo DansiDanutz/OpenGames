@@ -273,5 +273,7 @@
   "Delete it, my rating and my points for good": "Șterge definitiv contul, ratingul și punctele",
   "Your account is deleted. Only this device still has your points.": "Contul tău a fost șters. Doar acest dispozitiv mai are punctele tale.",
   "We keep your email address, your name and your points, only for this.": "Păstrăm adresa ta de email, numele și punctele, doar pentru asta.",
-  "We keep your email address, your name and your points, only for this. No passwords, no newsletters.": "Păstrăm adresa ta de email, numele și punctele, doar pentru asta. Fără parole și fără buletine informative."
+  "We keep your email address, your name and your points, only for this. No passwords, no newsletters.": "Păstrăm adresa ta de email, numele și punctele, doar pentru asta. Fără parole și fără buletine informative.",
+  "Still loading the game. The connection is slow.": "Jocul încă se încarcă. Conexiunea e lentă.",
+  "The game did not load. Check your internet connection and try again.": "Jocul nu s-a încărcat. Verifică-ți conexiunea la internet și încearcă din nou."
 }
