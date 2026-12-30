@@ -28,6 +28,13 @@ test('a new version of one file makes a new worker, and nothing else does', () =
   const [first, ...rest] = games, changed = { ...first, files: new Map([...first.files, ['art/new.png', Buffer.from('x')]]) };
   assert.notEqual(worker(createOffline({ play: createPlay({ games: [changed, ...rest] }), live: live.pages })), worker(offline));
 });
+test('notifications have a worker of their own, which waits for no file', () => {
+  const alerts = offline('/alerts-sw.js');
+  assert.equal(alerts.status, 200);
+  assert.match(alerts.headers['content-type'], /javascript/);
+  assert.doesNotMatch(alerts.body.toString(), /caches|fetch/);
+  assert.doesNotMatch(worker(offline), /'push'/, 'one notification is shown once');
+});
 test('the page around a saved game has no network, and only the app may show it', () => {
   const policy = play('/web/frame.html').headers['content-security-policy'];
   for (const rule of ["default-src 'none'", "connect-src 'none'", "frame-src 'none'", "worker-src 'none'", "frame-ancestors 'self'"]) assert.ok(policy.includes(rule), rule);
