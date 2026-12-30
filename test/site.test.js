@@ -121,6 +121,16 @@ test('the page of a game has one way to play, and it opens that game', () => {
   for (const g of games) assert.deepEqual(play(createSite({ games }), g.id), [`/play/${g.id}`]);
   assert.doesNotMatch(bodyOf(createSite({ games: [{ ...games[0], id: 'brand-new' }] }), '/games/brand-new'), /group/, 'a game without rooms for a group');
 });
+test('a wrong link shows a person a page with a way on, and a program a short answer', async () => {
+  const server = await startMatchServer({ site: createSite({ games }) }), at = `http://127.0.0.1:${server.port}`;
+  try {
+    const seen = await fetch(`${at}/live/NOROOM`, { headers: { accept: 'text/html,*/*' } });
+    assert.deepEqual([seen.status, seen.headers.get('content-type')], [404, 'text/html; charset=utf-8']);
+    assert.match(await seen.text(), /<a href="\/">See the games<\/a>/);
+    const asked = await fetch(`${at}/nothing`);
+    assert.deepEqual([asked.status, await asked.json()], [404, { error: 'not_found' }]);
+  } finally { await server.close(); }
+});
 test('names from a game cannot become markup', () => {
   const site = createSite({ games: [evil], stats: stats(), ranked: () => 0 });
   for (const p of ['/', '/creators', `/games/${evil.id}`, `/creators/${encodeURIComponent(evil.author)}`]) {
