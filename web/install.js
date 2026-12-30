@@ -35,6 +35,8 @@ function later() { localStorage.setItem(LATER, String(Date.now())); wanted = nul
 function done() { localStorage.setItem(DONE, 'yes'); wanted = null; drawButton(); }
 function thank() {
   done();
+  // The app promises games without internet. /play saves them by itself, but a live room does not.
+  navigator.serviceWorker?.register('/sw.js').catch((error) => console.info('The games are not saved yet:', error.message));
   if (!card) return;
   const mine = card;
   mine.replaceChildren(el('p', { textContent: 'Done. You find OpenGames next to your other apps.' }));
