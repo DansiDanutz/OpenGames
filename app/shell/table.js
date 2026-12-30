@@ -5,6 +5,10 @@ const PACE_MS = { least: 100, usual: 900, most: 20000 };
 const cleanPace = (ms) => (Number.isFinite(ms) ? Math.min(PACE_MS.most, Math.max(PACE_MS.least, ms)) : PACE_MS.usual);
 const isFingerprint = (x) => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x);
 
+/* What a page wants back when it is loaded again: small, and plain data. */
+const MAX_NOTES = 8 * 1024;
+const cleanNotes = (notes) => { const text = JSON.stringify(notes ?? null); return text.length > MAX_NOTES ? undefined : JSON.parse(text); };
+
 const cleanScore = (s) => (Array.isArray(s) && s.length === 2 && s.every((n) => Number.isInteger(n) && n >= 0 && n <= 5) ? [s[0], s[1]] : null);
 
 export function cleanResult(r) {
@@ -15,7 +19,7 @@ export function cleanResult(r) {
 
 export function createTable({ send, answerMs = ANSWER_MS }) {
   const waiting = new Map();
-  let nextId = 0, onMove = () => {}, isReady;
+  let nextId = 0, onMove = () => {}, onNotes = () => {}, notes = null, isReady;
   const ready = new Promise((resolve) => { isReady = resolve; });
   const ask = (key, msg) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { waiting.delete(key); reject(new Error('The game stopped answering.')); }, answerMs);
@@ -25,15 +29,21 @@ export function createTable({ send, answerMs = ANSWER_MS }) {
   return {
     ready,
     set onMove(fn) { onMove = fn; },
+    /* A page may keep notes that only its own player may know, such as a hidden fleet. They stay in this app: a new
+       page gets them back with the match that goes on. They are never part of a move or of anything that is sent. */
+    set onNotes(fn) { onNotes = fn; },
+    get notes() { return notes; },
+    set notes(v) { notes = v ?? null; },
     receive(msg) {
       if (msg?.t === 'ready') isReady();
       else if (msg?.t === 'started') waiting.get('start')?.(msg);
       else if (msg?.t === 'tried' || msg?.t === 'thought') waiting.get(msg.id)?.(msg);
       else if (msg?.t === 'move') onMove(msg.move);
+      else if (msg?.t === 'keep') { const kept = cleanNotes(msg.notes); if (kept !== undefined) { notes = kept; onNotes(); } }
     },
     /* past: the moves so far, of a match that goes on. */
     async start({ seed, me, players, terms, sound, solo = false, past = [] }) {
-      const { fingerprint } = await ask('start', { t: 'start', seed, me, players, terms, sound, solo, ...(past.length ? { past } : {}) });
+      const { fingerprint } = await ask('start', { t: 'start', seed, me, players, terms, sound, solo, ...(past.length ? { past } : {}), ...(notes ? { own: notes } : {}) });
       if (!isFingerprint(fingerprint)) throw new Error('The game did not start.');
       return fingerprint;
     },

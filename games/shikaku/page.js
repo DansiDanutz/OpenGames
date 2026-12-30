@@ -10,12 +10,19 @@ let puzzle = [], rects = [], me = 0, playing = false, level = 'easy', from = nul
 const box = (a, b) => ({ r0: Math.min(a.r, b.r), c0: Math.min(a.c, b.c), r1: Math.max(a.r, b.r), c1: Math.max(a.c, b.c) });
 const overlap = (a, b) => !(a.c1 < b.c0 || a.c0 > b.c1 || a.r1 < b.r0 || a.r0 > b.r1);
 const covered = () => rects.filter((x) => isRight(puzzle, x)).reduce((n, x) => n + cells(x).length, 0);
+/* A phone may throw this page away in the middle of a match. The app keeps the blocks in the player's own tab and gives
+   them back to the new page. The other player never gets them. */
+const app = globalThis.opengames;
+let game = 0, kept = null;
+app?.onMessage((msg) => { if (msg?.t === 'start') kept = msg.own ?? null; });
+const keep = () => app?.send({ t: 'keep', notes: { round: game, rects, taken, began } });
 /* ---- the board: light on glass */
 const board = $('board'), shown = new Map();            // key -> element of a rectangle
 const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const key = (x) => [x.r0, x.c0, x.r1, x.c1].join();
 const pan = (c) => (c / Math.max(1, puzzle.length - 1)) * 2 - 1;
 let marks = [], began = 0, taken = 0;
+const SAY_AGAIN_MS = 1000;                              // what the old page said last may not have arrived
 /* An element over some cells. */
 function over(className, rect, gap = 0) {
   const part = 100 / puzzle.length, element = document.createElement('div');
@@ -104,6 +111,10 @@ function celebrate() {
 }
 function changed() {
   draw();
+  keep();
+  tellRace();
+}
+function tellRace() {
   if (isSolved(puzzle, rects)) { table.play({ type: 'solve', rects }); return; }
   const n = covered();
   if (n !== sent) { sent = n; table.play({ type: 'cover', cells: n }); }
@@ -163,7 +174,11 @@ const table = await connect(rules, {
     me = seat; puzzle = view.puzzle; level = options.level; playing = true; rects = []; from = null; sent = 0; at = { r: 0, c: 0 };
     $('mineName').textContent = `${players[me].name} (you)`; $('theirName').textContent = players[1 - me].name;
     $('theirs').value = 0;
-    buildField(); draw();
+    buildField();
+    const old = kept?.round === round && Array.isArray(kept.rects) && kept.rects.every((x) => rules.isRect(puzzle.length, x)) ? kept : null;
+    kept = null; game = round;
+    if (old) { ({ rects, taken, began } = old); sent = view.covered[me]; setTimeout(() => { if (playing && game === round) tellRace(); }, SAY_AGAIN_MS); }
+    keep(); draw();
     sound.play('begin');
     $('say').textContent = `${rounds > 1 ? `Game ${round + 1}. ` : ''}Drag to make a rectangle. It holds one number, and that number is its size.`;
     board.focus();
