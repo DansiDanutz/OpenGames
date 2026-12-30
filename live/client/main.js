@@ -7,6 +7,7 @@ import { TableFrame } from './table-frame.js';
 import { Interface, EMOTES } from './ui.js';
 import { earn } from '../../app/shell/points.js';
 import { tell } from '../../app/shell/progress.js';
+import { blocked } from '../../app/shell/safe.js';
 import { sign } from '../../app/shell/session.js';
 import { account, identity } from '../../app/shell/store.js';
 import * as alerts from '../../web/alerts.js';
@@ -84,6 +85,13 @@ const ui = new Interface({
   leave() { send({ t: 'leave' }); goHome(''); if (hasPlayed) install.offer(); },
   emote,
   alerts: switchAlerts,
+  block({ id, marks }) {
+    blocked.add(...marks);
+    send({ t: 'block', id });
+    ui.toast('Blocked. You will not play with this player again.');
+  },
+  /** Who reads the reports. Null when the server names nobody or does not answer. */
+  contact: () => fetch('/account', { cache: 'no-store', signal: AbortSignal.timeout(BOARD_MS) }).then((r) => r.json()).then((a) => a.contact ?? null, () => null),
   board: showBoard,
 });
 ui.setMuted(audio.isMuted);
@@ -241,6 +249,8 @@ const onMessage = {
     ui.setLobby(message, slot);
     prepareTable();
     if (message.game === ARENA) arena?.lobby(message);
+    const met = message.seats.find((seat, i) => i !== slot && seat?.marks?.some(blocked.has));
+    if (met && net === online) send({ t: 'block', id: met.id });
   },
   round(message) {
     round = message.round;

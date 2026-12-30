@@ -19,6 +19,7 @@ export class Room {
     this.wins = Array(SLOTS).fill(0);
     this.lastPlayed = Array(SLOTS).fill(0);
     this.arrivals = 0;
+    this.barred = new Set();                             // tokens and keys of people the host has blocked
     this.movers = new Set();                           // who did something in this round; the others only had the page open
     this.host = null;
     this.emotes = new Map();                             // slot -> when its last reactions were
@@ -61,7 +62,7 @@ export class Room {
     return here.sort((a, b) => a.order - b.order)[0]?.slot ?? -1;
   }
 
-  join({ token, name, send, isRanked = false, isHidden = false }) {
+  join({ token, mark = null, name, send, isRanked = false, isHidden = false }) {
     const known = this.seats.findIndex((seat) => seat?.token === token);
     const isFull = known < 0 && this.humans.length >= this.maxHumans;
     const slot = known >= 0 ? known : isFull ? -1 : this.pickSlot();
@@ -75,7 +76,7 @@ export class Room {
     }
     this.arrivals += 1;
     this.host ??= token;
-    this.seats[slot] = { token, name, send, isHidden, order: previous?.order ?? this.arrivals, awaySince: 0, person: isRanked ? previous?.person ?? null : null, isDozing: previous?.isDozing };
+    this.seats[slot] = { token, mark, name, send, isHidden, order: previous?.order ?? this.arrivals, awaySince: 0, person: isRanked ? previous?.person ?? null : null, isDozing: previous?.isDozing };
     this.setHumans(this.maxHumans);
     this.game?.arrive(slot, { isNew: known < 0 });
     send({ t: 'hi', slot, room: this.code });
@@ -105,7 +106,8 @@ export class Room {
   prove(slot, send, person) {
     if (!this.isHeldBy(slot, send)) return;
     this.seats[slot] = { ...this.seats[slot], person };
-    this.sendLobby();
+    if (this.barred.has(person.pub)) this.shutOut(slot);
+    else this.sendLobby();
   }
 
   /** The people here who chose to play for the leaderboard. */
@@ -150,6 +152,28 @@ export class Room {
     this.goneAway();
   }
 
+  /** Two people of whom one has blocked the other do not stay in one room: the host keeps it, anybody else goes. */
+  block(slot, id) {
+    const other = this.seats.findIndex((seat) => seat?.order === id), { send } = this.seats[slot];
+    if (other < 0 || other === slot) return;
+    if (slot === this.leader && this.seats[other].token !== this.host) { this.shutOut(other); return; }
+    this.quitSeat(slot, send);
+    send({ t: 'error', text: 'You left the room, because you blocked somebody in it. You can unblock players on the page with all games.' });
+  }
+
+  /** For good. Nobody may lose points by it, so a round that counts for this person ends as when the host stops it. */
+  shutOut(slot) {
+    const { token, person, send } = this.seats[slot];
+    if (this.phase === 'play' && this.stake?.at(slot) && !this.game.isOut?.(slot)) { this.breakOff(); this.toLobby(); }
+    this.vacate(slot);
+    this.barred.add(token);
+    if (person) this.barred.add(person.pub);
+    this.seats[slot] = null;
+    this.wins[slot] = 0;
+    send?.({ t: 'error', text: 'The host took you out of the room.' });
+    this.goneAway();
+  }
+
   /** Whoever is out of the arena has lost and may go, as may everybody after the end. Others leave the round unfinished. */
   vacate(slot) { this.stake?.leave(slot, { isDone: this.phase === 'end' || (this.game?.isOut?.(slot) ?? false) }); }
 
@@ -189,6 +213,7 @@ export class Room {
     else if (message.t === 'look') this.seats[slot].isHidden = message.isHidden;
     else if (message.t === 'sync') this.sendRound(slot);
     else if (message.t === 'emote') this.emote(slot, message.e);
+    else if (message.t === 'block') this.block(slot, message.id);
     else if (slot === this.leader) this.lead(message);
   }
 
@@ -297,8 +322,14 @@ export class Room {
       t: 'lobby', phase: this.phase, game: this.kind.id, options: this.options, humans: this.maxHumans, bots: this.bots, present: this.humans.length,
       leader: this.leader, wins: this.wins, round: this.round, scores: this.game?.scores?.() ?? null, rank: this.rankNote(),
       seats: active.map((on, slot) => (on || this.seats[slot]
-        ? { name: this.nameOf(slot), bot: !this.seats[slot], away: Boolean(this.seats[slot] && !this.seats[slot].send) } : null)),
+        ? { name: this.nameOf(slot), bot: !this.seats[slot], away: Boolean(this.seats[slot] && !this.seats[slot].send), ...this.whoIs(slot) } : null)),
     });
+  }
+
+  /** How to block a person: their number in this room, and what they are known by in others. */
+  whoIs(slot) {
+    const seat = this.seats[slot];
+    return seat && { id: seat.order, marks: [seat.person?.pub, seat.mark].filter(Boolean) };
   }
 
   /** `played` and `people` (how many others played) are for the points a page keeps for its own player. */

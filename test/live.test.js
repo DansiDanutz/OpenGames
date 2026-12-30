@@ -289,3 +289,36 @@ test('the end of a round says who really played, and against how many people', (
   assert.notEqual(members[0].last('end').id, id);
   assert.deepEqual(members.map((m) => m.last('end').played), [true, false, false]);
 });
+const errors = (m) => m.all('error').map((e) => e.text);
+test('the host who blocks somebody keeps the room, and the other one goes', () => {
+  const { room, members: [ann, bob, cat] } = open('chestnuts', 3);
+  room.handle(0, { t: 'start' });
+  const { id } = ann.last('lobby').seats[1];
+  room.handle(0, { t: 'block', id });
+  assert.deepEqual(errors(bob), ['The host took you out of the room.']);
+  assert.deepEqual([room.isHuman(0), room.isHuman(1), room.isHuman(2)], [true, false, true]);
+  assert.ok(room.barred.has(bob.token));
+  assert.equal(room.phase, 'count', 'the others play on');
+  room.handle(0, { t: 'block', id });                    // somebody else may have the seat by now
+  room.join(member(4));
+  room.handle(0, { t: 'block', id });
+  assert.equal(room.humans.length, 3);
+  assert.deepEqual(errors(cat), []);
+});
+test('anybody else who blocks somebody leaves, and nobody can block a bot or themselves', () => {
+  const { room, members: [ann, bob] } = open('checkers', 2);
+  const [host, own] = ann.last('lobby').seats;
+  room.handle(1, { t: 'block', id: own.id });
+  room.handle(1, { t: 'block', id: 99 });
+  assert.equal(room.humans.length, 2);
+  room.handle(1, { t: 'block', id: host.id });
+  assert.match(errors(bob)[0], /^You left the room/);
+  assert.deepEqual([errors(ann).length, room.humans.length, room.barred.size], [0, 1, 0]);
+});
+test('whoever stands in for the host does not take the room away from them', () => {
+  const { room, members: [ann, bob] } = open('checkers', 2), [host] = bob.last('lobby').seats;
+  room.leave(0, ann.send);
+  assert.equal(room.leader, 1);
+  room.handle(1, { t: 'block', id: host.id });
+  assert.deepEqual([room.isHuman(0), room.isHuman(1)], [true, false]);
+});

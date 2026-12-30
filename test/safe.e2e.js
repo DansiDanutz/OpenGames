@@ -63,6 +63,26 @@ try {
   await ann.goto(`${at}/play`);
   await ann.click('#unblock');
   assert.equal(await ann.isVisible('#unblock'), false);
+  // The same in a live room: the host keeps it. Later the blocked one meets the same person as a guest, who leaves.
+  const enter = async (p, url, name) => { await p.goto(at + url); await p.fill('#name', name); await p.click('#enter [type=submit], #enter button:not([type=button])'); await p.waitForFunction(() => document.getElementById('room').textContent.length === 6); return `/live/${await p.textContent('#room')}`; };
+  const here = await enter(ann, '/live?game=checkers', 'Ann');
+  assert.equal(await ann.isVisible('#people'), false);
+  await enter(bob, here, 'Bob');
+  await ann.click('#people summary');
+  await ann.waitForSelector('#people-rows a');
+  assert.match(await ann.getAttribute('#people-rows a', 'href'), /^mailto:us@example\.org\?subject=.*live%20room.*Bob.*[0-9a-f]{64}/);
+  if (process.env.SHOTS) for (const [name, size] of [['room', null], ['room-sideways', { width: 740, height: 360 }]]) { const was = ann.viewportSize(); if (size) await ann.setViewportSize(size); await ann.waitForTimeout(400); await ann.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); await ann.setViewportSize(was); }
+  await ann.click('#people-rows button');
+  await ann.click('#people-rows button');
+  await bob.waitForFunction(() => /The host took you out/.test(document.body.innerText));
+  await ann.waitForSelector('#people', { state: 'hidden' });
+  const there = await enter(bob, '/live?game=checkers', 'Bob');
+  await ann.goto(at + there);
+  await ann.fill('#name', 'Ann');
+  await ann.click('#enter [type=submit], #enter button:not([type=button])');
+  await ann.waitForFunction(() => /You left the room, because you blocked/.test(document.body.innerText));
+  await ann.goto(`${at}/play`);
+  assert.equal(await ann.textContent('#unblock'), 'Unblock all players (1)');
   console.log('SAFE OK');
 } finally {
   await browser.close();

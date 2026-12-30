@@ -50,6 +50,7 @@ const PARSERS = {
   humans: (m) => (isInt(m.n, 1, SLOTS) ? { t: 'humans', n: m.n } : null),
   bots: (m) => (isInt(m.n, 0, SLOTS - 1) ? { t: 'bots', n: m.n } : null),
   stop: () => ({ t: 'stop' }),
+  block: (m) => (isInt(m.id, 1, 1e9) ? { t: 'block', id: m.id } : null),
   leave: () => ({ t: 'leave' }),
   sync: () => ({ t: 'sync' }),
   game: (m) => (isId(m.id) ? { t: 'game', id: m.id } : null),

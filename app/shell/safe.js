@@ -18,13 +18,15 @@ export function isRude(name) {
 }
 export const shownName = (name) => (isRude(name) ? 'Player' : name);
 
-const KEY = 'blocked', MAX = 500, PUB = /^[0-9a-f]{64}$/;
-const read = () => { try { const all = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(all) ? all.filter((p) => PUB.test(p)) : []; } catch { return []; } };
-/* The keys of the players this device does not play with. They stay here. */
+const KEY = 'blocked', ALSO = 'blockedAlso', MAX = 500, PUB = /^[0-9a-f]{64}$/;
+const keep = (key, pub) => { if (PUB.test(pub)) localStorage.setItem(key, JSON.stringify([...read(key).filter((p) => p !== pub), pub].slice(-MAX))); };
+const read = (key = KEY) => { try { const all = JSON.parse(localStorage.getItem(key)); return Array.isArray(all) ? all.filter((p) => PUB.test(p)) : []; } catch { return []; } };
+/* The keys of the players this device does not play with. They stay here. A live room knows a person by more than one:
+   the first one counts as the player, the others only help to know them again. */
 export const blocked = {
-  has: (pub) => read().includes(pub),
-  add(pub) { if (PUB.test(pub)) localStorage.setItem(KEY, JSON.stringify([...read().filter((p) => p !== pub), pub].slice(-MAX))); },
-  clear: () => localStorage.removeItem(KEY),
+  has: (pub) => read().includes(pub) || read(ALSO).includes(pub),
+  add(pub, ...others) { keep(KEY, pub); for (const other of others) keep(ALSO, other); },
+  clear() { for (const key of [KEY, ALSO]) localStorage.removeItem(key); },
   get count() { return read().length; },
 };
 

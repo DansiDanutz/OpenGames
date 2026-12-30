@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { verified } from '../../app/shell/session.js';
 import { TICK_RATE } from '../shared/config.js';
@@ -215,7 +215,13 @@ export class Hub {
       return null;
     }
     send({ t: 'games', games: describe(this.catalogue) });
-    const slot = room.join({ token, name, send, isRanked, isHidden });
+    if (room.barred.has(token)) {
+      send({ t: 'error', text: 'You cannot join this room.' });
+      return null;
+    }
+    // The token is the key to the seat and stays secret. The others get its print, to know a blocked person again.
+    const mark = createHash('sha256').update(token).digest('hex');
+    const slot = room.join({ token, mark, name, send, isRanked, isHidden });
     if (slot < 0) {
       send({ t: 'error', text: 'The room is full. Ask the host to add a place.' });
       return null;

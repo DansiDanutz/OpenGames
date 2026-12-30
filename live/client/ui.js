@@ -1,5 +1,6 @@
 import { PALETTE, SLOTS } from '../shared/config.js';
 import { SITE } from './net.js';
+import { reportMail } from '../../app/shell/safe.js';
 
 export const EMOTES = ['🔥', '😂', '😱', '👋', '💪', '❄️'];
 const ASK_MS = 3000;
@@ -77,6 +78,14 @@ export class Interface {
       $(`${kind}-less`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] - 1));
       $(`${kind}-more`).addEventListener('click', () => actions.setup(kind, this.lobby[kind] + 1));
     }
+    $('people').addEventListener('toggle', async () => {
+      if (!$('people').open) return;
+      if (!this.contact) {
+        this.contact = await actions.contact();
+        this.drawPeople();
+      }
+      $('people-rows').scrollIntoView({ block: 'center' });   // not behind the button that starts
+    });
     this.confirmed($('stop'), actions.stop);
     this.confirmed($('leave'), actions.leave);
     this.addEmotes();
@@ -206,6 +215,7 @@ export class Interface {
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);
     this.setRank(lobby);
+    this.setPeople(lobby, mySlot);
     $('seats').replaceChildren(...lobby.seats.flatMap((seat, slot) => (seat ? [this.seatRow(seat, slot, mySlot)] : [])));
     $('chips').replaceChildren(...lobby.seats.map((seat, slot) => this.chip(seat, slot, mySlot, lobby.wins[slot])));
     this.chips = [...$('chips').children];
@@ -246,6 +256,33 @@ export class Interface {
       select.addEventListener('change', () => this.actions.option(option.id, select.value));
       label.append(make('span', '', option.label), select);
       return label;
+    }));
+  }
+
+  /** The other people here, for whoever does not want to meet one of them again. Bots and an empty room have none. */
+  setPeople({ seats }, mySlot) {
+    const others = seats.filter((seat, slot) => seat?.id && slot !== mySlot), isSame = JSON.stringify(others) === JSON.stringify(this.others);
+    if (isSame) return;                                  // somebody may be between the first and the second tap
+    this.others = others;
+    $('people').hidden = !others.length;
+    if (!others.length) $('people').open = false;
+    this.drawPeople();
+  }
+  drawPeople() {
+    $('people-rows').replaceChildren(...this.others.map((seat) => {
+      const row = make('li'), name = make('b', 'person', seat.name), block = make('button', '', 'Block this player');
+      name.id = `person-${seat.id}`;
+      block.type = 'button';
+      block.setAttribute('aria-describedby', name.id);
+      this.confirmed(block, () => this.actions.block(seat));
+      row.append(name, block);
+      const mail = reportMail(this.contact, { game: `${this.gameName(this.lobby.game)}, live room ${this.code}`, name: seat.name, pub: seat.marks[0] });
+      if (!mail) return row;
+      const report = make('a', '', 'Report by email');
+      report.href = mail;
+      report.setAttribute('aria-describedby', name.id);
+      row.append(report);
+      return row;
     }));
   }
 
