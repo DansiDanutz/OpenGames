@@ -139,7 +139,7 @@ test('a move that cannot be sent is refused and the match goes on', async () => 
 test('an opponent who never answers the greeting does not keep you waiting', async () => {
   const [wire] = wires();
   let failed = null;
-  const s = new Session({ wire, table: tableFor(shikaku), identity: await createIdentity(), host: true, game: GAME, name: 'Ann', handshakeMs: 30, on: { failed: (r) => { failed = r; } } });
+  const s = new Session({ wire, table: tableFor(shikaku), identity: await createIdentity(), host: true, game: GAME, name: 'Ann', openingMs: 30, on: { failed: (r) => { failed = r; } } });
   s.open();
   await until(() => failed);
   assert.match(failed, /did not start/);
