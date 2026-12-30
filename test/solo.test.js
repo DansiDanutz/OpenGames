@@ -116,18 +116,6 @@ test('what a page answers about the computer is checked', async () => {
   await assert.rejects(table.think(), /stopped answering/);
 });
 
-test('what only a page knows is kept for its next page, and is small', async () => {
-  const sent = [], table = createTable({ send: (m) => sent.push(m), answerMs: 60 });
-  let kept = 0;
-  table.onNotes = () => { kept += 1; };
-  table.receive({ t: 'keep', notes: { fleet: [1, 2] } });
-  table.receive({ t: 'keep', notes: 'x'.repeat(9000) });
-  assert.deepEqual([kept, table.notes], [1, { fleet: [1, 2] }]);
-  const next = createTable({ send: (m) => sent.push(m), answerMs: 20 });
-  next.notes = table.notes;
-  await assert.rejects(next.start({ seed: 's', me: 0, players: [], terms: {}, sound: true }));
-  assert.deepEqual(sent, [{ t: 'start', seed: 's', me: 0, players: [], terms: {}, sound: true, solo: false, own: { fleet: [1, 2] } }], 'nothing goes out before, and only to the page');
-});
 test('Avioane: the computer hides a new legal fleet each time, and never learns the other one', () => {
   const fleets = new Set();
   for (let i = 0; i < 12; i++) {

@@ -405,14 +405,6 @@ async function openTable(mine, mode, still, beside = false) {
   finally { clearTimeout(slow); clearTimeout(late); }
   return still();
 }
-/* So that the match goes on when the phone throws this page away. Its notes, such as a hidden fleet, stay in this tab.
-   Without them a game with a secret cannot go on. */
-function keepMatch(mine) {
-  const { session, table: { notes } } = mine;
-  if (!session || mine.nearby || (isSecret(mine.game) && !notes)) return;
-  const saved = session.saved();
-  myMatch.value = saved && { ...saved, matchNo: mine.matchNo, ...(notes ? { notes } : {}), ...(mine.solo ? { alone: mine.game.id, hash: mine.game.hash } : {}) };
-}
 /* What happens during a match, the same with a person and with the computer. */
 const during = (mine, still) => ({
   started: ({ me: seat, players, terms: agreed, score = [0, 0], entries = [] }) => {
@@ -433,7 +425,8 @@ const during = (mine, still) => ({
     mine.matchNo = mine.nextNo;
     keep(mine);
   },
-  changed: () => { if (still()) keepMatch(mine); },
+  // What only the game's page knows, such as a hidden fleet, is gone with the page. Such a match cannot go on.
+  changed: () => { if (still() && !mine.nearby && !isSecret(mine.game)) { const saved = mine.session.saved(); myMatch.value = saved && { ...saved, matchNo: mine.matchNo, ...(mine.solo ? { alone: mine.game.id, hash: mine.game.hash } : {}) }; } },
   entry: ({ player }) => { if (player !== mine.seat) mine.heard = Date.now(); else mine.hasMoved = true; },
   ended: ({ score }) => drawScore(mine, score),
   over: ({ result, me: seat, transcript }) => finish(mine, result, seat, transcript),
@@ -457,8 +450,6 @@ async function playAlone(game, terms, kept = null) {
     if (!(await openTable(mine, 'Against the computer', still))) return;
     mine.session = new Solo({ table: mine.table, game, terms, name: settings.name || 'Player', sound: settings.sound, on: during(mine, still) });
     mine.table.onMove = (move) => mine.session.play(move);
-    mine.table.notes = kept?.notes;
-    mine.table.onNotes = () => { if (still() && mine.started) keepMatch(mine); };
     await mine.session.open(kept);
   } catch (error) { if (still()) leave(error.message); }
 }
@@ -572,7 +563,6 @@ async function takeUp(mine, kept, still) {
   const me = await identity(), isHost = kept.players[0].pub === me.pub;
   try {
     if (!(await openTable(mine, 'Connecting again', still))) return false;
-    mine.table.notes = kept.notes;
     if (await newSession(mine, { host: isHost, still, me }).goOn(kept)) { if (still()) say('Connecting again'); return still(); }
   } catch (error) { console.info('The match could not go on:', error.message); }
   if (!still()) return false;
@@ -589,7 +579,6 @@ function newSession(mine, { still, me, ...how }) {
     ...during(mine, isMine),
   } });
   mine.table.onMove = (move) => session.play(move);
-  mine.table.onNotes = () => { if (isMine() && mine.started) keepMatch(mine); };
   return session;
 }
 async function playNew(mine, met, { wire, me, mode, still, isNow }) {
