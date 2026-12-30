@@ -1,5 +1,4 @@
 iframe.game{position:fixed;border:0;background:var(--ground)}
-#installHelp{margin:0;padding:12px 24px;background:var(--felt);border-bottom:1px solid var(--line);color:var(--soft);text-align:center}
 a.mark{color:var(--ink);text-decoration:none}
 a.wide{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:14px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1f;color:var(--ink);font-weight:600;text-align:center;text-decoration:none}
 a.go{background:linear-gradient(#ffd477,var(--go) 45%,#ffab1f);border:0;color:var(--dark);font:800 19px/1.2 var(--display);box-shadow:inset 0 1px 0 #fff8,0 4px 0 #a35f00,0 12px 24px #ff9a082e;transition:transform .16s var(--out),box-shadow .16s var(--out)}

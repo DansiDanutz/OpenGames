@@ -37,13 +37,12 @@ const QUEST_CARD = '<ul class="games" role="list"><li data-game="shikaku"><div c
 function shellPage(hasQuest) {
   let html = swap(read('app/shell/index.html').toString(), '<title>', `${LANGUAGE_TAG}<title>`);
   html = swap(html, '<form id="nameForm" class="name">', '<button type="button" data-language="short" hidden></button><form id="nameForm" class="name">');
-  html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
+  html = swap(html, '<link rel="stylesheet" href="shell.css">', '<link rel="stylesheet" href="/app/shell/shell.css"><link rel="stylesheet" href="/web/web.css"><link rel="stylesheet" href="/web/install.css"><link rel="manifest" href="/web/manifest.json"><link rel="icon" href="/web/icon-192.png"><link rel="apple-touch-icon" href="/web/icon-192.png"><meta name="theme-color" content="#100a20">');
   html = swap(html, '<p class="mark">Open<b>Games</b></p>', '<a class="mark" href="/">Open<b>Games</b></a>');
   html = swap(html, '<div id="gameCards"><ul id="games"', `<p id="saved" role="status" hidden></p><div id="gameCards">${ARENA}${hasQuest ? QUEST_CARD : ''}<ul id="games"`);
   html = swap(html, '<details id="roomRules">', '<a id="group" class="wide" hidden>Play as a group, up to six</a>\n    <details id="roomRules">');
   html = swap(html, '<div class="right">', '<div class="right"><button id="install" type="button" class="go" hidden>Install the app</button>');
   html = swap(html, '<button type="button" id="find">', '<button type="button" id="together">Two on this phone</button><button type="button" id="find">');
-  html = swap(html, '<main id="library">', '<p id="installHelp" hidden>Tap the Share button of your browser, then “Add to Home Screen”.</p>\n<main id="library">');
   return swap(html, '<script type="module" src="shell.js"></script>', '<script type="module" src="/web/desk.js"></script><script type="module" src="/app/shell/shell.js"></script>');
 }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -94,7 +93,7 @@ function collect(games, kit, stunPort, shell, hasQuest) {
   for (const [id, data] of covers) if (id === 'chestnuts' || games.some((g) => g.id === id)) all.set(`/covers/${id}`, asset(id, data, null, { 'content-type': 'image/jpeg', 'cache-control': 'max-age=3600' }));
   if (hasQuest) for (const f of [...QUEST.files, 'quest.html']) all.set(`/web/${f}`, asset(f, read(`web/${f}`), f.endsWith('.html') ? SHELL_POLICY : null));
   all.set('/web/frame.html', asset('frame.html', read('web/frame.html'), FRAME_POLICY));
-  for (const f of ['desk.js', 'alerts.js', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
+  for (const f of ['desk.js', 'alerts.js', 'install.js', 'install.css', 'back.js', 'saved.js', 'frame.js', 'web.css', 'icon-192.png', 'icon-512.png', 'icon-full.png']) all.set(`/web/${f}`, asset(f, read(`web/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell'))) if (f.endsWith('.js') || f.endsWith('.css')) all.set(`/app/shell/${f}`, asset(f, read(`app/shell/${f}`)));
   for (const f of fs.readdirSync(path.join(ROOT, 'app/shell/letters'))) if (f.endsWith('.woff2')) all.set(`/app/shell/letters/${f}`, asset(f, read(`app/shell/letters/${f}`), null, { 'cache-control': 'max-age=604800' }));
   all.set('/icons/chestnuts', asset('icon.svg', read('live/client/icon.svg'), FILE_POLICY, { 'cache-control': 'max-age=3600' }));
