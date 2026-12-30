@@ -10,6 +10,7 @@
     game = document.createElement('iframe');
     game.setAttribute('sandbox', 'allow-scripts');
     game.title = 'Game';
+    game.name = name;                                    // the language
     game.srcdoc = data;
     // A frame that loads a second time tried to go somewhere else.
     game.onload = () => { if (++loads > 1) game.remove(); };

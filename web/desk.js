@@ -58,6 +58,7 @@ globalThis.desk = {
     const frame = document.createElement('iframe');
     if (whole === null) frame.setAttribute('sandbox', 'allow-scripts');   // web/frame.js locks the game itself
     frame.title = game.name;
+    frame.name = language.now;                          // a game in a locked frame learns the language from this
     frame.className = 'game';
     frame.src = whole === null ? `/table/${game.id}/${game.page}` : '/web/frame.html';
     frames.set(mine, frame);
@@ -99,12 +100,12 @@ globalThis.desk = {
   async openLink(id, kind) {
     const game = find(id), url = kind === 'support' ? game.support : game.sponsor?.url;
     if (!url) throw new Error('unknown link');
-    if (confirm(`Open ${new URL(url).hostname}?\n\n${url}\n\nThis page does not belong to OpenGames.`)) open(url, '_blank', 'noopener,noreferrer');
+    if (confirm(language.say(`Open ${new URL(url).hostname}?\n\n${url}\n\nThis page does not belong to OpenGames.`))) open(url, '_blank', 'noopener,noreferrer');
   },
   async invite(id, code, how, says) {
     const text = inviteText({ game: find(id), code, server: location.origin, ...says });
     if (how === 'whatsapp') open(whatsappUrl(text), '_blank', 'noopener,noreferrer');
-    else await navigator.clipboard.writeText(how === 'code' ? code : text);
+    else await navigator.clipboard.writeText(how === 'code' ? code : language.invite(text));
   },
   /* The result of a match, for a friend the player picks in WhatsApp. */
   async tell(id, result) { open(whatsappUrl(resultText({ game: find(id), server: location.origin, result })), '_blank', 'noopener,noreferrer'); },

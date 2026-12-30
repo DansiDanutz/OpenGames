@@ -25,7 +25,7 @@ h2{margin:0;font:700 20px/1.25 var(--round)}
 .level.is-done{border-color:rgba(77,255,161,.55);background:rgba(77,255,161,.1)}
 .level.is-next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 #board .preview b{position:absolute;right:5px;bottom:4px;min-width:1.7em;padding:3px 6px;border-radius:99px;background:var(--neon);color:#06101f;font:800 14px/1.1 var(--digits);text-align:center}
-.level.is-open::after{content:"Not finished";font-size:10px;color:var(--gold)}
+.level.is-open::after{content:"Not finished";font-size:10px;color:var(--gold)}:lang(ro) .level.is-open::after{content:"Neterminat"}
 #board.is-solved{cursor:default}
 dialog{width:min(92vw,420px);padding:22px;border:1px solid var(--line);border-radius:22px;background:#0d1428;color:inherit;text-align:center;box-shadow:0 20px 70px #000a}
 dialog::backdrop{background:#050812b8}

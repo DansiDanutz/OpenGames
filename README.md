@@ -19,6 +19,11 @@ The match server also serves the app at `/play`: the same games, against the sam
 
 A game runs in a sandboxed frame with an origin of its own and no network. The tests try to get out of it in Chrome and WebKit: other addresses, the window around it, frames of its own, WebRTC. One thing the rules of browsers leave open is a hint to look up or connect to an address (`dns-prefetch`, `preconnect`); reading every game before it is approved covers that. Firefox is not tested. An invite link only asks; nobody is connected before **Join**.
 
+## Languages
+The site speaks English and Romanian: the pages, the games with their rules, the live rooms and the WhatsApp invites. The phone's own language decides; the button **RO** / **EN** changes it, and the choice stays in that browser. A friend who opens an invite sees it in the language of their own phone; only the message and its preview are in the sender's.
+
+The code says everything in English. `lang/ro/*.json` gives the Romanian for each text, and `lang/page.js` puts it on the page before anybody sees it, also inside a game's frame and without internet. The files of a game do not change for this, so players with different languages can meet. A text that is not in the list is shown in English. `node tools/words.js` names what is missing, and `test/language.test.js` fails when a game of the library has no Romanian rules. The pages without scripts are translated by the server (`server/lang.js`); they have no cookie, so a chosen language stands in their links (`?lang=ro`). The Mac and Windows apps are in English only. To leave a language out, take it out of `LANGUAGES` in `lang/translate.js`.
+
 ## Live rooms
 `/live` on the server's address, or **Play as a group** in a game's room at `/play`: up to six people in a room, bots for the empty places, and one link for WhatsApp. The first person in is the host: chooses the game and its options, how many people and bots there are, and stops a round, at any time. A lost line or a reloaded page gets its seat back for 45 seconds. A room waits an hour for people who are in a chat, and whoever opened it is the host again when they come back. The link names the game as well, so it opens the right one even when the room is gone, and WhatsApp shows that game's picture under it.
 
@@ -128,7 +133,7 @@ For Android phones, 10 or newer: `pnpm pack-android --server wss://play.example.
 - **Very slow graphics:** games lower their own detail, but they need WebGL 2.
 
 ## Tests
-`pnpm test` (engine, series, session, live rooms and their leaderboards, nearby phones, server, notifications, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, two nearby phones with a Bluetooth of the test's own, and two friends with notifications and rematches; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
+`pnpm test` (engine, languages, series, session, live rooms and their leaderboards, nearby phones, server, notifications, site, visits, admin, github, leaderboard, network, check), `pnpm test:app` (real windows, a phone's screen in Chrome, the same with the server switched off, two nearby phones with a Bluetooth of the test's own, and two friends with notifications and rematches; `node test/web.e2e.js webkit` and `node test/live.e2e.js webkit` for an iPhone's), `node test/packed.e2e.js <program>` (the packed app), `pnpm check`.
 
 ## Licenses
 The app and server: AGPL-3.0. The game kit (`kit/`) and the three games: MIT. three.js: MIT. The Baloo 2 letters of the live rooms: SIL Open Font License, `live/client/fonts/OFL.txt`.

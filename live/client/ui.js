@@ -16,6 +16,8 @@ const ALERTS = {
   install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.', ''],
 };
 const $ = (id) => document.getElementById(id);
+/* In the language of the page (lang/page.js). */
+const invite = (text) => globalThis.language?.invite(text) ?? text;
 
 /** Small helper: text always goes through textContent, so names cannot inject markup. */
 function make(tag, className, text) {
@@ -177,7 +179,7 @@ export class Interface {
 
   async copyLink() {
     try {
-      await navigator.clipboard.writeText(this.link);
+      await navigator.clipboard.writeText(invite(this.link));
       this.toast('Link copied');
     } catch {
       this.toast('Copying did not work. Hold the link to copy it.');
@@ -196,7 +198,7 @@ export class Interface {
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
     this.setLink();
-    $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`)}`;
+    $('whatsapp').href = `https://wa.me/?text=${encodeURIComponent(invite(`Play ${this.gameName(lobby.game)} with me. Tap and you are in: ${this.link}`))}`;
     this.setSetup(lobby, mySlot);
     this.setOptions(lobby, mySlot);
     this.setRank(lobby);
@@ -325,7 +327,7 @@ export class Interface {
   }
 
   setWaiting(players) {
-    $('wait-who').textContent = players.join(' and ');
+    $('wait-who').textContent = players.join(globalThis.language?.now === 'ro' ? ' și ' : ' and ');
   }
 
   /** Runs every frame, but touches the page only when something really changed. */
@@ -353,7 +355,7 @@ export class Interface {
 
   showResult({ w, columns, wins, rank }, mySlot, earned = null) {
     const did = w < 0 ? 'It was a draw' : w === mySlot ? 'I just won' : 'I just lost';
-    $('tell').href = `https://wa.me/?text=${encodeURIComponent(`${did} at ${this.gameName(this.lobby.game)}. Your turn! Tap and you are in the room: ${this.link}`)}`;
+    $('tell').href = `https://wa.me/?text=${encodeURIComponent(invite(`${did} at ${this.gameName(this.lobby.game)}. Your turn! Tap and you are in the room: ${this.link}`))}`;
     $('earned').hidden = !earned;
     $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
     $('rated').hidden = !rank;
