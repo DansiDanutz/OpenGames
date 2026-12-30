@@ -9,6 +9,12 @@ const RANK_NOTES = {
   same: 'Not for the leaderboard: you are signed in to the same account.',
   often: 'Not for the leaderboard: you have played enough rounds of this game together for today.',
 };
+const ALERTS = {
+  on: ['You get a notification when somebody comes.', 'Turn it off'],
+  off: ['', 'Tell me when somebody comes'],
+  blocked: ['Notifications are blocked for this site. You can allow them in the settings of your browser.', ''],
+  install: ['On an iPhone, add OpenGames to your Home Screen to get a notification when somebody comes.', ''],
+};
 const $ = (id) => document.getElementById(id);
 
 /** Small helper: text always goes through textContent, so names cannot inject markup. */
@@ -43,6 +49,7 @@ export class Interface {
     this.scores = [];
     this.shown = new Map();
     $('name').value = localStorage.getItem('og-live-name') ?? nameFromPlay();
+    $('alerts-go').addEventListener('click', () => { $('alerts-go').disabled = true; actions.alerts(this.alerts === 'on').finally(() => { $('alerts-go').disabled = false; }); });
     $('enter').addEventListener('submit', (event) => {
       event.preventDefault();
       const name = $('name').value.trim() || 'Player';
@@ -105,6 +112,20 @@ export class Interface {
       timer = setTimeout(reset, ASK_MS);
     });
   }
+
+  /** As if this person had tapped the button, with the name from last time. */
+  enter() { $('enter').requestSubmit(); }
+
+  setAlerts(state, note = null) {
+    this.alerts = state;
+    const [text, button] = ALERTS[state] ?? ['', ''];
+    $('alerts-text').textContent = note ?? text;
+    $('alerts-go').textContent = button;
+    $('alerts-go').hidden = !button;
+    this.showAlerts();
+  }
+  /** Only the host is told, so only the host is asked. */
+  showAlerts() { $('alerts').hidden = this.isAlone || !this.isHost || !ALERTS[this.alerts]; }
 
   /** A link such as /live?game=checkers has the game chosen already. */
   pickFromLink(id) {
@@ -170,6 +191,8 @@ export class Interface {
   setLobby(lobby, mySlot) {
     const wasLobby = this.lobby?.phase === 'lobby' && this.lobby.game === lobby.game;
     this.lobby = lobby;
+    this.isHost = lobby.leader === mySlot;
+    this.showAlerts();
     this.names = lobby.seats.map((seat) => seat?.name ?? '');
     this.scores = lobby.scores ?? [];
     this.setLink();
@@ -329,6 +352,8 @@ export class Interface {
   }
 
   showResult({ w, columns, wins, rank }, mySlot, earned = null) {
+    const did = w < 0 ? 'It was a draw' : w === mySlot ? 'I just won' : 'I just lost';
+    $('tell').href = `https://wa.me/?text=${encodeURIComponent(`${did} at ${this.gameName(this.lobby.game)}. Your turn! Tap and you are in the room: ${this.link}`)}`;
     $('earned').hidden = !earned;
     $('earned').replaceChildren(make('b', '', earned?.points), ` ${earned?.notes ?? ''}`);
     $('rated').hidden = !rank;
