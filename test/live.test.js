@@ -179,6 +179,16 @@ test('when somebody leaves, the others read the name of who plays now', () => {
   assert.deepEqual(ann.last('view').players, players);
   assert.equal(cid.all('players').length, 1, 'told once');
 });
+test('a stream of reactions is cut short, and the others may still react', () => {
+  const { room, members: [ann], clock } = open('checkers', 2);
+  for (let i = 0; i < 50; i++) room.handle(0, { t: 'emote', e: 1 });
+  assert.equal(ann.all('emote').length, 5);
+  room.handle(1, { t: 'emote', e: 2 });
+  assert.equal(ann.all('emote').length, 6);
+  clock.ms += 4001;
+  room.handle(0, { t: 'emote', e: 1 });
+  assert.equal(ann.all('emote').length, 7);
+});
 test('the first of two solutions in the same moment wins', () => {
   const { room, members: [ann], run } = open('shikaku', 2);
   room.handle(0, { t: 'start' });

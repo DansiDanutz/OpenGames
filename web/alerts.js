@@ -8,7 +8,7 @@ let key = null, address = null;
 /* 'on', 'off', 'blocked' (in the settings of the browser), 'install' (an iPhone wants the app on its Home Screen first) or
    'none' (this browser or this server has no notifications). */
 export async function alertState() {
-  if (!('serviceWorker' in navigator) || document.documentElement.dataset.app) return 'none';   // the app on a phone has no worker
+  if (!('serviceWorker' in navigator)) return 'none';
   key ??= await fetch('/alerts', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(ASK_MS) }).then((r) => r.json()).then((a) => a.key, () => null);
   if (!key) return 'none';
   if (!('PushManager' in globalThis) || !('Notification' in globalThis)) return isApple ? 'install' : 'none';
