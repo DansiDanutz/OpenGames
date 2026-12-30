@@ -32,7 +32,14 @@ let isCut = false;                                       // the line was lost si
 let earned = { id: null, text: null };
 
 /** Whether the server answers now. In an airplane a phone may say it is online and reach nothing. */
-const isReachable = () => (navigator.onLine === false ? Promise.resolve(false) : fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(REACH_MS) }).then((r) => r.ok, () => false));
+async function isReachable() {
+  if (navigator.onLine === false) return false;
+  // Counted in small steps, because a slow phone stands still while it opens the arena, and that says nothing about the line.
+  const stop = new AbortController();
+  let steps = REACH_MS / 100;
+  const clock = setInterval(() => { if (--steps <= 0) stop.abort(); }, 100);
+  try { return (await fetch('/health', { cache: 'no-store', signal: stop.signal })).ok; } catch { return false; } finally { clearInterval(clock); }
+}
 /** The room on the server, or without internet the arena on this phone. */
 async function join(name, game, ranked) {
   const room = roomInLink ?? net.room ?? null, isNear = room !== null || await isReachable();

@@ -29,7 +29,7 @@ import XCTest
         if (try? await js("return Boolean(\(what))")) as? Bool == true { return }
         try await Task.sleep(for: .milliseconds(150))
       }
-      let now = (try? await text("return `${location.href} ${document.getElementById('status')?.textContent} / ${document.getElementById('notice')?.textContent} / ${document.body?.innerText.slice(0, 300)}`")) ?? "no page"
+      let now = (try? await text("return `${location.href} ${document.getElementById('status')?.textContent} / ${document.getElementById('notice')?.textContent} / [${document.body?.className}] ${document.body?.innerText.slice(0, 300)}`.replace(/\\s+/g, ' ')")) ?? "no page"
       XCTFail("waited for \(what): \(now)", file: file, line: line)
       throw CancellationError()
     }
@@ -152,12 +152,16 @@ import XCTest
   }
 
   func testRoomForAGroup() async throws {
+   for i in 1 ... 5 {   // TEMPORARY, five times
     let ann = Phone(link: URL(string: Site().origin.absoluteString + "/live?game=chestnuts"))
     try await open(ann)
     try await ann.until("location.pathname === '/live' && document.querySelector('#picks input:checked')?.value === 'chestnuts'")
     try await shot("live")
     try await ann.js("document.getElementById('enter').requestSubmit()")
     try await ann.until("document.getElementById('link')?.textContent.startsWith('http')")
+    print("CONNECTED BY: room \(i)")
     try await shot("live-room")
+    window.isHidden = true
+   }
   }
 }
